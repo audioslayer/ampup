@@ -1617,6 +1617,7 @@ public partial class ButtonsView : UserControl
                 picker.RegisterSubMenu("select_input", () => GetDeviceSubItems(isOutput: false));
                 picker.RegisterSubMenu("mute_device", () => GetDeviceSubItems(isOutput: true));
                 picker.RegisterSubMenu("mute_input_device", () => GetDeviceSubItems(isOutput: false));
+                picker.RegisterSubMenu("mute_mic", GetMuteMicSubItems);
 
                 // Profile sub-menu
                 picker.RegisterSubMenu("switch_profile", () => GetProfileSubItems());
@@ -2375,7 +2376,7 @@ public partial class ButtonsView : UserControl
     private string GetDeviceIdForAction(string action, ActionPicker combo, ListPicker legacyPicker)
     {
         // For select/mute actions, prefer sub-tag from ActionPicker flyout
-        if (action is "select_output" or "select_input" or "mute_device" or "mute_input_device")
+        if (action is "select_output" or "select_input" or "mute_device" or "mute_input_device" or "mute_mic")
             return combo.SelectedSubTag ?? GetSelectedDeviceId(legacyPicker);
         return GetSelectedDeviceId(legacyPicker);
     }
@@ -2492,7 +2493,7 @@ public partial class ButtonsView : UserControl
 
     private void SelectDeviceSubTag(ActionPicker picker, string action, string deviceId)
     {
-        if (action is not ("select_output" or "select_input" or "mute_device" or "mute_input_device") || string.IsNullOrEmpty(deviceId))
+        if (action is not ("select_output" or "select_input" or "mute_device" or "mute_input_device" or "mute_mic") || string.IsNullOrEmpty(deviceId))
             return;
         picker.SelectWithSub(action, deviceId);
     }
@@ -2507,7 +2508,7 @@ public partial class ButtonsView : UserControl
     private string GetActionPath(ActionPicker combo, TextBox pathBox)
     {
         var action = GetComboActionValue(combo);
-        if (action is "ha_toggle" or "ha_scene" or "select_output" or "select_input" or "mute_device" or "mute_input_device" or "group_toggle"
+        if (action is "ha_toggle" or "ha_scene" or "select_output" or "select_input" or "mute_device" or "mute_input_device" or "mute_mic" or "group_toggle"
             or "govee_toggle" or "govee_white_toggle")
             return combo.SelectedSubTag ?? "";
         if (action is "ha_color")
@@ -2588,6 +2589,17 @@ public partial class ButtonsView : UserControl
                 ActionIcons.GetValueOrDefault("signalrgb_effect", "S"),
                 ActionColors.GetValueOrDefault("signalrgb_effect", Color.FromRgb(0xFF, 0x9E, 0x55))))
             .ToList();
+    }
+
+    /// <summary>Mute Mic sub-menu: "Default microphone" (follows Windows) plus every active input device.</summary>
+    private List<ActionPicker.SubItem> GetMuteMicSubItems()
+    {
+        var items = new List<ActionPicker.SubItem>
+        {
+            new ActionPicker.SubItem("Default microphone", "default", "\U0001F3A4", Color.FromRgb(0xEF, 0x53, 0x50))
+        };
+        items.AddRange(GetDeviceSubItems(isOutput: false));
+        return items;
     }
 
     private List<ActionPicker.SubItem> GetDeviceSubItems(bool isOutput)

@@ -5209,6 +5209,7 @@ public partial class App : Application
     private readonly object _pollDeviceLock = new();
     private NAudio.CoreAudioApi.MMDeviceEnumerator? _pollEnumerator;
     private NAudio.CoreAudioApi.MMDevice? _cachedMic;
+    private string? _cachedMicWantedId;
     private NAudio.CoreAudioApi.MMDevice? _cachedMaster;
     // Reentrancy guard: skip poll if the previous one hasn't finished yet
     private int _pollMuteRunning;
@@ -5281,7 +5282,8 @@ public partial class App : Application
                         _notifyMic.Dispose();
                         _notifyMic = null;
                     }
-                    _notifyMic = _notifyEnumerator.GetDefaultAudioEndpoint(NAudio.CoreAudioApi.DataFlow.Capture, NAudio.CoreAudioApi.Role.Communications);
+                    _notifyMic = ButtonHandler.ResolveMic(_notifyEnumerator, ButtonHandler.ConfiguredMicId(_config.Buttons))
+                        ?? throw new InvalidOperationException("No capture device");
                     _notifyMic.AudioEndpointVolume.OnVolumeNotification += OnMicVolumeNotification;
                     // Seed current state immediately
                     bool initialMicMuted = _notifyMic.AudioEndpointVolume.Mute;
@@ -5312,6 +5314,9 @@ public partial class App : Application
         if (_isShuttingDown || _sessionLocked || IsResumeSettling) return;
         try
         {
+            // A specific mic is chosen on a Mute Mic button: ignore events from the old default device.
+            var wantedMicId = ButtonHandler.ConfiguredMicId(_config.Buttons);
+            if (wantedMicId != null && _notifyMic?.ID != wantedMicId) return;
             _rgb.SetMicMuted(data.Muted);
             SetDirectTargetMuteState("mic", data.Muted);
         }
@@ -5342,7 +5347,15 @@ public partial class App : Application
 
                 try
                 {
-                    _cachedMic ??= _pollEnumerator.GetDefaultAudioEndpoint(NAudio.CoreAudioApi.DataFlow.Capture, NAudio.CoreAudioApi.Role.Communications);
+                    var wantedMicId = ButtonHandler.ConfiguredMicId(_config.Buttons);
+                    if (_cachedMic != null && _cachedMicWantedId != wantedMicId)
+                    {
+                        try { _cachedMic.Dispose(); } catch { }
+                        _cachedMic = null;
+                    }
+                    _cachedMic ??= ButtonHandler.ResolveMic(_pollEnumerator, wantedMicId)
+                        ?? throw new InvalidOperationException("No capture device");
+                    _cachedMicWantedId = wantedMicId;
                     micMuted = _cachedMic.AudioEndpointVolume.Mute;
                     _rgb.SetMicMuted(micMuted.Value);
                 }

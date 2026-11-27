@@ -6,6 +6,16 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ---
 
+## [Unreleased] - 1.4.10
+
+### Fixed
+- **Mute Mic** works when your default mic and default communications mic are different devices, and the **Mic Status** light now follows the mic the button controls.
+
+### Added
+- **Mute Mic** has a device dropdown: "Default microphone" or any specific mic.
+
+---
+
 ## [1.4.9] - 2026-11-24
 
 ### Added
