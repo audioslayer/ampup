@@ -6,7 +6,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ---
 
-## [Unreleased] - 1.5.0
+## [1.5.0] - 2026-12-01
 
 ### Added
 - Screen Sync **Crop bars: Off / Auto / Always** (replaces the Crop black bars switch). **Auto** crops only while a browser or video player is fullscreen on the Screen Sync monitor, even when you're working on another screen, so fullscreen YouTube on an ultrawide leaves its bars out of the light colors while games and the desktop use the whole screen. Auto also recognizes YouTube's grey (not black) side bars, and snaps to standard video shapes so dark game scenes can't pass for bars. Existing setups keep their behavior (switch on = Always).

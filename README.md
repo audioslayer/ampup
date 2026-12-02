@@ -99,7 +99,7 @@ The experimental macOS port has been discontinued. Current releases support **64
 
 - Assign tap, double-press, and hold actions to each Turn Up button. A tap fires instantly when the button has no double-press action.
 - Use media, mute, app, device, profile, macro, URL, text, screenshot, power, integration, toggle, and multi-action commands.
-- Mute the default mic, or a specific microphone or output device, from any button or key.
+- Mute the default mic, or pick a specific microphone or output device, from any button or key. The Mic Status light follows the mic the button controls.
 - **Macros with pauses:** the **Macro** category at the top of the action list builds multi-step keystroke sequences on a timeline. Record keys, hover between steps to drop in a pause (100 ms to 2 s, or any length), edit pauses in place, and drag steps to reorder. Press several keys together (like `T + Y`) to record a real chord. Sequences run in the background, so a long macro never freezes your knobs.
 - **Keystroke recorder:** press **Record** and tap your hotkey. F1-F24 (including F13-F24), numpad, media, and punctuation keys all work, Windows shortcuts like `Win+V` and `Win+Ctrl+V` record without triggering Windows, and **Hold key** keeps keys down while you hold the button for push-to-talk. Macros can also be typed by hand (`ctrl+shift+m`, `win + ctrl + v`).
 - **Chrome media buttons:** play/pause, next, and previous that control only Chrome (YouTube and friends) so they never grab your Spotify session.
@@ -163,6 +163,7 @@ To connect, open **Tools → WebSocket Server Settings** in OBS, tick **Enable W
 - Add **Home Assistant lights** from a searchable picker grouped by room, then control power, brightness, and white balance and let room effects, Music Reactive, and VU Fill drive them (best for static colors and slow effects; optional Screen Sync).
 - Use static and animated room effects, Music Reactive, VU Fill, Screen Sync, and Game Mode.
 - Screen Sync uses GPU capture (DXGI Desktop Duplication) with HDR tone-mapping. It samples the screen edges, picks dominant colors, and adjusts brightness to the scene.
+- Screen Sync **Crop bars: Auto** leaves video bars out of the colors only while a browser or video player is fullscreen, so fullscreen YouTube on an ultrawide looks right while games and the desktop use the whole screen.
 - Set white balance per device and map light segments to screen edges, for example a rope light bent around a frame.
 - Place devices on a room layout and map screen regions spatially.
 - Control brightness, palettes, direction, temperature, device groups, and per-device participation.
