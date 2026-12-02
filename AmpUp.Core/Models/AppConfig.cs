@@ -891,6 +891,9 @@ public class ZoneDeviceMapping
     public DeviceCropMode CropMode { get; set; } = DeviceCropMode.Content;
 }
 
+/// <summary>Screen Sync crop: Off, Auto (only while a video fills the screen), Always.</summary>
+public enum ScreenSyncCropMode { Off, Auto, Always }
+
 public class ContentBounds
 {
     public double LeftPct { get; set; } = 0;    // 0.0-0.5, inset from left edge
@@ -898,6 +901,9 @@ public class ContentBounds
     public double TopPct { get; set; } = 0;
     public double BottomPct { get; set; } = 0;
     public bool AutoDetect { get; set; } = true;
+    /// <summary>Also treat flat grey sides (YouTube's shaded bars) as bars. Set by Auto mode only.</summary>
+    [JsonIgnore]
+    public bool FlatBars { get; set; }
 }
 
 public class ScreenSyncConfig
@@ -914,6 +920,12 @@ public class ScreenSyncConfig
     public float Saturation { get; set; } = 1.5f;
     public int Sensitivity { get; set; } = 5;
     public bool CropBlackBars { get; set; } = true;
+    /// <summary>Null in configs from before Auto existed: then CropBlackBars decides (Always / Off).</summary>
+    [JsonConverter(typeof(StringEnumConverter))]
+    public ScreenSyncCropMode? CropMode { get; set; }
+    [JsonIgnore]
+    public ScreenSyncCropMode EffectiveCropMode =>
+        CropMode ?? (CropBlackBars ? ScreenSyncCropMode.Always : ScreenSyncCropMode.Off);
     public bool SyncToTurnUp { get; set; } = false;
     public ContentBounds ContentBounds { get; set; } = new();
     public List<ZoneDeviceMapping> DeviceMappings { get; set; } = new();

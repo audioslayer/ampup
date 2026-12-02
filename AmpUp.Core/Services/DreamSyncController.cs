@@ -36,6 +36,42 @@ public class DreamSyncController : IDisposable
     /// </summary>
     public static Func<ScreenSyncConfig, int>? MonitorIndexResolver { get; set; }
 
+    /// <summary>
+    /// True when a browser or video player is fullscreen on the given monitor (Screen.AllScreens
+    /// index). Set by the Windows app; drives the Auto crop mode.
+    /// </summary>
+    public static Func<int, bool>? VideoFillsMonitor { get; set; }
+
+    // Auto mode's own bounds, so detection never overwrites the user's manual crop lines
+    private readonly ContentBounds _autoCrop = new() { AutoDetect = true, FlatBars = true };
+    private bool _videoOnMonitor;
+    private long _videoCheckTick = long.MinValue;
+
+    /// <summary>The crop to capture with this frame, or null for the full screen.</summary>
+    private ContentBounds? ResolveCrop(ScreenSyncConfig cfg)
+    {
+        switch (cfg.EffectiveCropMode)
+        {
+            case ScreenSyncCropMode.Always:
+                return cfg.ContentBounds;
+            case ScreenSyncCropMode.Auto:
+                long now = Environment.TickCount64;
+                if (now - _videoCheckTick >= 500)
+                {
+                    _videoCheckTick = now;
+                    bool video;
+                    try { video = VideoFillsMonitor?.Invoke(ResolveMonitorIndex(cfg)) == true; }
+                    catch { video = false; }
+                    if (video != _videoOnMonitor)
+                        Logger.Log($"Screen Sync: Auto crop {(video ? "on (video fullscreen)" : "off")}");
+                    _videoOnMonitor = video;
+                }
+                return _videoOnMonitor ? _autoCrop : null;
+            default:
+                return null;
+        }
+    }
+
     private int _resolvedMonitorIndex;
     private long _resolvedMonitorTick = long.MinValue;
 
@@ -211,10 +247,7 @@ public class DreamSyncController : IDisposable
         ScreenSyncConfig cfg;
         lock (_lock) { cfg = _config; }
 
-        ContentBounds? crop = cfg.CropBlackBars ? cfg.ContentBounds : null;
-        if (crop == null && (cfg.ContentBounds.LeftPct > 0 || cfg.ContentBounds.RightPct > 0
-            || cfg.ContentBounds.TopPct > 0 || cfg.ContentBounds.BottomPct > 0))
-            crop = cfg.ContentBounds;
+        ContentBounds? crop = ResolveCrop(cfg);
 
         int cols = cfg.ZoneCount;
         int rows = GridRows;
@@ -305,7 +338,7 @@ public class DreamSyncController : IDisposable
             try
             {
                 // Determine content crop bounds
-                ContentBounds? contentCrop = cfg.CropBlackBars ? cfg.ContentBounds : null;
+                ContentBounds? contentCrop = ResolveCrop(cfg);
 
                 // Try 2D grid capture first (preferred — enables spatial mapping)
                 int gridCols = cfg.ZoneCount;
@@ -323,7 +356,7 @@ public class DreamSyncController : IDisposable
                 else
                 {
                     // Fallback: use legacy 1D capture
-                    zones = _capture.CaptureZones(ResolveMonitorIndex(cfg), cfg.ZoneCount, cfg.CropBlackBars);
+                    zones = _capture.CaptureZones(ResolveMonitorIndex(cfg), cfg.ZoneCount, contentCrop != null);
                 }
 
                 if (zones != null)
@@ -350,7 +383,7 @@ public class DreamSyncController : IDisposable
                         // fallback path: CaptureZones cropped only when CropBlackBars is on.
                         bool zonesAreFullScreen = grid != null
                             ? !HasEffectiveCrop(contentCrop)
-                            : !cfg.CropBlackBars;
+                            : contentCrop == null;
 
                         if (zonesAreFullScreen)
                             fullScreenZones = ((byte R, byte G, byte B)[])zones.Clone();

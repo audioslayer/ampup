@@ -137,10 +137,12 @@ public class ScreenCapture : IDisposable
 
             // Determine crop rectangle
             Rectangle cropRect;
+            if (crop == null || !crop.AutoDetect)
+                ResetContentBounds(); // next auto-detect starts fresh instead of reusing an old crop
             if (crop != null && crop.AutoDetect)
             {
                 // Auto-detect content bounds
-                if (UpdateContentBounds(bmp))
+                if (UpdateContentBounds(bmp, crop.FlatBars))
                 {
                     // Update the ContentBounds percentages from detected pixels (percentages
                     // are resolution-independent, so downsampled coords convert exactly)
@@ -183,7 +185,14 @@ public class ScreenCapture : IDisposable
     /// A changed crop is only committed after two consecutive detections agree, so a single
     /// dark frame (night scene, loading screen fade) can't snap the crop inward for a second.
     /// </summary>
-    private bool UpdateContentBounds(Bitmap bmp)
+    private void ResetContentBounds()
+    {
+        _cachedContentBounds = Rectangle.Empty;
+        _pendingContentBounds = Rectangle.Empty;
+        _contentBoundsFrameCounter = 0;
+    }
+
+    private bool UpdateContentBounds(Bitmap bmp, bool flatBars = false)
     {
         if (bmp.Width != _boundsBmpW || bmp.Height != _boundsBmpH)
         {
@@ -201,7 +210,19 @@ public class ScreenCapture : IDisposable
             return false;
         _contentBoundsFrameCounter = 0;
 
-        var detected = DetectContentBounds(bmp);
+        Rectangle detected;
+        if (flatBars)
+        {
+            // Unsure (e.g. a dark scene right against the bars): keep the current crop
+            if (DetectFlatBars(bmp) is not Rectangle flat)
+            {
+                if (empty) _cachedContentBounds = new Rectangle(0, 0, bmp.Width, bmp.Height);
+                return true;
+            }
+            detected = flat;
+        }
+        else
+            detected = DetectContentBounds(bmp);
         if (empty || BoundsClose(detected, _cachedContentBounds) || BoundsClose(detected, _pendingContentBounds))
         {
             _cachedContentBounds = detected;
@@ -728,6 +749,85 @@ public class ScreenCapture : IDisposable
     }
 
     // ── Content bounds detection (black bar cropping) ──────────────────────
+
+    // Content aspect ratios video is commonly framed in, used to snap Auto crop bars
+    private static readonly double[] PillarboxRatios = { 4.0 / 3, 16.0 / 10, 16.0 / 9, 1.85, 2.0, 2.2, 2.39 };
+    private static readonly double[] LetterboxRatios = { 1.85, 2.0, 2.2, 2.39, 2.76 };
+
+    /// <summary>
+    /// Auto crop detector. Bars are flat, colorless and dark, not just black: fullscreen
+    /// YouTube on an ultrawide shades its side bars grey. Both sides must have them, and the
+    /// crop snaps to a standard video shape, so a dark game scene can't pass for bars.
+    /// Returns the content area, the full frame when there are no bars, or null when unsure.
+    /// </summary>
+    private static Rectangle? DetectFlatBars(Bitmap bmp)
+    {
+        int w = bmp.Width, h = bmp.Height;
+        var data = bmp.LockBits(new Rectangle(0, 0, w, h), ImageLockMode.ReadOnly, PixelFormat.Format32bppRgb);
+        var px = new byte[data.Stride * h];
+        int stride = data.Stride;
+        try { Marshal.Copy(data.Scan0, px, 0, px.Length); }
+        finally { bmp.UnlockBits(data); }
+
+        // A bar pixel: grey-ish, not bright, and nearly the same as its neighbour inward
+        bool BarPixel(int x, int y, int nx, int ny)
+        {
+            int o = y * stride + x * 4, n = ny * stride + nx * 4;
+            int b = px[o], g = px[o + 1], r = px[o + 2];
+            int max = Math.Max(r, Math.Max(g, b)), min = Math.Min(r, Math.Min(g, b));
+            if (max > 120 || max - min > 18) return false;
+            return Math.Abs(b - px[n]) + Math.Abs(g - px[n + 1]) + Math.Abs(r - px[n + 2]) <= 15;
+        }
+        bool BarColumn(int x, int step, int top, int bottom)
+        {
+            int nx = Math.Clamp(x + step, 0, w - 1), total = 0, bar = 0;
+            for (int y = top + (bottom - top) / 10; y < bottom - (bottom - top) / 10; y += 2)
+            {
+                total++;
+                if (BarPixel(x, y, nx, y)) bar++;
+            }
+            return total > 0 && bar * 100 >= total * 92;
+        }
+        bool BarRow(int y, int step, int left, int right)
+        {
+            int ny = Math.Clamp(y + step, 0, h - 1), total = 0, bar = 0;
+            for (int x = left + (right - left) / 10; x < right - (right - left) / 10; x += 2)
+            {
+                total++;
+                if (BarPixel(x, y, x, ny)) bar++;
+            }
+            return total > 0 && bar * 100 >= total * 92;
+        }
+
+        // Bars measured from each edge, then matched against standard video shapes
+        static int? Snap(int runA, int runB, int length, int across, double[] ratios, bool sides)
+        {
+            const int tol = 2; // downsampled px
+            if (runA <= tol && runB <= tol) return 0; // no bars
+            int? best = null;
+            foreach (var ratio in ratios)
+            {
+                double content = sides ? across * ratio : across / ratio;
+                int bar = (int)Math.Round((length - content) / 2);
+                if (bar < length / 50) continue; // too thin to matter (or wider than the screen)
+                bool fits = bar <= Math.Min(runA, runB) + tol;
+                bool edgeHere = Math.Abs(runA - bar) <= tol || Math.Abs(runB - bar) <= tol;
+                if (fits && edgeHere && (best == null || bar > best)) best = bar;
+            }
+            return best;
+        }
+
+        int left = 0; while (left < w / 2 && BarColumn(left, 1, 0, h)) left++;
+        int right = 0; while (right < w / 2 && BarColumn(w - 1 - right, -1, 0, h)) right++;
+        if (Snap(left, right, w, h, PillarboxRatios, true) is not int side) return null;
+        int cl = side, cr = w - side;
+
+        int topRun = 0; while (topRun < h / 2 && BarRow(topRun, 1, cl, cr)) topRun++;
+        int bottomRun = 0; while (bottomRun < h / 2 && BarRow(h - 1 - bottomRun, -1, cl, cr)) bottomRun++;
+        if (Snap(topRun, bottomRun, h, cr - cl, LetterboxRatios, false) is not int tb) return null;
+
+        return new Rectangle(cl, tb, cr - cl, h - 2 * tb);
+    }
 
     /// <summary>
     /// Detect the bounding rectangle of actual content within the frame,

@@ -350,6 +350,7 @@ public partial class App : Application
 
         // DreamView / Screen Sync
         DreamSyncController.MonitorIndexResolver = DisplayMonitorResolver.ResolveScreenSyncMonitorIndex;
+        DreamSyncController.VideoFillsMonitor = VideoWindowDetector.IsVideoFullscreenOn;
         _dreamSync = new DreamSyncController(_config.Ambience.ScreenSync, _config.Ambience, new WindowsScreenCapture());
         // Seed the spatial mapper from the saved layout. Previously it was only set when the
         // user edited the Room layout, so "Auto Spatial" mappings silently fell back to the
@@ -2824,12 +2825,7 @@ public partial class App : Application
     private long _gameModeLastChangeMs;
 
     // Browsers and video players: fullscreen YouTube/Netflix/etc. shouldn't count as a game.
-    private static readonly HashSet<string> VideoProcesses = new(StringComparer.OrdinalIgnoreCase)
-    {
-        "chrome", "msedge", "firefox", "brave", "opera", "opera_gx", "vivaldi", "arc", "librewolf", "waterfox",
-        "vlc", "mpc-hc", "mpc-hc64", "mpc-be", "mpc-be64", "mpv", "potplayer", "potplayermini64",
-        "wmplayer", "video.ui", "microsoft.media.player", "netflix", "plex", "plex htpc", "kodi", "stremio", "jellyfin media player",
-    };
+    private static HashSet<string> VideoProcesses => VideoWindowDetector.VideoProcesses;
 
     private void PollGameMode()
     {

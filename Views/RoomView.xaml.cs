@@ -4548,6 +4548,8 @@ public partial class RoomView : UserControl
             row.Children.Add(pill);
         }
         Paint();
+        // Lets a caller change the highlighted pill later (Tag = Action<int>)
+        row.Tag = (Action<int>)(i => { current = i; Paint(); });
         return row;
     }
 
@@ -4680,15 +4682,37 @@ public partial class RoomView : UserControl
             });
         sourceBody.Children.Add(MakeSettingRow("Zones", "Sampling columns across the screen", zonePills));
 
-        var cropSwitch = MakeScreenSyncSwitch(cfg.CropBlackBars, on =>
+        void SetCropMode(ScreenSyncCropMode mode)
         {
-            if (_loading || _config == null) return;
-            _config.Ambience.ScreenSync.CropBlackBars = on;
+            if (_config == null) return;
+            _config.Ambience.ScreenSync.CropMode = mode;
+            _config.Ambience.ScreenSync.CropBlackBars = mode != ScreenSyncCropMode.Off; // older code paths
             _dreamSync?.UpdateConfig(_config.Ambience.ScreenSync, _config.Ambience);
             QueueSave();
-        }, out var setCropState,
-        "Auto-detect and ignore pillarbox/letterbox black bars\n(for 16:9 content on ultrawide monitors)");
-        var cropRow = MakeSettingRow("Crop black bars", "Ignore pillarbox / letterbox bars", cropSwitch);
+        }
+        var cropPills = MakeScreenSyncPillRow(new[] { "Off", "Auto", "Always" }, (int)cfg.EffectiveCropMode, idx =>
+        {
+            if (_loading) return;
+            SetCropMode((ScreenSyncCropMode)idx);
+        });
+        void setCropState(bool hasCrop)
+        {
+            if (cropPills.Tag is Action<int> paint)
+                paint((int)(_config?.Ambience.ScreenSync.EffectiveCropMode ?? ScreenSyncCropMode.Off));
+        }
+        var cropHelp = UiKit.HelpTip(
+            "Leaves the black (or grey) bars beside a video out of the light colors.\n\n"
+            + "Off: always use the whole screen.\n"
+            + "Auto: crop only while a browser or video player is fullscreen on this monitor, "
+            + "like fullscreen YouTube on an ultrawide. Games and the desktop use the whole screen.\n"
+            + "Always: always crop, using the lines on the preview below (or auto-detected bars).",
+            "Crop bars");
+        var cropControl = new StackPanel { Orientation = Orientation.Horizontal };
+        cropHelp.Margin = new Thickness(0, 0, 10, 0);
+        cropHelp.VerticalAlignment = VerticalAlignment.Center;
+        cropControl.Children.Add(cropHelp);
+        cropControl.Children.Add(cropPills);
+        var cropRow = MakeSettingRow("Crop bars", "Leave video bars out of the colors", cropControl);
         cropRow.Margin = new Thickness(0);
         sourceBody.Children.Add(cropRow);
 
@@ -4775,7 +4799,9 @@ public partial class RoomView : UserControl
             _config.Ambience.ScreenSync.ContentBounds = bounds;
             // CropBlackBars = true when auto-detecting OR when user has manual crop set
             bool hasCrop = bounds.AutoDetect || bounds.LeftPct > 0 || bounds.RightPct > 0 || bounds.TopPct > 0 || bounds.BottomPct > 0;
-            _config.Ambience.ScreenSync.CropBlackBars = hasCrop;
+            // Moving the crop lines means "use these": Always. Clearing them turns cropping off.
+            if (hasCrop || _config.Ambience.ScreenSync.EffectiveCropMode == ScreenSyncCropMode.Always)
+                SetCropMode(hasCrop ? ScreenSyncCropMode.Always : ScreenSyncCropMode.Off);
             setCropState(hasCrop);
             _dreamSync?.UpdateConfig(_config.Ambience.ScreenSync, _config.Ambience);
             QueueSave();
