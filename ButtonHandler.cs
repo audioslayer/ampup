@@ -223,7 +223,7 @@ public class ButtonHandler : IDisposable
                 case "mute_master":
                     PressKey(VK_VOLUME_MUTE); break;
                 case "mute_mic":
-                    ToggleMicMute(); break;
+                    ToggleMicMute(btn?.DeviceId); break;
                 case "launch_exe":
                     LaunchExe(path); break;
                 case "mute_program":
@@ -792,12 +792,54 @@ public class ButtonHandler : IDisposable
 
     // ── Mic mute toggle ───────────────────────────────────────────────
 
-    private void ToggleMicMute()
+    /// <summary>DeviceId of the specific mic chosen on a Mute Mic button, or null to follow Windows defaults.</summary>
+    public static string? ConfiguredMicId(IEnumerable<ButtonConfig>? buttons)
+    {
+        var id = buttons?.FirstOrDefault(b => b.Action == "mute_mic"
+            && !string.IsNullOrWhiteSpace(b.DeviceId) && b.DeviceId != "default")?.DeviceId;
+        return string.IsNullOrWhiteSpace(id) ? null : id;
+    }
+
+    /// <summary>Resolve the mic to mute / watch: the chosen device, else Windows default (Console, then Communications).</summary>
+    public static MMDevice? ResolveMic(MMDeviceEnumerator enumerator, string? deviceId)
+    {
+        if (!string.IsNullOrWhiteSpace(deviceId) && deviceId != "default")
+        {
+            try
+            {
+                var d = enumerator.GetDevice(deviceId);
+                if (d.State == DeviceState.Active) return d;
+                d.Dispose();
+            }
+            catch { /* unplugged or renamed: fall back to default */ }
+        }
+        foreach (var role in new[] { Role.Console, Role.Communications })
+        {
+            try { return enumerator.GetDefaultAudioEndpoint(DataFlow.Capture, role); } catch { }
+        }
+        return null;
+    }
+
+    private void ToggleMicMute(string? deviceId = null)
     {
         try
         {
-            using var mic = _enumerator.GetDefaultAudioEndpoint(DataFlow.Capture, Role.Communications);
-            mic.AudioEndpointVolume.Mute = !mic.AudioEndpointVolume.Mute;
+            using var mic = ResolveMic(_enumerator, deviceId);
+            if (mic == null) return;
+            bool newMute = !mic.AudioEndpointVolume.Mute;
+            mic.AudioEndpointVolume.Mute = newMute;
+
+            // Following the Windows default: also mute the default communications mic when it's a different device
+            // (Teams/Discord/Zoom use that one).
+            if (string.IsNullOrWhiteSpace(deviceId) || deviceId == "default")
+            {
+                try
+                {
+                    using var comms = _enumerator.GetDefaultAudioEndpoint(DataFlow.Capture, Role.Communications);
+                    if (comms.ID != mic.ID) comms.AudioEndpointVolume.Mute = newMute;
+                }
+                catch { }
+            }
         }
         catch (Exception ex)
         {
