@@ -36,7 +36,8 @@ public partial class MainWindow : FluentWindow
     private System.Windows.Threading.DispatcherTimer? _hwPreviewTimer;
     private volatile bool _windowActive = true; // HW preview strip is on-screen; safe to read from any thread
     private long _lastHwPreviewLedFrameTick;
-    private bool _pulseRunning; // PulseAnimation storyboard begun (connected state)
+    private bool _pulseRunning; // device connected (pulse should run while window is shown)
+    private bool _pulseActive;  // PulseAnimation storyboard currently begun on TimeManager
     private DeviceSurface? _lastRenderedSurface; // surface the views were last rendered with
 
     public MainWindow()
@@ -247,19 +248,30 @@ public partial class MainWindow : FluentWindow
     private static extern bool EmptyWorkingSet(IntPtr hProcess);
 
     /// <summary>
-    /// Pause/resume the connection-dot pulse storyboard alongside the window
-    /// visibility hooks above — Hide() to tray never raises Unloaded, so a
-    /// Forever storyboard would otherwise keep its clock running 24/7.
-    /// Only acts when the storyboard is actually running (connected state).
+    /// Stop/restart the connection-dot pulse storyboard alongside the window
+    /// visibility hooks above. Using Stop() (instead of Pause()) removes the
+    /// RepeatBehavior.Forever clock from WPF's TimeManager so MediaContext does
+    /// not keep firing EstimatedNextVSyncTimeExpired wakeups while hidden in tray.
     /// </summary>
     private void SetPulsePaused(bool paused)
     {
-        if (!_pulseRunning) return;
         var pulse = (System.Windows.Media.Animation.Storyboard)FindResource("PulseAnimation");
-        if (paused)
-            pulse.Pause(this);
-        else
-            pulse.Resume(this);
+        if (paused || !_pulseRunning)
+        {
+            if (_pulseActive)
+            {
+                pulse.Stop(this);
+                ConnectionDot.Opacity = 1.0;
+                _pulseActive = false;
+            }
+            return;
+        }
+
+        if (!_pulseActive)
+        {
+            pulse.Begin(this, true);
+            _pulseActive = true;
+        }
     }
 
     private void OnRgbFrameReady(byte[] frame)
@@ -2035,21 +2047,10 @@ public partial class MainWindow : FluentWindow
         ConnectionDotGlow.BlurRadius = anyConnected ? 8 : 0;
         ConnectionDotGlow.Opacity = anyConnected ? 0.5 : 0;
 
-        var pulse = (System.Windows.Media.Animation.Storyboard)FindResource("PulseAnimation");
-        if (anyConnected)
-        {
-            pulse.Begin(this, true);
-            _pulseRunning = true;
-            // Connection events fire while hidden in tray — don't leave the
-            // freshly-begun clock running with nothing visible.
-            if (!IsVisible || WindowState == WindowState.Minimized)
-                pulse.Pause(this);
-        }
-        else
-        {
-            _pulseRunning = false;
-            pulse.Stop(this);
+        _pulseRunning = anyConnected;
+        bool windowShown = IsVisible && WindowState != WindowState.Minimized;
+        SetPulsePaused(!windowShown);
+        if (!anyConnected)
             ConnectionDot.Opacity = 1.0;
-        }
     }
 }

@@ -37,7 +37,8 @@ internal sealed class GoveeBleController : IDisposable
     {
         _config = config;
         _stateChanged = stateChanged;
-        _reconcile = new Timer(_ => Reconcile(), null, 1000, 500);
+        // Arm only while at least one qualifying BLE device is configured.
+        _reconcile = new Timer(_ => Reconcile(), null, Timeout.Infinite, Timeout.Infinite);
     }
 
     public static bool Qualifies(GoveeDeviceConfig dev) =>
@@ -87,6 +88,14 @@ internal sealed class GoveeBleController : IDisposable
                 entry.Link.Notification += bytes => OnNotification(entry, bytes);
                 _entries[dev.DeviceId] = entry;
             }
+
+            try
+            {
+                _reconcile.Change(
+                    _entries.Count > 0 ? 500 : Timeout.Infinite,
+                    _entries.Count > 0 ? 500 : Timeout.Infinite);
+            }
+            catch (ObjectDisposedException) { }
         }
     }
 
