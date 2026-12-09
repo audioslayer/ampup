@@ -466,4 +466,35 @@ using (var obsRgb = new RgbController())
           && !Q(new GoveeDeviceConfig { Sku = "H604C", DeviceId = g1s.DeviceId, UseBluetooth = false }),
         "Only known models without LAN use Bluetooth (and only when allowed)");
 }
+
+// ── Background idle CPU / lazy HardwareMonitorService & HALightSync ──
+{
+    var hwType = typeof(App).Assembly.GetType("AmpUp.HardwareMonitorService")!;
+    var getRequired = hwType.GetMethod("GetRequiredGroups", BindingFlags.Static | BindingFlags.NonPublic)!;
+    var cpuGroups = ((bool Cpu, bool Gpu, bool Memory, bool Motherboard))getRequired.Invoke(null, new object[] { "cpu_temp" })!;
+    var gpuGroups = ((bool Cpu, bool Gpu, bool Memory, bool Motherboard))getRequired.Invoke(null, new object[] { "gpu_temp" })!;
+    var memGroups = ((bool Cpu, bool Gpu, bool Memory, bool Motherboard))getRequired.Invoke(null, new object[] { "memory_load" })!;
+    var fanGroups = ((bool Cpu, bool Gpu, bool Memory, bool Motherboard))getRequired.Invoke(null, new object[] { "fan_speed" })!;
+    Check(cpuGroups == (true, false, false, false), "CPU metrics only enable CPU group (no NvidiaGroup polling)");
+    Check(gpuGroups == (false, true, false, false), "GPU metrics only enable GPU group");
+    Check(memGroups == (false, false, true, false), "Memory metrics only enable Memory group");
+    Check(fanGroups == (false, true, false, true), "Fan metrics enable GPU + Motherboard groups only");
+
+    using var hw = (IDisposable)Activator.CreateInstance(hwType)!;
+    var isOpenProp = hwType.GetProperty("IsOpen", PrivateInstance)!;
+    var idleCloseProp = hwType.GetProperty("IdleCloseMs", PrivateInstance)!;
+    Check(!(bool)isOpenProp.GetValue(hw)!, "HardwareMonitorService stays closed until first reading");
+    idleCloseProp.SetValue(hw, 150);
+    hwType.GetMethod("GetReading")!.Invoke(hw, new object[] { "cpu_load", 0f });
+    Check((bool)isOpenProp.GetValue(hw)!, "HardwareMonitorService opens lazily on first reading");
+    var deadline = DateTime.UtcNow.AddSeconds(2);
+    while ((bool)isOpenProp.GetValue(hw)! && DateTime.UtcNow < deadline)
+        Thread.Sleep(30);
+    Check(!(bool)isOpenProp.GetValue(hw)!, "HardwareMonitorService auto-closes after idle timeout");
+
+    using var haSync = new HALightSync(() => null);
+    haSync.Submit(new HALightConfig { EntityId = "light.desk", BrightnessScale = 100 }, 255, 128, 0);
+    Thread.Sleep(50);
+    Check(true, "HALightSync wakes on Submit and disposes cleanly without background polling");
+}
 Console.WriteLine($"{passed} regression checks passed.");

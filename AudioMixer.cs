@@ -10,12 +10,14 @@ public class AudioMixer : IDisposable
 
     private readonly MMDeviceEnumerator _enumerator = new();
     private readonly DeviceNotificationClient _deviceNotificationClient;
+    private readonly bool _deviceNotificationRegistered;
     private readonly Dictionary<int, int> _lastValues = new();
     private readonly object _lock = new();      // guards _sessions / _sessionsByPid dict access
     private readonly object _enumLock = new();  // guards _enumerator — accessed from multiple threads
     private readonly object _lastValuesLock = new();
     private System.Threading.Timer? _pollTimer;
     private int _refreshInProgress;
+    private volatile bool _renderDeviceInvalidated;
     private long _lastRefreshErrorLogTicks;
     private string _lastRefreshError = "";
     private volatile bool _disposed;
@@ -27,7 +29,11 @@ public class AudioMixer : IDisposable
     public AudioMixer()
     {
         _deviceNotificationClient = new DeviceNotificationClient(this);
-        try { _enumerator.RegisterEndpointNotificationCallback(_deviceNotificationClient); }
+        try
+        {
+            _enumerator.RegisterEndpointNotificationCallback(_deviceNotificationClient);
+            _deviceNotificationRegistered = true;
+        }
         catch (Exception ex) { Logger.Log($"Audio device watcher registration failed: {ex.Message}"); }
     }
 
@@ -169,16 +175,27 @@ public class AudioMixer : IDisposable
         try
         {
             MMDevice? device;
-            lock (_enumLock)
+            bool reusingDevice = false;
+            bool needNewDevice = _renderDevice == null || _renderDeviceInvalidated || !_deviceNotificationRegistered;
+            if (needNewDevice)
             {
-                if (_disposed) return;
-                device = _enumerator.GetDefaultAudioEndpoint(DataFlow.Render, Role.Multimedia);
-            }
-            pendingDevice = device;
+                _renderDeviceInvalidated = false;
+                lock (_enumLock)
+                {
+                    if (_disposed) return;
+                    device = _enumerator.GetDefaultAudioEndpoint(DataFlow.Render, Role.Multimedia);
+                }
+                pendingDevice = device;
 
-            // Drop cached endpoint objects if the default device changed — otherwise
-            // the master/mic knob + VU caches keep pointing at the old endpoint.
-            InvalidateStaleEndpointCaches(device!);
+                // Drop cached endpoint objects if the default device changed — otherwise
+                // the master/mic knob + VU caches keep pointing at the old endpoint.
+                InvalidateStaleEndpointCaches(device!);
+            }
+            else
+            {
+                device = _renderDevice;
+                reusingDevice = true;
+            }
 
             var newSessions = new Dictionary<string, AudioSessionControl>();
             var newPidSessions = new Dictionary<uint, AudioSessionControl>();
@@ -188,6 +205,8 @@ public class AudioMixer : IDisposable
             var seenPids = new HashSet<int>();
 
             var sessionMgr = device!.AudioSessionManager;
+            if (reusingDevice)
+                sessionMgr.RefreshSessions();
             var sessions = sessionMgr.Sessions;
             for (int i = 0; i < sessions.Count; i++)
             {
@@ -281,7 +300,8 @@ public class AudioMixer : IDisposable
                 _renderDevice = device;
                 pendingDevice = null;
                 pendingWrappers = null;
-                try { oldDevice?.Dispose(); } catch { }
+                if (!ReferenceEquals(oldDevice, device))
+                    try { oldDevice?.Dispose(); } catch { }
                 // Sessions are re-enumerated fresh each refresh (the SessionCollection
                 // indexer creates a new wrapper per access), so nothing from the previous
                 // refresh is carried forward — every old wrapper is safe to dispose.
@@ -294,6 +314,8 @@ public class AudioMixer : IDisposable
         }
         catch (Exception ex)
         {
+            // Drop cached render device so the next tick re-acquires a fresh endpoint.
+            _renderDeviceInvalidated = true;
             // Don't clear _sessions on failure — keep stale data rather than empty
             LogRefreshError(ex.Message);
         }
@@ -1340,6 +1362,23 @@ public class AudioMixer : IDisposable
     /// </summary>
     public void InvalidatePeakDevice()
     {
+        _renderDeviceInvalidated = true;
+        if (Interlocked.CompareExchange(ref _refreshInProgress, 1, 0) == 0)
+        {
+            try
+            {
+                lock (_lock)
+                {
+                    try { _renderDevice?.Dispose(); } catch { }
+                    _renderDevice = null;
+                }
+            }
+            finally
+            {
+                Volatile.Write(ref _refreshInProgress, 0);
+            }
+        }
+
         lock (_enumLock)
         {
             try { _masterPeakDevice?.Dispose(); } catch { }

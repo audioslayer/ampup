@@ -780,7 +780,9 @@ public partial class ButtonsView
         };
         foreach (var (source, label) in HardwareMonitorService.Sources)
             _scHardwareMetricPicker.AddItem(label, source);
-        PopulateFanMetricSources();
+        // Fan sources are populated lazily when the user opens the Hardware Monitor
+        // editor (ArrangeHardwareMetricEditor), avoiding eager LibreHardwareMonitor
+        // initialization and NVAPI background polling at startup.
         _scHardwareMetricPicker.SelectionChanged += (_, _) =>
         {
             if (_loading || _config == null) return;
@@ -2631,7 +2633,8 @@ public partial class ButtonsView
             {
                 string src = string.IsNullOrWhiteSpace(key.HardwareMetricSource) ? "cpu_temp" : key.HardwareMetricSource;
                 _scHardwareMetricPicker.SelectedIndex = Math.Max(0, FindMetricSourceIndex(src));
-                UpdateHardwareSourceHint();
+                if (key.DisplayType == DisplayKeyType.HardwareMonitor)
+                    UpdateHardwareSourceHint();
             }
             if (_scHardwareLabelBox != null)
                 _scHardwareLabelBox.Text = key.HardwareMetricLabel ?? "";

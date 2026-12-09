@@ -1183,7 +1183,8 @@ public partial class ButtonsView
             {
                 string src = string.IsNullOrWhiteSpace(key.HardwareMetricSource) ? "cpu_temp" : key.HardwareMetricSource;
                 _scHardwareMetricPicker.SelectedIndex = Math.Max(0, FindMetricSourceIndex(src));
-                UpdateHardwareSourceHint();
+                if (key.DisplayType == DisplayKeyType.HardwareMonitor)
+                    UpdateHardwareSourceHint();
             }
             if (_scHardwareLabelBox != null)
                 _scHardwareLabelBox.Text = key.HardwareMetricLabel ?? "";
@@ -1373,6 +1374,7 @@ public partial class ButtonsView
         if (isHardwareMonitor)
         {
             PopulateFanMetricSources(); // retry if the monitor wasn't up at view construction
+            UpdateHardwareSourceHint();
             _scHardwarePanel.Children.Clear();
             AddHardwareEditorElement(_scHardwareMetricHeaderLabel);
             AddHardwareEditorElement(_scHardwareMetricPicker, bottomMargin: 4);
