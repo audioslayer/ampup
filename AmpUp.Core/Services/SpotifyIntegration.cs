@@ -18,6 +18,7 @@ namespace AmpUp.Core.Services;
 public sealed class SpotifyIntegration : IDisposable
 {
     private const int PollIntervalMs = 2000;
+    private const int IdlePollIntervalMs = 6000;
     private const string CallbackPath = "/callback";
 
     private SpotifyClient? _client;
@@ -310,7 +311,8 @@ public sealed class SpotifyIntegration : IDisposable
                     Logger.Log($"Spotify poll error: {ex.Message}");
                 }
 
-                try { await Task.Delay(PollIntervalMs, ct); } catch { }
+                // Poll slowly while nothing is playing; control actions force their own refresh after 350 ms.
+                try { await Task.Delay(CurrentTrack?.IsPlaying == true ? PollIntervalMs : IdlePollIntervalMs, ct); } catch { }
             }
         }, ct);
     }

@@ -13,6 +13,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Fixed
 - Lower idle CPU while minimized to the tray: hardware monitoring (LibreHardwareMonitor) now opens only when a hardware metric is actually used, only for the groups it needs, and closes after 30s idle; the connection-dot pulse is stopped instead of paused while hidden; the Mixer, Bindings, Room and hardware widget timers stay off until the window is shown (including `--minimized` starts); Home Assistant light sync and Govee BLE polling no longer wake when unused; removed an unused global keyboard raw-input hook. Thanks to Jon Deibel for the profiling and write-up (#33).
+- Fewer idle wakeups: the SignalRGB bridge timeout timer only runs while frames arrive, the Discord state poll and Spotify poll slow down when nothing is using them, and serial reconnect waits wake less often.
 
 ---
 

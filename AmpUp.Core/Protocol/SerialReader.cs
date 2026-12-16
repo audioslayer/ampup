@@ -288,7 +288,7 @@ public class SerialReader : IDisposable
         {
             long left = end - Environment.TickCount64;
             if (left <= 0) return;
-            Thread.Sleep((int)Math.Min(left, 50));
+            Thread.Sleep((int)Math.Min(left, 250));
         }
     }
 

@@ -69,7 +69,7 @@ public sealed class SignalRgbBridgeService : IDisposable
                 _udp = new UdpClient(new IPEndPoint(IPAddress.Loopback, port));
                 IsRunning = true;
                 _listenTask = Task.Run(() => ListenLoopAsync(_udp, _cts.Token));
-                _timeoutTimer = new Timer(_ => CheckForTimeout(), null, 500, 500);
+                _timeoutTimer = new Timer(_ => CheckForTimeout(), null, Timeout.Infinite, Timeout.Infinite); // armed only while frames are flowing
                 Logger.Log($"SignalRGB bridge listening on 127.0.0.1:{port}");
                 StatusChanged?.Invoke($"Listening on {port}");
             }
@@ -125,6 +125,7 @@ public sealed class SignalRgbBridgeService : IDisposable
                     if (!_hasActiveFrame)
                     {
                         _hasActiveFrame = true;
+                        try { _timeoutTimer?.Change(500, 500); } catch (ObjectDisposedException) { }
                         Logger.Log("SignalRGB bridge receiving frames");
                         StatusChanged?.Invoke("Receiving frames");
                     }
@@ -152,6 +153,7 @@ public sealed class SignalRgbBridgeService : IDisposable
         if ((DateTime.UtcNow - LastFrameUtc).TotalMilliseconds < 1500) return;
 
         _hasActiveFrame = false;
+        try { _timeoutTimer?.Change(Timeout.Infinite, Timeout.Infinite); } catch (ObjectDisposedException) { }
         Logger.Log("SignalRGB bridge frame timeout; returning to AmpUp lighting");
         FrameTimedOut?.Invoke();
         StatusChanged?.Invoke("Listening");

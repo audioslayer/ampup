@@ -83,6 +83,7 @@ public sealed class DiscordRpcIntegration : IDisposable
     public const float OutputVolumeMax = 200f;
 
     private const int StatePollIntervalMs = 2000;
+    private const int IdlePollIntervalMs = 8000;
     private const int ResumeRetryMs = 30000;
     private float _pendingInputVolume = -1f;
     private float _pendingOutputVolume = -1f;
@@ -371,13 +372,19 @@ public sealed class DiscordRpcIntegration : IDisposable
 
     private async Task StatePollLoopAsync(Func<bool> shouldPoll, CancellationToken ct)
     {
+        int delayMs = StatePollIntervalMs;
         while (!ct.IsCancellationRequested)
         {
             try
             {
-                await Task.Delay(StatePollIntervalMs, ct);
+                await Task.Delay(delayMs, ct);
+                // Back off while nothing is bound to Discord; snap back to the fast rate once it is in use.
                 if (!VoiceControlAvailable || !_config.Enabled || !shouldPoll())
+                {
+                    delayMs = IdlePollIntervalMs;
                     continue;
+                }
+                delayMs = StatePollIntervalMs;
 
                 if (!await _gate.WaitAsync(0, ct))
                     continue; // a command is running; it refreshes the cache itself
