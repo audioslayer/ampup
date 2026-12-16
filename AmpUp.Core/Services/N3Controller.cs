@@ -63,6 +63,11 @@ public sealed class N3Controller : IDisposable
 {
     public const int VendorId = 0x5548;
     public const int ProductId = 0x1001;
+    private static readonly (int Vid, int Pid)[] SupportedIds =
+    {
+        (VendorId, ProductId),
+        (0x6603, 0x1003), // Mirabox / VSDinside N3E
+    };
     public const int UsagePage = 0xFFA0; // 65440 decimal
     public const int UsageId = 0x0001;
     public const int ProtocolVersion = 3; // confirmed upstream for TreasLin N3
@@ -120,7 +125,14 @@ public sealed class N3Controller : IDisposable
         {
             DisposeConnection();
 
-            var devices = DeviceList.Local.GetHidDevices(VendorId, ProductId).ToList();
+            // Original N3 (0x5548/0x1001) plus the Mirabox/VSDinside N3E rebrand (0x6603/0x1003), which shares the same layout.
+            // Use the first supported VID/PID that is actually plugged in so interface selection never mixes devices.
+            var devices = new List<HidDevice>();
+            foreach (var (vid, pid) in SupportedIds)
+            {
+                devices = DeviceList.Local.GetHidDevices(vid, pid).ToList();
+                if (devices.Count > 0) break;
+            }
             if (devices.Count == 0)
             {
                 if (logIfMissing)
