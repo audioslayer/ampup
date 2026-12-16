@@ -6,6 +6,13 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ---
 
+## [Unreleased]
+
+### Added
+- Discord: Join Voice Channel button action (tester preview). Enter the voice channel ID in the action path (Discord Developer Mode > right-click the channel > Copy Channel ID).
+
+---
+
 ## [1.5.0] - 2026-12-01
 
 ### Added

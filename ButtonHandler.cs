@@ -256,6 +256,10 @@ public class ButtonHandler : IDisposable
                     if (_discordRpc != null)
                         _ = _discordRpc.SetDeafenAsync(false);
                     break;
+                case "discord_join_voice":
+                    if (_discordRpc != null && !string.IsNullOrWhiteSpace(path))
+                        _ = _discordRpc.JoinVoiceChannelAsync(path);
+                    break;
                 case "discord_leave_voice":
                     if (_discordRpc != null)
                         _ = _discordRpc.LeaveVoiceChannelAsync();

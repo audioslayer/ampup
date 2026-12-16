@@ -62,7 +62,7 @@ public partial class ButtonsView : UserControl
         ("Discord: Toggle Mute", "discord_toggle_mute"), ("Discord: Toggle Deafen", "discord_toggle_deafen"),
         ("Discord: Mute On", "discord_mute_on"), ("Discord: Mute Off", "discord_mute_off"),
         ("Discord: Deafen On", "discord_deafen_on"), ("Discord: Deafen Off", "discord_deafen_off"),
-        ("Discord: Leave Voice", "discord_leave_voice"), ("Discord: Toggle Noise Suppression", "discord_toggle_noise_suppression"),
+        ("Discord: Join Voice Channel", "discord_join_voice"), ("Discord: Leave Voice", "discord_leave_voice"), ("Discord: Toggle Noise Suppression", "discord_toggle_noise_suppression"),
         ("Discord: Toggle Push to Talk", "discord_toggle_ptt"), ("Discord: Toggle Auto Gain Control", "discord_toggle_agc"),
         ("Discord: Toggle Echo Cancellation", "discord_toggle_echo_cancellation"),
         ("OBS: Record", "obs_record"), ("OBS: Stream", "obs_stream"),
@@ -90,7 +90,7 @@ public partial class ButtonsView : UserControl
         "discord_toggle_mute", "discord_toggle_deafen",
         "discord_mute_on", "discord_mute_off",
         "discord_deafen_on", "discord_deafen_off",
-        "discord_leave_voice", "discord_toggle_noise_suppression",
+        "discord_join_voice", "discord_leave_voice", "discord_toggle_noise_suppression",
         "discord_toggle_ptt", "discord_toggle_agc", "discord_toggle_echo_cancellation",
     };
 
@@ -136,7 +136,7 @@ public partial class ButtonsView : UserControl
         { "discord_toggle_mute", "D" }, { "discord_toggle_deafen", "D" },
         { "discord_mute_on", "D" }, { "discord_mute_off", "D" },
         { "discord_deafen_on", "D" }, { "discord_deafen_off", "D" },
-        { "discord_leave_voice", "D" }, { "discord_toggle_noise_suppression", "D" },
+        { "discord_join_voice", "D" }, { "discord_leave_voice", "D" }, { "discord_toggle_noise_suppression", "D" },
         { "discord_toggle_ptt", "D" }, { "discord_toggle_agc", "D" }, { "discord_toggle_echo_cancellation", "D" },
         { "add_active_app_to_group", "+" },
         { "signalrgb_effect", "S" }, { "signalrgb_effect_cycle", "S" },
@@ -217,6 +217,7 @@ public partial class ButtonsView : UserControl
         { "discord_mute_off", Color.FromRgb(0x58, 0x65, 0xF2) },
         { "discord_deafen_on", Color.FromRgb(0x58, 0x65, 0xF2) },
         { "discord_deafen_off", Color.FromRgb(0x58, 0x65, 0xF2) },
+        { "discord_join_voice", Color.FromRgb(0x58, 0x65, 0xF2) },
         { "discord_leave_voice", Color.FromRgb(0x58, 0x65, 0xF2) },
         { "discord_toggle_noise_suppression", Color.FromRgb(0x58, 0x65, 0xF2) },
         { "discord_toggle_ptt", Color.FromRgb(0x58, 0x65, 0xF2) },
@@ -1123,7 +1124,7 @@ public partial class ButtonsView : UserControl
         bool isHaServiceAction = action is "ha_service" or "ha_color" or "ha_color_temp";
         bool isObsPathAction = action is "obs_scene" or "obs_mute" or "obs_source_toggle" or "obs_filter_toggle";
         bool isVmPathAction = action is "vm_mute_strip" or "vm_mute_bus";
-        _tapPathPanels[idx].Visibility = PathActions.Contains(action) || isHaServiceAction || action == "govee_color" || isObsPathAction || isVmPathAction ? Visibility.Visible : Visibility.Collapsed;
+        _tapPathPanels[idx].Visibility = PathActions.Contains(action) || isHaServiceAction || action == "govee_color" || action == "discord_join_voice" || isObsPathAction || isVmPathAction ? Visibility.Visible : Visibility.Collapsed;
         ApplyPathLabelAndButtons(_tapPathLabels[idx], _tapPathBoxes[idx], _tapBrowseButtons[idx], _tapPickButtons[idx], action, _tapAppChips[idx]);
         _tapMacroPanels[idx].Visibility = action is "macro" or "macro_hold" ? Visibility.Visible : Visibility.Collapsed;
         _tapDevicePanels[idx].Visibility = Visibility.Collapsed; // select/mute now use sub-flyout
@@ -1144,7 +1145,7 @@ public partial class ButtonsView : UserControl
         bool isHaServiceAction = action is "ha_service" or "ha_color" or "ha_color_temp";
         bool isObsPathAction = action is "obs_scene" or "obs_mute" or "obs_source_toggle" or "obs_filter_toggle";
         bool isVmPathAction = action is "vm_mute_strip" or "vm_mute_bus";
-        pathPanel.Visibility = PathActions.Contains(action) || isHaServiceAction || action == "govee_color" || isObsPathAction || isVmPathAction ? Visibility.Visible : Visibility.Collapsed;
+        pathPanel.Visibility = PathActions.Contains(action) || isHaServiceAction || action == "govee_color" || action == "discord_join_voice" || isObsPathAction || isVmPathAction ? Visibility.Visible : Visibility.Collapsed;
         ApplyPathLabelAndButtons(pathLabel, box, browseBtn, pickBtn, action, chip);
         macroPanel.Visibility = action is "macro" or "macro_hold" ? Visibility.Visible : Visibility.Collapsed;
         devicePanel.Visibility = Visibility.Collapsed; // select/mute now use sub-flyout
@@ -1252,6 +1253,13 @@ public partial class ButtonsView : UserControl
                 SetPlaceholderText("FF0080");
                 if (box != null) box.ToolTip = "Hex color to set (e.g. FF0080 for pink, 00FF00 for green)";
                 browseBtn.Visibility = Visibility.Visible;
+                pickBtn.Visibility = Visibility.Collapsed;
+                break;
+            case "discord_join_voice":
+                label.Text = "VOICE CHANNEL ID";
+                SetPlaceholderText("123456789012345678");
+                if (box != null) box.ToolTip = "In Discord enable Developer Mode (Settings > Advanced), right-click the voice channel, Copy Channel ID";
+                browseBtn.Visibility = Visibility.Collapsed;
                 pickBtn.Visibility = Visibility.Collapsed;
                 break;
             case "obs_scene":
@@ -1546,6 +1554,7 @@ public partial class ButtonsView : UserControl
         { "discord_mute_off", "Set Discord self mute off through local Discord RPC" },
         { "discord_deafen_on", "Set Discord self deafen on through local Discord RPC" },
         { "discord_deafen_off", "Set Discord self deafen off through local Discord RPC" },
+        { "discord_join_voice", "Join a Discord voice channel (enter its channel ID in path)" },
         { "discord_leave_voice", "Leave the current Discord voice channel" },
         { "discord_toggle_noise_suppression", "Toggle Discord noise suppression" },
         { "discord_toggle_ptt", "Switch Discord input mode between Voice Activity and Push to Talk" },
@@ -1670,7 +1679,7 @@ public partial class ButtonsView : UserControl
         ("Advanced",        new[] { "multi_action", "toggle_action", "open_folder" }),
         ("Power",           new[] { "power_sleep", "power_lock", "power_off", "power_restart", "power_logoff", "power_hibernate" }),
         ("Room",            new[] { "room_toggle", "room_effect", "room_screen_sync", "room_vu_fill", "room_music_reactive", "room_game_mode" }),
-        ("Integrations",    new[] { "group_toggle", "ha_toggle", "ha_scene", "ha_color", "ha_color_temp", "ha_service", "corsair_toggle", "govee_toggle", "govee_color", "govee_white_toggle", "obs_record", "obs_stream", "obs_scene", "obs_mute", "obs_replay_save", "obs_replay_buffer", "obs_virtualcam", "obs_record_pause", "obs_record_chapter", "obs_studio_transition", "obs_source_toggle", "obs_filter_toggle", "vm_mute_strip", "vm_mute_bus", "spotify_play_pause", "spotify_next", "spotify_prev", "spotify_shuffle", "spotify_like", "pocketcasts_open", "pocketcasts_play_pause", "pocketcasts_skip_back", "pocketcasts_skip_forward", "discord_toggle_mute", "discord_toggle_deafen", "discord_mute_on", "discord_mute_off", "discord_deafen_on", "discord_deafen_off", "discord_leave_voice", "discord_toggle_noise_suppression", "discord_toggle_ptt", "discord_toggle_agc", "discord_toggle_echo_cancellation", "signalrgb_effect", "signalrgb_effect_cycle", "signalrgb_blackout", "signalrgb_restore" }),
+        ("Integrations",    new[] { "group_toggle", "ha_toggle", "ha_scene", "ha_color", "ha_color_temp", "ha_service", "corsair_toggle", "govee_toggle", "govee_color", "govee_white_toggle", "obs_record", "obs_stream", "obs_scene", "obs_mute", "obs_replay_save", "obs_replay_buffer", "obs_virtualcam", "obs_record_pause", "obs_record_chapter", "obs_studio_transition", "obs_source_toggle", "obs_filter_toggle", "vm_mute_strip", "vm_mute_bus", "spotify_play_pause", "spotify_next", "spotify_prev", "spotify_shuffle", "spotify_like", "pocketcasts_open", "pocketcasts_play_pause", "pocketcasts_skip_back", "pocketcasts_skip_forward", "discord_toggle_mute", "discord_toggle_deafen", "discord_mute_on", "discord_mute_off", "discord_deafen_on", "discord_deafen_off", "discord_join_voice", "discord_leave_voice", "discord_toggle_noise_suppression", "discord_toggle_ptt", "discord_toggle_agc", "discord_toggle_echo_cancellation", "signalrgb_effect", "signalrgb_effect_cycle", "signalrgb_blackout", "signalrgb_restore" }),
         ("Stream Controller", new[] { "sc_page_next", "sc_page_prev", "sc_page_home", "sc_go_to_page" }),
     };
 

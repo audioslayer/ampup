@@ -220,6 +220,42 @@ public sealed class DiscordRpcIntegration : IDisposable
         _ = Task.Run(() => StatePollLoopAsync(shouldPoll, cts.Token));
     }
 
+    public async Task JoinVoiceChannelAsync(string channelId, CancellationToken ct = default)
+    {
+        if (!VoiceControlAvailable)
+        {
+            ReportUnsupportedAction();
+            return;
+        }
+
+        if (!_config.Enabled)
+            return;
+
+        channelId = (channelId ?? "").Trim();
+        if (channelId.Length == 0 || !channelId.All(char.IsDigit))
+        {
+            Logger.Log("Discord RPC join voice skipped: channel ID must be numeric (Discord Developer Mode > Copy Channel ID)");
+            return;
+        }
+
+        await _gate.WaitAsync(ct);
+        try
+        {
+            await EnsureAuthenticatedAsync(ct);
+            await SendCommandAsync("SELECT_VOICE_CHANNEL",
+                new JObject { ["channel_id"] = channelId, ["force"] = true }, ct);
+        }
+        catch (Exception ex)
+        {
+            Logger.Log($"Discord RPC join voice failed: {ex.Message}");
+            ClosePipe();
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
     public async Task LeaveVoiceChannelAsync(CancellationToken ct = default)
     {
         if (!VoiceControlAvailable)
