@@ -19,18 +19,34 @@ internal sealed record HardwareMetricReading(
 internal sealed class HardwareMonitorService : IDisposable
 {
     private const int RefreshMs = 1000;
+    private const int DefaultIdleCloseMs = 30_000;
     private const string ProviderLhm = "LibreHardwareMonitor";
     private const string ProviderHwinfo = "HWiNFO";
 
     private readonly object _lock = new();
     private Computer? _computer;
     private HwinfoReader? _hwinfoReader;
+    private System.Threading.Timer? _idleCloseTimer;
     private DateTime _lastRefreshUtc = DateTime.MinValue;
+    private DateTime _lastAccessUtc = DateTime.MinValue;
     private bool _opened;
+    private bool _disposed;
     private bool _failed;
     private bool _hwinfoUnavailableLogged;
     private readonly HashSet<string> _loggedUnavailableSources = new();
     private HardwareMetricReading _lastFallback = new("unavailable", "Hardware", "--", false);
+
+    /// <summary>
+    /// Automatically closes LibreHardwareMonitor after this much inactivity so its
+    /// internal background polling tasks (such as NvidiaGroup's 1 Hz NVAPI display
+    /// handle loop) do not keep running when no hardware metrics are being read.
+    /// </summary>
+    internal int IdleCloseMs { get; set; } = DefaultIdleCloseMs;
+
+    internal bool IsOpen
+    {
+        get { lock (_lock) return _opened; }
+    }
 
     public static readonly (string Source, string Label)[] Sources =
     {
@@ -57,10 +73,15 @@ internal sealed class HardwareMonitorService : IDisposable
 
         lock (_lock)
         {
+            if (_disposed)
+                return _lastFallback with { Source = source, Label = GetSourceLabel(source) };
+
             _gaugeMaxOverride = gaugeMax;
             try
             {
-                EnsureOpen();
+                var (needCpu, needGpu, needMemory, needMotherboard) = GetRequiredGroups(source);
+                EnsureOpenFor(needCpu, needGpu, needMemory, needMotherboard);
+                TouchIdleCloseTimer();
                 RefreshIfDue();
 
                 if (source.StartsWith("fan:", StringComparison.Ordinal))
@@ -113,9 +134,13 @@ internal sealed class HardwareMonitorService : IDisposable
     {
         lock (_lock)
         {
+            if (_disposed)
+                return Array.Empty<(string, string)>();
+
             try
             {
-                EnsureOpen();
+                EnsureOpenFor(cpu: false, gpu: true, memory: false, motherboard: true);
+                TouchIdleCloseTimer();
                 RefreshIfDue();
 
                 var list = new List<(string Source, string Label)>();
@@ -171,20 +196,85 @@ internal sealed class HardwareMonitorService : IDisposable
         return ReadFanSpeed();
     }
 
-    private void EnsureOpen()
+    internal static (bool Cpu, bool Gpu, bool Memory, bool Motherboard) GetRequiredGroups(string source)
     {
-        if (_opened) return;
+        if (source.StartsWith("fan:", StringComparison.Ordinal) || source == "fan_speed")
+            return (Cpu: false, Gpu: true, Memory: false, Motherboard: true);
 
-        _computer = new Computer
+        return source switch
         {
-            IsCpuEnabled = true,
-            IsGpuEnabled = true,
-            IsMemoryEnabled = true,
-            IsMotherboardEnabled = true,
+            "cpu_temp" or "cpu_load" or "cpu_clock" or "cpu_power" => (true, false, false, false),
+            "gpu_temp" or "gpu_load" or "gpu_clock" or "gpu_power" or "vram_used" or "vram_load" => (false, true, false, false),
+            "memory_used" or "memory_load" => (false, false, true, false),
+            _ => (true, false, false, false),
         };
-        _computer.Open();
-        _opened = true;
-        _failed = false;
+    }
+
+    private void EnsureOpenFor(bool cpu, bool gpu, bool memory, bool motherboard)
+    {
+        if (!_opened)
+        {
+            _computer = new Computer
+            {
+                IsCpuEnabled = cpu,
+                IsGpuEnabled = gpu,
+                IsMemoryEnabled = memory,
+                IsMotherboardEnabled = motherboard,
+            };
+            _computer.Open();
+            _opened = true;
+            _failed = false;
+            _lastRefreshUtc = DateTime.MinValue;
+            return;
+        }
+
+        if (_computer == null) return;
+
+        bool addedGroup = false;
+        if (cpu && !_computer.IsCpuEnabled) { _computer.IsCpuEnabled = true; addedGroup = true; }
+        if (gpu && !_computer.IsGpuEnabled) { _computer.IsGpuEnabled = true; addedGroup = true; }
+        if (memory && !_computer.IsMemoryEnabled) { _computer.IsMemoryEnabled = true; addedGroup = true; }
+        if (motherboard && !_computer.IsMotherboardEnabled) { _computer.IsMotherboardEnabled = true; addedGroup = true; }
+        if (addedGroup)
+            _lastRefreshUtc = DateTime.MinValue;
+    }
+
+    private void TouchIdleCloseTimer()
+    {
+        _lastAccessUtc = DateTime.UtcNow;
+        int delay = Math.Max(100, IdleCloseMs);
+        _idleCloseTimer ??= new System.Threading.Timer(_ => CloseIfIdle(), null, Timeout.Infinite, Timeout.Infinite);
+        try { _idleCloseTimer.Change(delay, Timeout.Infinite); }
+        catch (ObjectDisposedException) { }
+    }
+
+    private void CloseIfIdle()
+    {
+        lock (_lock)
+        {
+            if (_disposed || !_opened) return;
+            double idleMs = (DateTime.UtcNow - _lastAccessUtc).TotalMilliseconds;
+            int threshold = Math.Max(100, IdleCloseMs);
+            if (idleMs < threshold)
+            {
+                int remaining = Math.Max(50, (int)Math.Ceiling(threshold - idleMs));
+                try { _idleCloseTimer?.Change(remaining, Timeout.Infinite); }
+                catch (ObjectDisposedException) { }
+                return;
+            }
+
+            CloseHardwareLocked();
+        }
+    }
+
+    private void CloseHardwareLocked()
+    {
+        try { _computer?.Close(); } catch { }
+        _computer = null;
+        _opened = false;
+        _lastRefreshUtc = DateTime.MinValue;
+        try { _hwinfoReader?.Dispose(); } catch { }
+        _hwinfoReader = null;
     }
 
     private void RefreshIfDue()
@@ -779,11 +869,10 @@ internal sealed class HardwareMonitorService : IDisposable
     {
         lock (_lock)
         {
-            _computer?.Close();
-            _computer = null;
-            _opened = false;
-            _hwinfoReader?.Dispose();
-            _hwinfoReader = null;
+            _disposed = true;
+            try { _idleCloseTimer?.Dispose(); } catch { }
+            _idleCloseTimer = null;
+            CloseHardwareLocked();
         }
     }
 }

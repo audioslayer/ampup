@@ -194,8 +194,8 @@ public partial class MixerView : UserControl
     private void OwnerWindow_StateChanged(object? sender, EventArgs e)
         => UpdateTimersForWindowState();
 
-    private bool IsOwnerWindowQuiesced => _ownerWindow != null
-        && (!_ownerWindow.IsVisible || _ownerWindow.WindowState == WindowState.Minimized);
+    private bool IsOwnerWindowQuiesced => !IsLoaded || _ownerWindow == null
+        || !_ownerWindow.IsVisible || _ownerWindow.WindowState == WindowState.Minimized;
 
     private void UpdateTimersForWindowState()
     {

@@ -161,8 +161,8 @@ public class BindingsView : UserControl
 
     private void UpdateColorTimerForWindowState()
     {
-        bool quiesced = _ownerWindow != null
-            && (!_ownerWindow.IsVisible || _ownerWindow.WindowState == WindowState.Minimized);
+        bool quiesced = !IsLoaded || _ownerWindow == null
+            || !_ownerWindow.IsVisible || _ownerWindow.WindowState == WindowState.Minimized;
         if (quiesced)
             _colorTimer.Stop();
         else

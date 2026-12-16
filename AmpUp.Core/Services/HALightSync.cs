@@ -26,6 +26,7 @@ public sealed class HALightSync : IDisposable
     private readonly Dictionary<string, LightColor> _pending = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, (LightColor Color, DateTime At)> _lastSent = new(StringComparer.OrdinalIgnoreCase);
     private readonly CancellationTokenSource _cts = new();
+    private readonly SemaphoreSlim _signal = new(0, 1);
     private readonly Task _worker;
     private bool _disposed;
 
@@ -60,6 +61,13 @@ public sealed class HALightSync : IDisposable
             brightness);
 
         lock (_lock) _pending[light.EntityId] = color;
+        try
+        {
+            if (_signal.CurrentCount == 0)
+                _signal.Release();
+        }
+        catch (SemaphoreFullException) { }
+        catch (ObjectDisposedException) { }
     }
 
     /// <summary>Forget what was last sent so the next color goes out even if unchanged
@@ -77,11 +85,17 @@ public sealed class HALightSync : IDisposable
     {
         while (!ct.IsCancellationRequested)
         {
-            try
+            bool hasPending;
+            lock (_lock) hasPending = _pending.Count > 0;
+            if (!hasPending)
             {
-                await Task.Delay(SendIntervalMs, ct).ConfigureAwait(false);
+                try
+                {
+                    await _signal.WaitAsync(ct).ConfigureAwait(false);
+                }
+                catch (OperationCanceledException) { return; }
+                catch (ObjectDisposedException) { return; }
             }
-            catch (OperationCanceledException) { return; }
 
             try
             {
@@ -91,6 +105,12 @@ public sealed class HALightSync : IDisposable
             {
                 Logger.Log($"HA light sync error: {ex.Message}");
             }
+
+            try
+            {
+                await Task.Delay(SendIntervalMs, ct).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) { return; }
         }
     }
 
@@ -144,6 +164,7 @@ public sealed class HALightSync : IDisposable
         _disposed = true;
         try { _cts.Cancel(); } catch { }
         try { _worker.Wait(500); } catch { }
+        _signal.Dispose();
         _cts.Dispose();
     }
 }

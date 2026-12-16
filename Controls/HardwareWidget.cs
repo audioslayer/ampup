@@ -180,8 +180,8 @@ namespace AmpUp.Controls
 
         private void UpdateTimerForWindowState()
         {
-            bool quiesced = _ownerWindow != null
-                && (!_ownerWindow.IsVisible || _ownerWindow.WindowState == WindowState.Minimized);
+            bool quiesced = !IsLoaded || _ownerWindow == null
+                || !_ownerWindow.IsVisible || _ownerWindow.WindowState == WindowState.Minimized;
             if (quiesced)
                 _updateTimer.Stop();
             else
