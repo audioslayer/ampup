@@ -358,11 +358,19 @@ Check(quickAttack.Bright > slowAttack.Bright * 1.2f, $"Gravimeter uses the Attac
     using var photoCut = (System.Drawing.Bitmap)cutOut.Invoke(null, new object[] { photo, 126 })!;
     Check(photoCut.GetPixel(4, 63).A == 0 && photoCut.GetPixel(63, 63).A == 255, "Icon cutout keeps a full picture, with a margin for the color");
 
+    byte[] Solid(byte r, byte b) => Enumerable.Range(0, 45).Select(i => i % 3 == 0 ? r : i % 3 == 2 ? b : (byte)0).ToArray();
+    backdrop.Submit(Solid(255, 0));
+    Thread.Sleep(60);
+    Check(sentKeys.IsEmpty && restores == 0, "N3 music backdrop does nothing until a music mode starts");
+    backdrop.SetActive(true);
+    backdrop.SetActive(true);
+    Check(restores == 1, "N3 music backdrop repaints the keys once when a music mode starts");
+    restores = 0;
+
     gate.Wait();
     for (int slot = 0; slot < 5; slot++) backdrop.SetCutout(slot, pixels);
     backdrop.SetCutout(5, null);
     gate.Release();
-    byte[] Solid(byte r, byte b) => Enumerable.Range(0, 45).Select(i => i % 3 == 0 ? r : i % 3 == 2 ? b : (byte)0).ToArray();
 
     // One 30 ms flash in the middle of a dark stretch, while the device is busy
     for (int i = 0; i < 40; i++) { backdrop.Submit(i == 12 ? Solid(255, 0) : Solid(0, 30)); Thread.Sleep(30); }
@@ -374,7 +382,16 @@ Check(quickAttack.Bright > slowAttack.Bright * 1.2f, $"Gravimeter uses the Attac
     Check(sentKeys.Count == sentBefore, "N3 music backdrop sends nothing while the colors hold still");
     Check(restores == 0, "N3 music backdrop keeps the keys while music plays");
     Thread.Sleep(1600);
-    Check(restores == 1 && commits > 0, "N3 music backdrop restores the keys once when the music mode ends");
+    Check(restores == 1 && commits > 0, "N3 music backdrop restores the keys once when the frames stop");
+    backdrop.Submit(Solid(255, 0));
+    Thread.Sleep(50); // now in the middle of sending
+    backdrop.SetActive(false);
+    Check(restores == 2, "N3 music backdrop restores the keys at once when the music mode is turned off");
+    Thread.Sleep(100);
+    sentBefore = sentKeys.Count;
+    for (int i = 0; i < 5; i++) { backdrop.Submit(Solid(i % 2 == 0 ? (byte)255 : (byte)0, 0)); Thread.Sleep(30); }
+    Check(sentKeys.Count == sentBefore, "N3 music backdrop sends nothing after the music mode is turned off");
+    backdrop.SetActive(true);
     ready = false;
     backdrop.Submit(Solid(255, 0));
     Thread.Sleep(150);

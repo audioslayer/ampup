@@ -9,7 +9,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ## [1.6.0] - 2026-12-15
 
 ### Added
-- **N3 key backgrounds** can light up with Music Reactive and VU Fill: your icons and text are cut out of their background and the room's music colors flash behind them. Turn it on in Room, under the music mode's settings. Album art and animated keys are left alone.
+- **N3 key backgrounds** light up with Music Reactive and VU Fill: your icons and text are cut out of their background and the room's music colors flash behind them. Your normal keys come back when you turn the music mode off. It can be switched off in Room, under the music mode's settings. Album art and animated keys are left alone.
 - Discord: Join Voice Channel button action (tester preview). Enter the voice channel ID in the action path (Discord Developer Mode > right-click the channel > Copy Channel ID).
 - Support for the Mirabox / VSDinside N3E Stream Dock (VID 0x6603, PID 0x1003); it uses the same layout and protocol as the N3. Untested on real hardware, reported in #34.
 

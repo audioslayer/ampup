@@ -974,20 +974,24 @@ public partial class RoomView : UserControl
         }
     }
 
+    /// <summary>The N3 key backgrounds follow the music modes: on with them, back to normal after.</summary>
+    private void UpdateN3MusicBackdrop() =>
+        App.N3Backdrop?.SetActive((IsMusicReactiveOn || _vuFillActive) && _config?.Ambience.MusicLightsN3 == true);
+
     /// <summary>On/off choice for lighting the N3 key backgrounds with the music.</summary>
     private Border BuildN3MusicCard(Color accent)
     {
         var wrap = new WrapPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 4) };
         foreach (var (on, label, effect, tip) in new[] {
-            (true,  "Light up", LightEffect.Pulse,       "The background behind the N3 key icons follows the room's music colors"),
+            (true,  "Light up", LightEffect.Pulse,       "While a music mode is on, its colors flash behind the N3 key icons"),
             (false, "Off",      LightEffect.SingleColor, "Leave the N3 keys as they are"),
         })
         {
-            wrap.Children.Add(BuildModeTile(label, tip, effect, accent, _config!.Ambience.MusicOnN3 == on, () =>
+            wrap.Children.Add(BuildModeTile(label, tip, effect, accent, _config!.Ambience.MusicLightsN3 == on, () =>
             {
                 if (_config == null) return;
-                _config.Ambience.MusicOnN3 = on;
-                App.N3Backdrop?.Refresh(); // cut out, or restore, the icons
+                _config.Ambience.MusicLightsN3 = on;
+                UpdateN3MusicBackdrop();
                 QueueSave(); RefreshToggleRow();
             }));
         }
@@ -3496,6 +3500,7 @@ public partial class RoomView : UserControl
         _corsairMusicTimer.Start();
 
         EnsureRoomRendererForMusicReactive();
+        UpdateN3MusicBackdrop();
     }
 
     private void EnsureRoomRendererForMusicReactive()
@@ -3577,12 +3582,14 @@ public partial class RoomView : UserControl
             else
                 StartRoomPattern(NormalizeRoomEffectName(pattern) ?? LightEffect.SingleColor.ToString());
         }
+        UpdateN3MusicBackdrop();
     }
 
     private void StopVuFill()
     {
         if (!_vuFillActive) return;
         _vuFillActive = false;
+        UpdateN3MusicBackdrop();
         App.Rgb?.SetScreenSyncColors(null);
     }
 
@@ -5053,6 +5060,7 @@ public partial class RoomView : UserControl
         if (_corsairMusicTimer == null) return;
         _corsairMusicTimer.Stop();
         _corsairMusicTimer = null;
+        UpdateN3MusicBackdrop();
     }
 
     // ══════════════════════════════════════════════════════════════════
@@ -6739,7 +6747,7 @@ public partial class RoomView : UserControl
             b = (byte)(totalB / 15);
         }
 
-        if ((_vuFillActive || musicReactive) && config.Ambience.MusicOnN3)
+        if (_vuFillActive || musicReactive)
             App.N3Backdrop?.Submit(frameForSync);
 
         // Sync room effect to Turn Up hardware LEDs

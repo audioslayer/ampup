@@ -32,6 +32,7 @@ public sealed class N3MusicBackdrop : IDisposable
     private byte[]? _held;
     private bool _running;
     private volatile bool _disposed;
+    private volatile bool _active;
     private long _pauseUntil;
 
     // Guarded by _gate, like every other write to the N3 screens
@@ -56,8 +57,20 @@ public sealed class N3MusicBackdrop : IDisposable
     /// <summary>True while an N3 is there to show the effect.</summary>
     public bool Available => _ready();
 
-    /// <summary>Rebuild the cutouts, after the option is switched on.</summary>
-    public void Refresh() => _restore();
+    /// <summary>True while a music mode owns the key backgrounds.</summary>
+    public bool Active => _active;
+
+    /// <summary>
+    /// Follows the music mode. Either way the keys are repainted at once: switching on sends them
+    /// with fresh cutouts, switching off puts the normal keys back without waiting for a timeout.
+    /// </summary>
+    public void SetActive(bool active)
+    {
+        if (_active == active) return;
+        _active = active;
+        if (!active) lock (_lock) _held = null;
+        _restore();
+    }
 
     /// <summary>Set a key's cutout (null = leave that key alone). Hold the gate.</summary>
     public void SetCutout(int slot, byte[]? pixels)
@@ -73,7 +86,7 @@ public sealed class N3MusicBackdrop : IDisposable
     /// <summary>Feed one 15-LED room frame. Cheap; safe from any thread.</summary>
     public void Submit(byte[] frame)
     {
-        if (_disposed || frame.Length < FrameBytes || !_ready()) return;
+        if (_disposed || !_active || frame.Length < FrameBytes || !_ready()) return;
         lock (_lock)
         {
             if (_held == null) _held = frame.AsSpan(0, FrameBytes).ToArray();
@@ -159,6 +172,7 @@ public sealed class N3MusicBackdrop : IDisposable
             int sent = 0;
             for (int slot = 0; slot < Keys; slot++)
             {
+                if (!_active) break; // switched off: the normal keys are waiting for the gate
                 var pixels = _cutouts[slot];
                 if (pixels == null) continue;
                 var color = ColorFor(frame, slot);

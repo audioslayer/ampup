@@ -3553,8 +3553,8 @@ public partial class App : Application
         var deferredAnimations = new List<(int slot, StreamControllerDisplayKeyConfig key, string signature)>();
         var activeAnimatedSlots = new HashSet<int>();
         // Icons without their background, for the music colors behind them. Keys not listed are
-        // left alone (album art, or the option is off).
-        bool wantCutouts = _config.Ambience.MusicOnN3;
+        // left alone (album art, or no music mode is on).
+        bool wantCutouts = N3Backdrop?.Active == true;
         var cutouts = new Dictionary<int, byte[]>();
         byte[] CutOut(StreamControllerDisplayKeyConfig cutKey)
         {
