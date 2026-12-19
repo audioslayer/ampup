@@ -1,5 +1,7 @@
 using NAudio.Wave;
 using NAudio.Dsp;
+using NAudio.CoreAudioApi;
+using AmpUp.Core.Engine;
 
 namespace AmpUp;
 
@@ -12,6 +14,9 @@ public class AudioAnalyzer : IDisposable
     // Public smoothed band levels: [sub-bass, bass, low-mid, high-mid, treble]
     public float[] SmoothedBands { get; } = new float[5];
 
+    /// <summary>Kick / snare / hat detection for Music Reactive, fed from the same capture.</summary>
+    public BeatTracker Beats { get; } = new();
+
     // Fine logarithmic spectrum used by VU tuning. This supplements the five
     // broad public bands so the room effect can target an actual Hz window.
     private const int SpectrumBinCount = 48;
@@ -20,7 +25,8 @@ public class AudioAnalyzer : IDisposable
     private readonly float[] _smoothedSpectrum = new float[SpectrumBinCount];
     private readonly float[] _spectrumScratch = new float[SpectrumBinCount];
 
-    private WasapiLoopbackCapture? _capture;
+    private WasapiCapture? _capture;
+    private float[] _monoScratch = Array.Empty<float>();
     private readonly object _lock = new();
     private readonly float[] _sampleBuffer = new float[FftSize];
     private readonly Complex[] _fftBuffer = new Complex[FftSize];
@@ -61,6 +67,15 @@ public class AudioAnalyzer : IDisposable
     private const int AnalysisHopBuffers = 1;
     private const int AnalysisHopSamples = FftSize / 2; // ~23Hz at 48kHz, 50% overlap
 
+    /// <summary>WasapiLoopbackCapture is fixed at a 100 ms buffer, which delivers audio in 50 ms
+    /// lumps. That alone puts the lights visibly behind the beat, so ask for a shorter one.</summary>
+    private sealed class LowLatencyLoopbackCapture()
+        : WasapiCapture(WasapiLoopbackCapture.GetDefaultLoopbackCaptureDevice(), false, 40)
+    {
+        protected override AudioClientStreamFlags GetAudioClientStreamFlags() =>
+            AudioClientStreamFlags.Loopback | base.GetAudioClientStreamFlags();
+    }
+
     private static float[] BuildHannWindow()
     {
         var window = new float[FftSize];
@@ -75,11 +90,11 @@ public class AudioAnalyzer : IDisposable
 
         try
         {
-            WasapiLoopbackCapture capture;
+            WasapiCapture capture;
             lock (_lock)
             {
                 if (_running || _disposed) return;
-                capture = new WasapiLoopbackCapture();
+                capture = new LowLatencyLoopbackCapture();
                 capture.DataAvailable += OnDataAvailable;
                 capture.RecordingStopped += OnRecordingStopped;
                 _bufferPos = 0;
@@ -95,6 +110,8 @@ public class AudioAnalyzer : IDisposable
                 _formatBytesPerSample = normalized.BitsPerSample / 8;
                 _formatFrameBytes = _formatChannels * _formatBytesPerSample;
                 _formatSampleRate = normalized.SampleRate;
+
+                Beats.Configure(_formatSampleRate);
 
                 _capture = capture;
                 _running = true;
@@ -118,7 +135,7 @@ public class AudioAnalyzer : IDisposable
     {
         if (!_running) return;
 
-        WasapiLoopbackCapture? capture;
+        WasapiCapture? capture;
         lock (_lock)
         {
             if (!_running) return;
@@ -129,6 +146,8 @@ public class AudioAnalyzer : IDisposable
 
         try { capture?.StopRecording(); } catch { }
         try { capture?.Dispose(); } catch { }
+
+        Beats.Reset();
 
         // Zero out bands
         lock (_lock)
@@ -169,6 +188,10 @@ public class AudioAnalyzer : IDisposable
             return;
         }
 
+        int frames = e.BytesRecorded / frameBytes;
+        if (_monoScratch.Length < frames) _monoScratch = new float[frames];
+        int decoded = 0;
+
         // Feed mono-mixed float samples into the accumulator buffer
         for (int offset = 0; offset + frameBytes <= e.BytesRecorded; offset += frameBytes)
         {
@@ -178,6 +201,7 @@ public class AudioAnalyzer : IDisposable
                 break;
             }
 
+            _monoScratch[decoded++] = mono;
             _sampleBuffer[_bufferPos++] = mono;
 
             if (_bufferPos >= FftSize)
@@ -192,6 +216,8 @@ public class AudioAnalyzer : IDisposable
                 _bufferPos = FftSize - AnalysisHopSamples;
             }
         }
+
+        Beats.Process(_monoScratch.AsSpan(0, decoded));
     }
 
     private static WaveFormat NormalizeWaveFormat(WaveFormat format)

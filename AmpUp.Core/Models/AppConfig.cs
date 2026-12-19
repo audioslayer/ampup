@@ -599,6 +599,13 @@ public enum VuFillMode
     Drip,         // Gravimeter — gravity-driven fill with a falling peak dot
 }
 
+public enum MusicReactiveStyle
+{
+    Groove,       // Kick punches the whole room, snares ripple out, hats sparkle
+    Pulse,        // The whole room hits together on every beat
+    Waves,        // Dark room; kicks roll outward and snares roll back in
+}
+
 public enum ProfileTransition
 {
     None, Flash, Cascade, RainbowSweep, Ripple, ColorBurst, Wipe,
@@ -787,6 +794,8 @@ public class AmbienceConfig
     public bool LinkToLights { get; set; } = false;
     public bool SyncRoomToTurnUp { get; set; } = false;
     public int MusicSensitivity { get; set; } = 50; // 1-100, controls music reactive intensity
+    [JsonConverter(typeof(StringEnumConverter))]
+    public MusicReactiveStyle MusicReactiveStyle { get; set; } = MusicReactiveStyle.Groove;
     [JsonConverter(typeof(StringEnumConverter))]
     public VuFillMode VuFillMode { get; set; } = VuFillMode.Classic;
     public int VuBeatFrequencyHz { get; set; } = 110;

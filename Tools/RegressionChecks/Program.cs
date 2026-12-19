@@ -84,6 +84,83 @@ AmpUp.Core.ConfigManager.NormalizeAppGroups(pidGroupConfig);
 Check(pidGroupConfig.Knobs[0].Apps.SequenceEqual(new[] { "amplibraryagent", "applemusic", "vm_strip:1x" }),
     "App groups drop stale PID-pinned session entries");
 
+// Music Reactive: 120 BPM kicks over a held bass note and pad, at several loudness levels and rates.
+static float[] BeatTrack(int rate, float gain, bool kicks)
+{
+    var track = new float[rate * 8];
+    for (int i = 0; i < track.Length; i++)
+    {
+        float t = i / (float)rate, sinceKick = t % 0.5f;
+        float value = 0.18f * MathF.Sin(2 * MathF.PI * 70 * t) + 0.08f * MathF.Sin(2 * MathF.PI * 880 * t);
+        if (kicks) value += 0.6f * MathF.Exp(-sinceKick / 0.07f) * MathF.Sin(2 * MathF.PI * 55 * sinceKick);
+        track[i] = value * gain;
+    }
+    return track;
+}
+foreach (var (rate, gain) in new[] { (48000, 1f), (48000, 0.05f), (96000, 0.25f), (44100, 0.5f) })
+{
+    var tracker = new BeatTracker();
+    tracker.Configure(rate);
+    tracker.Process(BeatTrack(rate, gain, kicks: true));
+    int kickCount = tracker.Read().Kick.Count;
+    Check(kickCount is >= 15 and <= 17, $"Beat tracker finds each kick at {rate} Hz, gain {gain} ({kickCount}/16)");
+}
+var steadyTracker = new BeatTracker();
+steadyTracker.Configure(48000);
+steadyTracker.Process(BeatTrack(48000, 1f, kicks: false));
+Check(steadyTracker.Read().Kick.Count <= 1, "A held bass note is not a beat");
+steadyTracker.Process(new float[48000]);
+Check(!steadyTracker.Read().Playing, "Beat tracker: silence reads as not playing");
+steadyTracker.Process(new[] { float.NaN });
+steadyTracker.Process(BeatTrack(48000, 1f, kicks: true));
+Check(float.IsFinite(steadyTracker.Read().Low) && steadyTracker.Read().Kick.Count > 10, "Beat tracker survives a NaN sample");
+
+foreach (var style in Enum.GetValues<MusicReactiveStyle>())
+{
+    // Real-time order: 30 ms of audio, then one frame
+    var tracker = new BeatTracker();
+    tracker.Configure(48000);
+    var dance = new MusicReactiveRenderer();
+    var source = Enumerable.Repeat((byte)200, 45).ToArray();
+    var track = BeatTrack(48000, 0.25f, kicks: true);
+    float brightest = 0, darkest = 255;
+    for (int pos = 0; pos + 1440 <= track.Length; pos += 1440)
+    {
+        tracker.Process(track.AsSpan(pos, 1440));
+        float average = (float)dance.Render(source, tracker.Read(), style, 50, 0.03f).Average(x => x);
+        if (pos < 48000 * 2) continue;
+        brightest = Math.Max(brightest, average);
+        darkest = Math.Min(darkest, average);
+    }
+    Check(brightest > darkest * 2.2f, $"Music Reactive {style} has clear beats ({darkest:F0} to {brightest:F0})");
+    for (int i = 0; i < 200; i++) dance.Render(source, default, style, 50, 0.03f);
+    Check(dance.Render(source, default, style, 50, 0.03f).Average(x => x) > 90, $"Music Reactive {style} relaxes to the effect in silence");
+}
+
+// Vocals / acoustic with no kick drum must still move the whole room in Pulse
+{
+    var tracker = new BeatTracker();
+    tracker.Configure(48000);
+    var dance = new MusicReactiveRenderer();
+    var source = Enumerable.Repeat((byte)200, 45).ToArray();
+    float brightest = 0, darkest = 255;
+    var block = new float[1440];
+    for (int n = 0; n < 260; n++)
+    {
+        for (int i = 0; i < block.Length; i++)
+        {
+            float t = (n * 1440 + i) / 48000f;
+            block[i] = 0.3f * MathF.Exp(-(t % 0.6f) / 0.08f) * MathF.Sin(2 * MathF.PI * 900 * t);
+        }
+        tracker.Process(block);
+        float average = (float)dance.Render(source, tracker.Read(), MusicReactiveStyle.Pulse, 50, 0.03f).Average(x => x);
+        if (n < 130) continue;
+        brightest = Math.Max(brightest, average);
+        darkest = Math.Min(darkest, average);
+    }
+    Check(brightest > 130 && brightest > darkest * 2.2f, $"Music Reactive follows songs without a kick ({darkest:F0} to {brightest:F0})");
+}
+
 using var analyzer = new AudioAnalyzer();
 var samples = (float[])typeof(AudioAnalyzer).GetField("_sampleBuffer", PrivateInstance)!.GetValue(analyzer)!;
 for (int i = 0; i < samples.Length; i++) samples[i] = 0.01f * MathF.Sin(2 * MathF.PI * 1500 * i / 48000);

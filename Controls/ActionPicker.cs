@@ -87,7 +87,7 @@ public class ActionPicker : System.Windows.Controls.Border
         ["govee_white_toggle"]      = (MaterialIconKind.LightbulbOn, "All lights white", "Every room light to full white; press again for off"),
         ["room_screen_sync"]        = (MaterialIconKind.MonitorShimmer, "Screen Sync", "Room lights follow your screen"),
         ["room_vu_fill"]            = (MaterialIconKind.Equalizer, "VU Fill", "Music energy over the room effect"),
-        ["room_music_reactive"]     = (MaterialIconKind.MusicNote, "Music Reactive", "Room brightness follows the music"),
+        ["room_music_reactive"]     = (MaterialIconKind.MusicNote, "Music Reactive", "The room effect dances to the beat"),
         ["room_game_mode"]          = (MaterialIconKind.GamepadVariant, "Game Mode", "Screen Sync during fullscreen games"),
         ["obs_record"]              = (MaterialIconKind.RecordRec, "OBS record", "Start or stop OBS recording"),
         ["obs_stream"]              = (MaterialIconKind.Broadcast, "OBS stream", "Start or stop OBS streaming"),

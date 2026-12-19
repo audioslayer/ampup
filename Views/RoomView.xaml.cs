@@ -60,8 +60,6 @@ public partial class RoomView : UserControl
     private StackPanel? _corsairDeviceRows;
     private DispatcherTimer? _corsairMusicTimer;
 
-    // Music reactive shared state
-    private volatile float[]? _globalMusicBands;
     private DispatcherTimer? _goveeLanMusicTimer;
     private string? _goveeLanMusicIp;
 
@@ -97,6 +95,7 @@ public partial class RoomView : UserControl
     // Room pattern engine — headless RgbController for rendering effects
     private RgbController? _roomRgb;
     private string? _activePattern;
+    private bool _musicOwnsPattern; // Music Reactive started the pattern because none was selected
     private bool _roomPatternCorsairOnly;
     private DateTime _lastCloudRoomSend = DateTime.MinValue;
     private int? _lastSentRoomTemperatureKelvin;
@@ -681,12 +680,12 @@ public partial class RoomView : UserControl
 
         // Music Reactive
         bool globalMusic = _corsairMusicTimer?.IsEnabled == true && !_vuFillActive;
-        row.Children.Add(BuildToggleTile(MaterialIconKind.MusicNote, "MUSIC REACTIVE", "Audio-driven brightness",
+        row.Children.Add(BuildToggleTile(MaterialIconKind.MusicNote, "MUSIC REACTIVE", "Make the selected effect dance to the beat",
             globalMusic, on =>
             {
                 if (_loading) return;
                 if (on) { StopScreenSyncForUserMode(); StopVuFill(); StartGlobalMusicSync(); }
-                else { StopCorsairMusicSync(); if (_activePattern == "AudioReactive") StopRoomPattern(); }
+                else { StopCorsairMusicSync(); if (_musicOwnsPattern) StopRoomPattern(); }
                 QueueSave(); RefreshToggleRow();
             }, Color.FromRgb(0xFF, 0xB8, 0x00)));
 
@@ -738,7 +737,7 @@ public partial class RoomView : UserControl
                 if (IsMusicReactiveOn)
                 {
                     StopCorsairMusicSync();
-                    if (_activePattern == "AudioReactive") StopRoomPattern();
+                    if (_musicOwnsPattern) StopRoomPattern();
                 }
                 else { StopScreenSyncForUserMode(); StopVuFill(); StartGlobalMusicSync(); }
                 QueueSave();
@@ -922,6 +921,28 @@ public partial class RoomView : UserControl
             container.Children.Add(slidersGrid);
         }
 
+        if (globalMusic)
+        {
+            var accent = Color.FromRgb(0xFF, 0xB8, 0x00);
+            var styles = new[] {
+                (MusicReactiveStyle.Groove, "Groove", LightEffect.RippleRoom, "Kicks punch the room, snares ripple outward, hats sparkle"),
+                (MusicReactiveStyle.Pulse,  "Pulse",  LightEffect.Pulse,      "The whole room hits together on every beat"),
+                (MusicReactiveStyle.Waves,  "Waves",  LightEffect.Wave,       "Dark room: kicks roll outward and snares roll back in"),
+            };
+            var styleWrap = new WrapPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 4) };
+            foreach (var (style, label, effect, tip) in styles)
+            {
+                styleWrap.Children.Add(BuildModeTile(label, tip, effect, accent,
+                    _config.Ambience.MusicReactiveStyle == style, () =>
+                    {
+                        if (_config == null) return;
+                        _config.Ambience.MusicReactiveStyle = style;
+                        QueueSave(); RefreshToggleRow();
+                    }));
+            }
+            container.Children.Add(MakeSectionCard("MUSIC REACTIVE STYLE", styleWrap));
+        }
+
         if (_vuFillActive)
         {
             var accent = Color.FromRgb(0xFF, 0x40, 0x81);
@@ -936,51 +957,18 @@ public partial class RoomView : UserControl
             var tileWrap = new WrapPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 4) };
             foreach (var (mode, label, tip) in modes)
             {
-                bool active = _config.Ambience.VuFillMode == mode;
-                var tileLabel = new TextBlock
+                var previewEffect = mode switch
                 {
-                    Text = label, FontSize = 10,
-                    HorizontalAlignment = HorizontalAlignment.Center,
-                    TextAlignment = TextAlignment.Center,
-                    Foreground = active ? new SolidColorBrush(accent) : new SolidColorBrush(Color.FromRgb(0x88, 0x88, 0x88)),
-                    Margin = new Thickness(0, 3, 0, 0),
-                };
-                var preview = new Controls.EffectPreviewControl
-                {
-                    Width = 68, Height = 30,
-                    EffectKind = mode switch
-                    {
-                        VuFillMode.Classic  => LightEffect.Equalizer,
-                        VuFillMode.Split    => LightEffect.DNA,
-                        VuFillMode.Rainfall => LightEffect.Rainfall,
-                        VuFillMode.Pulse    => LightEffect.Pulse,
-                        VuFillMode.Spectrum => LightEffect.Equalizer,
-                        VuFillMode.Drip     => LightEffect.Drip,
-                        _ => LightEffect.Equalizer,
-                    },
-                    TileColor = accent,
-                    HorizontalAlignment = HorizontalAlignment.Center,
-                    Margin = new Thickness(0, 2, 0, 0),
-                    Opacity = active ? 1.0 : 0.65,
-                };
-                var tileContent = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center };
-                tileContent.Children.Add(preview);
-                tileContent.Children.Add(tileLabel);
-                var tile = new Border
-                {
-                    Width = 82,
-                    Background = active ? new SolidColorBrush(Color.FromArgb(0x2C, accent.R, accent.G, accent.B))
-                        : FindBrush("InputBgBrush"),
-                    BorderThickness = new Thickness(0),
-                    CornerRadius = new CornerRadius(6),
-                    Padding = new Thickness(4, 5, 4, 5),
-                    Margin = new Thickness(2),
-                    Cursor = Cursors.Hand,
-                    Child = tileContent,
-                    ToolTip = tip,
+                    VuFillMode.Classic  => LightEffect.Equalizer,
+                    VuFillMode.Split    => LightEffect.DNA,
+                    VuFillMode.Rainfall => LightEffect.Rainfall,
+                    VuFillMode.Pulse    => LightEffect.Pulse,
+                    VuFillMode.Spectrum => LightEffect.Equalizer,
+                    VuFillMode.Drip     => LightEffect.Drip,
+                    _ => LightEffect.Equalizer,
                 };
                 var capturedMode = mode;
-                tile.MouseLeftButtonUp += (_, _) =>
+                var tile = BuildModeTile(label, tip, previewEffect, accent, _config.Ambience.VuFillMode == mode, () =>
                 {
                     if (_config == null) return;
                     _config.Ambience.VuFillMode = capturedMode;
@@ -990,24 +978,65 @@ public partial class RoomView : UserControl
                     _vuInputPeak = 0.08f;
                     _vuVoicePeak = 0.08f;
                     QueueSave(); RefreshToggleRow(); // re-renders the mode pills' active state
-                };
-                var vuTransform = new TranslateTransform(0, 0);
-                tile.RenderTransform = vuTransform;
-                tile.MouseEnter += (_, _) =>
-                {
-                    vuTransform.Y = -1;
-                    if (!active) tile.Background = new SolidColorBrush(Color.FromArgb(0x16, accent.R, accent.G, accent.B));
-                };
-                tile.MouseLeave += (_, _) =>
-                {
-                    vuTransform.Y = 0;
-                    if (!active) tile.SetResourceReference(Border.BackgroundProperty, "InputBgBrush");
-                };
+                });
                 tileWrap.Children.Add(tile);
             }
             container.Children.Add(MakeSectionCard("VU FILL MODE", tileWrap));
             container.Children.Add(MakeSectionCard("VU VISUALIZER TUNING", BuildVuTuningPanel(accent)));
         }
+    }
+
+    /// <summary>Small preview tile for picking a VU Fill mode or Music Reactive style.</summary>
+    private Border BuildModeTile(
+        string label, string tip, LightEffect previewEffect, Color accent, bool active, Action onClick)
+    {
+        var tileLabel = new TextBlock
+        {
+            Text = label, FontSize = 10,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            TextAlignment = TextAlignment.Center,
+            Foreground = active ? new SolidColorBrush(accent) : new SolidColorBrush(Color.FromRgb(0x88, 0x88, 0x88)),
+            Margin = new Thickness(0, 3, 0, 0),
+        };
+        var preview = new Controls.EffectPreviewControl
+        {
+            Width = 68, Height = 30,
+            EffectKind = previewEffect,
+            TileColor = accent,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            Margin = new Thickness(0, 2, 0, 0),
+            Opacity = active ? 1.0 : 0.65,
+        };
+        var tileContent = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center };
+        tileContent.Children.Add(preview);
+        tileContent.Children.Add(tileLabel);
+        var tile = new Border
+        {
+            Width = 82,
+            Background = active ? new SolidColorBrush(Color.FromArgb(0x2C, accent.R, accent.G, accent.B))
+                : FindBrush("InputBgBrush"),
+            BorderThickness = new Thickness(0),
+            CornerRadius = new CornerRadius(6),
+            Padding = new Thickness(4, 5, 4, 5),
+            Margin = new Thickness(2),
+            Cursor = Cursors.Hand,
+            Child = tileContent,
+            ToolTip = tip,
+        };
+        tile.MouseLeftButtonUp += (_, _) => onClick();
+        var lift = new TranslateTransform(0, 0);
+        tile.RenderTransform = lift;
+        tile.MouseEnter += (_, _) =>
+        {
+            lift.Y = -1;
+            if (!active) tile.Background = new SolidColorBrush(Color.FromArgb(0x16, accent.R, accent.G, accent.B));
+        };
+        tile.MouseLeave += (_, _) =>
+        {
+            lift.Y = 0;
+            if (!active) tile.SetResourceReference(Border.BackgroundProperty, "InputBgBrush");
+        };
+        return tile;
     }
 
     private UIElement BuildVuTuningPanel(Color accent)
@@ -3432,17 +3461,18 @@ public partial class RoomView : UserControl
         StopCorsairMusicSync(); // stop any existing
 
         App.AudioAnalyzer?.Start();
-        _globalMusicBands = App.AudioAnalyzer?.SmoothedBands;
-        _musicReactiveBrightness = 1f;
+        _musicRenderer = new AmpUp.Core.Engine.MusicReactiveRenderer();
+        _musicFrameTimestamp = 0;
         EnsureGoveeDevicesPoweredForUserMode();
 
-        // SmoothedBands is a fixed array the analyzer updates in place, so this
-        // tick only needs to re-pick the reference if the analyzer instance is
-        // recreated. 1s instead of 33ms removes ~30 UI wakeups/sec.
-        _corsairMusicTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+        // Marks the mode as on and logs what it hears; OnRoomFrame drives the lights.
+        _corsairMusicTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
         _corsairMusicTimer.Tick += (_, _) =>
         {
-            _globalMusicBands = App.AudioAnalyzer?.SmoothedBands;
+            if (App.AudioAnalyzer?.Beats.Read() is not { Playing: true } beat) return;
+            Logger.Log($"[Music] style={_config?.Ambience.MusicReactiveStyle} kicks={beat.Kick.Count} "
+                + $"snares={beat.Snare.Count} hats={beat.Hat.Count} "
+                + $"low={beat.Low:F2} mid={beat.Mid:F2} high={beat.High:F2}");
         };
         _corsairMusicTimer.Start();
 
@@ -3468,9 +3498,12 @@ public partial class RoomView : UserControl
         StartTransientMusicReactivePattern();
     }
 
+    /// <summary>No room effect is selected: flow the room palette while Music Reactive is on,
+    /// without saving it as the user's room effect.</summary>
     private void StartTransientMusicReactivePattern()
     {
-        _activePattern = "AudioReactive";
+        _activePattern = LightEffect.GradientFlow.ToString();
+        _musicOwnsPattern = true;
         _roomPatternCorsairOnly = false;
         if (_config != null)
         {
@@ -3481,17 +3514,15 @@ public partial class RoomView : UserControl
         ResumeAllGoveeSync();
         _roomRgb = new RgbController();
         _roomRgb.SetBrightness(100);
-        _roomRgb.SetAudioBandsProvider(() => App.AudioAnalyzer?.SmoothedBands ?? Array.Empty<float>());
         _roomRgb.UpdateCustomPalettes(_config?.CustomPalettes);
         for (int k = 0; k < 5; k++)
             _roomRgb.SetKnobPosition(k, 1.0f);
         _roomRgb.UpdateGlobalConfig(new GlobalLightConfig
         {
-            Enabled = true, Effect = LightEffect.AudioReactive,
+            Enabled = true, Effect = LightEffect.GradientFlow,
             R = _roomColor1.R, G = _roomColor1.G, B = _roomColor1.B,
             R2 = _roomColor2.R, G2 = _roomColor2.G, B2 = _roomColor2.B,
             EffectSpeed = _roomEffectSpeed,
-            ReactiveMode = ReactiveMode.BeatPulse,
             PaletteName = _roomPalette.Name,
         });
         _roomRgb.OnFrameReady += OnRoomFrame;
@@ -3813,22 +3844,6 @@ public partial class RoomView : UserControl
         _vuBeatCooldown = 0;
     }
 
-    private static float CalculateMusicReactiveTarget(float[] bands, int sensitivity)
-    {
-        float gain = Math.Clamp(sensitivity / 50f, 0.02f, 2f);
-        float energy = Math.Clamp(
-            (bands[0] * 0.5f + bands[1] * 0.3f + bands[2] * 0.2f) * gain,
-            0f, 1f);
-        energy = MathF.Pow(energy, 1.3f);
-        return 0.15f + energy * 0.85f;
-    }
-
-    private static float CalculateMusicReactiveTarget(float focusedEnergy)
-    {
-        float curved = MathF.Pow(Math.Clamp(focusedEnergy, 0f, 1f), 1.3f);
-        return 0.15f + curved * 0.85f;
-    }
-
     private static float CalculateCoarseFrequencyLevel(
         float[] bands, int centerHz, int widthHz)
     {
@@ -3863,9 +3878,6 @@ public partial class RoomView : UserControl
         }
         return Math.Clamp(bands[nearest], 0f, 1f);
     }
-
-    private static float AdvanceMusicReactiveEnvelope(float current, float target) =>
-        target > current ? target : current + (target - current) * 0.25f;
 
     private static float AdvanceVuEnvelope(float current, float target, int attackMs, int releaseMs)
     {
@@ -6866,7 +6878,7 @@ public partial class RoomView : UserControl
             _savedVuFill = _vuFillActive;
             // Always overwrite (null when nothing is running) so a pattern saved by a PREVIOUS
             // game session isn't resurrected on this session's exit.
-            _savedPatternForGameMode = (_activePattern != null && _activePattern != "__sync__")
+            _savedPatternForGameMode = (_activePattern != null && _activePattern != "__sync__" && !_musicOwnsPattern)
                 ? _activePattern : null;
 
             // Stop all room modes — screen sync needs exclusive control
@@ -7057,13 +7069,16 @@ public partial class RoomView : UserControl
             _roomRgb = null;
         }
         _activePattern = null;
+        _musicOwnsPattern = false;
         _roomPatternCorsairOnly = false;
         _lastSentRoomTemperatureKelvin = null;
         App.Rgb?.SetScreenSyncColors(null); // restore Lights tab effect on Turn Up
     }
 
     private int _roomFrameCount;
-    private float _musicReactiveBrightness = 1f;
+    // Replaced on every start; its state is only touched by the room render thread
+    private volatile AmpUp.Core.Engine.MusicReactiveRenderer _musicRenderer = new();
+    private long _musicFrameTimestamp;
     private void OnRoomFrame(byte[] linearColors)
     {
         var config = _config; // snapshot for thread safety (called from timer thread)
@@ -7082,37 +7097,21 @@ public partial class RoomView : UserControl
         byte g = (byte)(totalG / 15);
         byte b = (byte)(totalB / 15);
 
-        // Music reactive: modulate brightness with fast attack / slow decay
-        // Skip when the active pattern is already AudioReactive — it already renders
-        // audio-driven brightness, so double-modulating would crush everything to near-black.
-        var musicBands = _globalMusicBands ?? App.AudioAnalyzer?.SmoothedBands;
-        float musicBrightness = 1f;
+        // Music Reactive makes the running effect dance to the beat. Skipped for effects that
+        // already render audio themselves, so they aren't modulated twice.
         bool isAudioReactivePattern = _activePattern == "AudioReactive" || _activePattern == "AudioPositionBlend";
         bool isTemperaturePattern = _activePattern == RoomTemperaturePatternId;
-        if (_corsairMusicTimer?.IsEnabled == true && !isAudioReactivePattern
-            && musicBands != null && musicBands.Length >= 5)
-        {
-            // Bass + low-mid drives the pulse (bands 0-2, ≤2kHz). Treble ignored —
-            // industry standard: bass/mids control intensity, treble controls sparkle/detail.
-            float target = CalculateMusicReactiveTarget(
-                musicBands, config.Ambience.MusicSensitivity);
-            _musicReactiveBrightness = AdvanceMusicReactiveEnvelope(
-                _musicReactiveBrightness, target);
-
-            musicBrightness = _musicReactiveBrightness;
-            r = (byte)Math.Min(r * musicBrightness, 255);
-            g = (byte)Math.Min(g * musicBrightness, 255);
-            b = (byte)Math.Min(b * musicBrightness, 255);
-        }
-
-        // Build music-modulated frame for all devices
+        bool musicReactive = _corsairMusicTimer?.IsEnabled == true && !_vuFillActive && !isAudioReactivePattern;
         byte[] frameForSync = linearColors;
-        if (_corsairMusicTimer?.IsEnabled == true && !isAudioReactivePattern)
+        var analyzer = App.AudioAnalyzer;
+        if (musicReactive && analyzer != null)
         {
-            // Modulate non-AudioReactive patterns (e.g. Ocean, Scanner) with music brightness
-            frameForSync = new byte[45];
-            for (int i = 0; i < 45; i++)
-                frameForSync[i] = (byte)Math.Min(linearColors[i] * musicBrightness, 255);
+            long now = System.Diagnostics.Stopwatch.GetTimestamp();
+            float dt = _musicFrameTimestamp == 0 ? 0.03f
+                : (float)System.Diagnostics.Stopwatch.GetElapsedTime(_musicFrameTimestamp, now).TotalSeconds;
+            _musicFrameTimestamp = now;
+            frameForSync = _musicRenderer.Render(linearColors, analyzer.Beats.Read(),
+                config.Ambience.MusicReactiveStyle, config.Ambience.MusicSensitivity, dt);
         }
 
         // VU Fill renders a dedicated audio canvas. The selected room effect
@@ -7121,6 +7120,9 @@ public partial class RoomView : UserControl
         if (_vuFillActive)
         {
             frameForSync = ApplyVuFillMask(frameForSync);
+        }
+        if (_vuFillActive || musicReactive)
+        {
             totalR = totalG = totalB = 0;
             for (int i = 0; i < 15; i++)
             {
@@ -7178,8 +7180,7 @@ public partial class RoomView : UserControl
             && config.Corsair.LightSyncMode != "vu_reactive")
         {
             float boost = config.Corsair.LightBrightness / 100f;
-            float nativeBoost = boost * musicBrightness;
-            if ((_vuFillActive || !TrySyncCorsairNativeRoomEffect(nativeBoost))
+            if ((_vuFillActive || musicReactive || !TrySyncCorsairNativeRoomEffect(boost))
                 && !TrySyncCorsairSpatialFrame(frameForSync, boost))
             {
                 var boosted = new byte[45];
@@ -7247,7 +7248,7 @@ public partial class RoomView : UserControl
         {
             // Copy the frame for the dispatcher
             var frameCopy = new byte[45];
-            Array.Copy(linearColors, frameCopy, 45);
+            Array.Copy(frameForSync, frameCopy, 45);
             Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Background, () =>
             {
                 if (_spatialMapper == null || _config == null) return;

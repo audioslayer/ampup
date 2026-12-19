@@ -12,6 +12,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Discord: Join Voice Channel button action (tester preview). Enter the voice channel ID in the action path (Discord Developer Mode > right-click the channel > Copy Channel ID).
 - Support for the Mirabox / VSDinside N3E Stream Dock (VID 0x6603, PID 0x1003); it uses the same layout and protocol as the N3. Untested on real hardware, reported in #34.
 
+### Changed
+- Room **Music Reactive** is rebuilt. It now detects kicks, snares and hats separately and makes the selected room effect dance, instead of only raising and lowering brightness. Pick a style: **Groove** (kicks punch the room, snares ripple outward, hats sparkle), **Pulse** (the whole room hits together) or **Waves** (a dark room with kicks rolling outward). It adjusts itself to quiet and loud music, lets vocals lead when there is no kick drum, and relaxes to a calm version of the effect when the music stops.
+- Music Reactive, VU Fill and audio-reactive effects follow the sound with less delay.
+- The room layout preview shows Music Reactive and VU Fill, not just the effect underneath.
+
 ### Fixed
 - Lower idle CPU while minimized to the tray: hardware monitoring (LibreHardwareMonitor) now opens only when a hardware metric is actually used, only for the groups it needs, and closes after 30s idle; the connection-dot pulse is stopped instead of paused while hidden; the Mixer, Bindings, Room and hardware widget timers stay off until the window is shown (including `--minimized` starts); Home Assistant light sync and Govee BLE polling no longer wake when unused; removed an unused global keyboard raw-input hook. Thanks to Jon Deibel for the profiling and write-up (#33).
 - Fewer idle wakeups: the SignalRGB bridge timeout timer only runs while frames arrive, the Discord state poll and Spotify poll slow down when nothing is using them, and serial reconnect waits wake less often.

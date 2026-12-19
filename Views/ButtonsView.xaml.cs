@@ -1515,7 +1515,7 @@ public partial class ButtonsView : UserControl
         { "room_effect",        "Switch the active room effect (Fire, Ocean, Aurora, etc.)" },
         { "room_screen_sync",   "Turn Screen Sync on or off: room lights follow your screen" },
         { "room_vu_fill",       "Turn VU Fill on or off: music energy layered over the room effect" },
-        { "room_music_reactive", "Turn Music Reactive on or off: room brightness follows the music" },
+        { "room_music_reactive", "Turn Music Reactive on or off: the room effect dances to the beat" },
         { "room_game_mode",     "Turn Game Mode on or off: Screen Sync while a fullscreen game is focused" },
         { "group_toggle",      "Toggle a device group on/off" },
         { "corsair_toggle",     "Toggle Corsair iCUE lights on/off (drives LEDs black when off)" },
