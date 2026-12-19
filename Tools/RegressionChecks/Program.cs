@@ -330,21 +330,37 @@ Check(quickAttack.Bright > slowAttack.Bright * 1.2f, $"Gravimeter uses the Attac
         return true;
     }, () => { Interlocked.Increment(ref commits); return true; }, () => Interlocked.Increment(ref restores));
 
-    using var icon = new System.Drawing.Bitmap(126, 126);
+    using var icon = new System.Drawing.Bitmap(126, 126); // transparent, with a purple square
     using (var g = System.Drawing.Graphics.FromImage(icon))
+        g.FillRectangle(System.Drawing.Brushes.BlueViolet, 43, 43, 40, 40);
+    var pixels = AmpUp.Services.N3MusicBackdrop.CaptureCutout(icon);
+    var composed = AmpUp.Services.N3MusicBackdrop.Compose(pixels, (255, 0, 0));
+    int middle = (30 * 60 + 30) * 4, beside = (30 * 60 + 19) * 4;
+    var violet = System.Drawing.Color.BlueViolet;
+    Check(composed[0] == 0 && composed[2] == 255, "N3 music backdrop shows the full color behind the icon");
+    Check(Math.Abs(composed[middle] - violet.B) < 6 && Math.Abs(composed[middle + 2] - violet.R) < 6, "N3 music backdrop keeps the icon's own color");
+    Check(composed[beside + 2] < 190, "N3 music backdrop darkens the edge around the icon");
+
+    // Cutting an opaque picture: even background goes, a full picture stays
+    var cutOut = typeof(AudioAnalyzer).Assembly.GetType("AmpUp.StreamControllerDisplayRenderer")!
+        .GetMethod("CutOutImage", BindingFlags.Static | BindingFlags.NonPublic)!;
+    using var logo = new System.Drawing.Bitmap(200, 200);
+    using (var g = System.Drawing.Graphics.FromImage(logo))
     {
-        g.Clear(System.Drawing.Color.Black);
-        g.FillRectangle(System.Drawing.Brushes.White, 43, 43, 40, 40);
+        g.Clear(System.Drawing.Color.Gray);
+        g.FillEllipse(System.Drawing.Brushes.White, 50, 50, 100, 100);
+        g.FillEllipse(System.Drawing.Brushes.Gray, 80, 80, 40, 40);
     }
-    var pixels = AmpUp.Services.N3MusicBackdrop.CaptureBase(icon);
-    var tinted = AmpUp.Services.N3MusicBackdrop.Tint(pixels, (255, 0, 0));
-    int middle = (30 * 60 + 30) * 4;
-    Check(tinted[2] > 180 && tinted[0] < 10 && tinted[middle] > 245 && tinted[middle + 1] > 245,
-        "N3 music backdrop colors the background and keeps the icon white");
+    using var logoCut = (System.Drawing.Bitmap)cutOut.Invoke(null, new object[] { logo, 126 })!;
+    Check(logoCut.GetPixel(4, 4).A == 0 && logoCut.GetPixel(63, 63).A == 0 && logoCut.GetPixel(63, 40).A > 250, "Icon cutout removes an even background, also inside a ring");
+    using var photo = new System.Drawing.Bitmap(200, 200);
+    for (int x = 0; x < 200; x++) for (int y = 0; y < 200; y++) photo.SetPixel(x, y, System.Drawing.Color.FromArgb(x, 255 - y, (x + y) / 2));
+    using var photoCut = (System.Drawing.Bitmap)cutOut.Invoke(null, new object[] { photo, 126 })!;
+    Check(photoCut.GetPixel(4, 63).A == 0 && photoCut.GetPixel(63, 63).A == 255, "Icon cutout keeps a full picture, with a margin for the color");
 
     gate.Wait();
-    for (int slot = 0; slot < 5; slot++) backdrop.SetBase(slot, pixels);
-    backdrop.SetBase(5, null);
+    for (int slot = 0; slot < 5; slot++) backdrop.SetCutout(slot, pixels);
+    backdrop.SetCutout(5, null);
     gate.Release();
     byte[] Solid(byte r, byte b) => Enumerable.Range(0, 45).Select(i => i % 3 == 0 ? r : i % 3 == 2 ? b : (byte)0).ToArray();
 

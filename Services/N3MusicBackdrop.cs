@@ -7,9 +7,9 @@ using DrawingBitmap = System.Drawing.Bitmap;
 namespace AmpUp.Services;
 
 /// <summary>
-/// Lights the background behind the N3's key icons with the room's music colors. Works on the
-/// finished key image: dark pixels take the color, the icon and text keep theirs, so it needs no
-/// WPF render and suits any key art. Runs only while music frames arrive, then restores the keys.
+/// Lights the background behind the N3's key icons with the room's music colors. Each key's icon
+/// and text are cut out once (StreamControllerDisplayRenderer.ComposeDeviceCutout) and laid over
+/// the live color. Runs only while music frames arrive, then restores the normal keys.
 /// The N3 takes tens of ms per image, so it sends only keys whose color changed and keeps the
 /// brightest color seen since the last pass, so a short flash is never skipped.
 /// </summary>
@@ -35,7 +35,7 @@ public sealed class N3MusicBackdrop : IDisposable
     private long _pauseUntil;
 
     // Guarded by _gate, like every other write to the N3 screens
-    private readonly byte[]?[] _base = new byte[Keys][];
+    private readonly byte[]?[] _cutouts = new byte[Keys][];
     private readonly (byte R, byte G, byte B)?[] _shown = new (byte, byte, byte)?[Keys];
 
     /// <param name="gate">The lock shared with every other N3 display write.</param>
@@ -56,11 +56,14 @@ public sealed class N3MusicBackdrop : IDisposable
     /// <summary>True while an N3 is there to show the effect.</summary>
     public bool Available => _ready();
 
-    /// <summary>Remember what a key normally shows (null = leave that key alone). Hold the gate.</summary>
-    public void SetBase(int slot, byte[]? pixels)
+    /// <summary>Rebuild the cutouts, after the option is switched on.</summary>
+    public void Refresh() => _restore();
+
+    /// <summary>Set a key's cutout (null = leave that key alone). Hold the gate.</summary>
+    public void SetCutout(int slot, byte[]? pixels)
     {
         if (slot < 0 || slot >= Keys) return;
-        _base[slot] = pixels;
+        _cutouts[slot] = pixels;
         _shown[slot] = null; // the plain image was just sent
     }
 
@@ -156,7 +159,7 @@ public sealed class N3MusicBackdrop : IDisposable
             int sent = 0;
             for (int slot = 0; slot < Keys; slot++)
             {
-                var pixels = _base[slot];
+                var pixels = _cutouts[slot];
                 if (pixels == null) continue;
                 var color = ColorFor(frame, slot);
                 if (_shown[slot] is { } last && Distance(color, last) < 14) continue;
@@ -177,40 +180,60 @@ public sealed class N3MusicBackdrop : IDisposable
         return (frame[led], frame[led + 1], frame[led + 2]);
     }
 
-    /// <summary>The key image as raw BGRA pixels, turned the way the N3 wants them.</summary>
-    public static byte[] CaptureBase(DrawingBitmap composed)
+    /// <summary>
+    /// A cutout as premultiplied BGRA pixels, turned the way the N3 wants them, with a soft dark
+    /// edge around the artwork so it stays readable on a background of its own color.
+    /// </summary>
+    public static byte[] CaptureCutout(DrawingBitmap cutout)
     {
-        using var small = new DrawingBitmap(Size, Size, PixelFormat.Format32bppRgb);
+        using var small = new DrawingBitmap(Size, Size, PixelFormat.Format32bppPArgb);
         using (var g = System.Drawing.Graphics.FromImage(small))
         {
             g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
             g.PixelOffsetMode = System.Drawing.Drawing2D.PixelOffsetMode.HighQuality;
-            g.Clear(System.Drawing.Color.Black);
-            g.DrawImage(composed, 0, 0, Size, Size);
+            g.DrawImage(cutout, 0, 0, Size, Size);
         }
         small.RotateFlip(System.Drawing.RotateFlipType.Rotate90FlipNone);
         var pixels = new byte[Size * Size * 4];
-        var data = small.LockBits(new(0, 0, Size, Size), ImageLockMode.ReadOnly, PixelFormat.Format32bppRgb);
+        var data = small.LockBits(new(0, 0, Size, Size), ImageLockMode.ReadOnly, PixelFormat.Format32bppPArgb);
         try { Marshal.Copy(data.Scan0, pixels, 0, pixels.Length); }
         finally { small.UnlockBits(data); }
+
+        var alpha = new byte[Size * Size];
+        for (int i = 0; i < alpha.Length; i++) alpha[i] = pixels[i * 4 + 3];
+        const int reach = 3;
+        for (int y = 0; y < Size; y++)
+            for (int x = 0; x < Size; x++)
+            {
+                float sum = 0f, weights = 0f;
+                for (int dy = -reach; dy <= reach; dy++)
+                    for (int dx = -reach; dx <= reach; dx++)
+                    {
+                        float weight = MathF.Exp(-(dx * dx + dy * dy) / 5f);
+                        weights += weight;
+                        int px = x + dx, py = y + dy;
+                        if (px >= 0 && py >= 0 && px < Size && py < Size) sum += alpha[py * Size + px] * weight;
+                    }
+                float shadow = Math.Min(sum / weights * 3f, 255f) * 0.7f;
+                int at = y * Size + x;
+                pixels[at * 4 + 3] = (byte)(alpha[at] + shadow * (255 - alpha[at]) / 255f);
+            }
         return pixels;
     }
 
-    public static byte[] EmptyBase() => new byte[Size * Size * 4];
+    /// <summary>Cutout of an empty key: the whole key shows the color.</summary>
+    public static byte[] EmptyCutout() => new byte[Size * Size * 4];
 
-    /// <summary>Puts the color behind the artwork: full on black, none on bright pixels.</summary>
-    public static byte[] Tint(byte[] pixels, (byte R, byte G, byte B) color)
+    /// <summary>Lays a cutout over a solid color.</summary>
+    public static byte[] Compose(byte[] cutout, (byte R, byte G, byte B) color)
     {
-        var output = new byte[pixels.Length];
-        for (int i = 0; i + 3 < pixels.Length; i += 4)
+        var output = new byte[cutout.Length];
+        for (int i = 0; i + 3 < cutout.Length; i += 4)
         {
-            int peak = Math.Max(pixels[i], Math.Max(pixels[i + 1], pixels[i + 2]));
-            // 80% cap keeps white icons readable on yellow and cyan
-            int dark = 255 - peak;
-            int amount = dark * dark * 205 / (255 * 255);
-            output[i] = (byte)Math.Min(255, pixels[i] + color.B * amount / 255);
-            output[i + 1] = (byte)Math.Min(255, pixels[i + 1] + color.G * amount / 255);
-            output[i + 2] = (byte)Math.Min(255, pixels[i + 2] + color.R * amount / 255);
+            int through = 255 - cutout[i + 3];
+            output[i] = (byte)Math.Min(255, cutout[i] + color.B * through / 255);
+            output[i + 1] = (byte)Math.Min(255, cutout[i + 1] + color.G * through / 255);
+            output[i + 2] = (byte)Math.Min(255, cutout[i + 2] + color.R * through / 255);
             output[i + 3] = 255;
         }
         return output;
@@ -223,7 +246,7 @@ public sealed class N3MusicBackdrop : IDisposable
     {
         using var bitmap = new DrawingBitmap(Size, Size, PixelFormat.Format32bppRgb);
         var data = bitmap.LockBits(new(0, 0, Size, Size), ImageLockMode.WriteOnly, PixelFormat.Format32bppRgb);
-        try { Marshal.Copy(Tint(pixels, color), 0, data.Scan0, pixels.Length); }
+        try { Marshal.Copy(Compose(pixels, color), 0, data.Scan0, pixels.Length); }
         finally { bitmap.UnlockBits(data); }
         using var stream = new MemoryStream();
         using var options = new EncoderParameters(1);

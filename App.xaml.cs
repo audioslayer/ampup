@@ -3552,7 +3552,15 @@ public partial class App : Application
         var ops = new List<(int slot, System.Drawing.Bitmap? bitmap, byte[]? encodedFrame, bool clear)>(N3Controller.DisplayKeyCount);
         var deferredAnimations = new List<(int slot, StreamControllerDisplayKeyConfig key, string signature)>();
         var activeAnimatedSlots = new HashSet<int>();
-        var photoSlots = new HashSet<int>(); // album art: music colors stay off it
+        // Icons without their background, for the music colors behind them. Keys not listed are
+        // left alone (album art, or the option is off).
+        bool wantCutouts = _config.Ambience.MusicOnN3;
+        var cutouts = new Dictionary<int, byte[]>();
+        byte[] CutOut(StreamControllerDisplayKeyConfig cutKey)
+        {
+            using var cut = StreamControllerDisplayRenderer.ComposeDeviceCutout(cutKey);
+            return AmpUp.Services.N3MusicBackdrop.CaptureCutout(cut);
+        }
 
         for (int i = 0; i < N3Controller.DisplayKeyCount; i++)
         {
@@ -3564,6 +3572,7 @@ public partial class App : Application
                     string backSig = $"BACK|{_currentN3Folder}";
                     if (_n3LastSlotSignature[i] == backSig) continue;
                     var backKey = BuildBackKeyDisplay();
+                    if (wantCutouts) cutouts[i] = CutOut(backKey);
                     ops.Add((i, StreamControllerDisplayRenderer.ComposeDeviceBitmap(backKey), null, false));
                     _n3LastSlotSignature[i] = backSig;
                     continue;
@@ -3581,7 +3590,6 @@ public partial class App : Application
                     string spanSig = $"SPAN|{i}|{drawSpanTitle}|{BuildN3SlotContentSignature(spotifySpanMaster)}"
                                      + $"||{BuildN3SlotContentSignature(overlayKey)}";
                     if (_n3LastSlotSignature[i] == spanSig) continue;
-                    photoSlots.Add(i);
                     ops.Add((i, StreamControllerDisplayRenderer.ComposeSpotifyAlbumArtDeviceBitmap(
                         spotifySpanMaster, overlayKey, i, drawSpanTitle), null, false));
                     _n3LastSlotSignature[i] = spanSig;
@@ -3645,7 +3653,7 @@ public partial class App : Application
                 // burning a WPF render + JPEG encode + HID write every tick.
                 string sig = BuildN3SlotContentSignature(key);
                 if (_n3LastSlotSignature[i] == sig) continue;
-                if (key.DisplayType == DisplayKeyType.SpotifyNowPlaying) photoSlots.Add(i);
+                if (wantCutouts && key.DisplayType != DisplayKeyType.SpotifyNowPlaying) cutouts[i] = CutOut(key);
 
                 ops.Add((i, StreamControllerDisplayRenderer.ComposeDeviceBitmap(key), null, false));
                 _n3LastSlotSignature[i] = sig;
@@ -3693,7 +3701,7 @@ public partial class App : Application
                         {
                             if (!n3.ClearDisplay(slot, commit: false))
                                 throw new IOException($"N3 rejected clear for display slot {slot + 1}");
-                            N3Backdrop?.SetBase(slot, AmpUp.Services.N3MusicBackdrop.EmptyBase());
+                            N3Backdrop?.SetCutout(slot, AmpUp.Services.N3MusicBackdrop.EmptyCutout());
                             sentOps.Add((slot, null, true));
                             continue;
                         }
@@ -3702,7 +3710,7 @@ public partial class App : Application
                         {
                             if (!n3.SendDisplayImage(slot, encodedFrame, commit: false))
                                 throw new IOException($"N3 rejected image for display slot {slot + 1}");
-                            N3Backdrop?.SetBase(slot, null); // animated key: it paints itself
+                            N3Backdrop?.SetCutout(slot, null); // animated key: it paints itself
                             sentOps.Add((slot, encodedFrame, false));
                             continue;
                         }
@@ -3710,17 +3718,12 @@ public partial class App : Application
                         if (bitmap != null)
                         {
                             byte[] jpeg;
-                            byte[]? backdrop;
-                            try
-                            {
-                                jpeg = StreamControllerDisplayRenderer.EncodeDeviceBitmap(bitmap);
-                                backdrop = photoSlots.Contains(slot) ? null : AmpUp.Services.N3MusicBackdrop.CaptureBase(bitmap);
-                            }
+                            try { jpeg = StreamControllerDisplayRenderer.EncodeDeviceBitmap(bitmap); }
                             finally { bitmap.Dispose(); }
 
                             if (!n3.SendDisplayImage(slot, jpeg, commit: false))
                                 throw new IOException($"N3 rejected image for display slot {slot + 1}");
-                            N3Backdrop?.SetBase(slot, backdrop);
+                            N3Backdrop?.SetCutout(slot, cutouts.GetValueOrDefault(slot));
                             sentOps.Add((slot, jpeg, false));
                         }
                     }

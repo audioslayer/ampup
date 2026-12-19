@@ -987,6 +987,7 @@ public partial class RoomView : UserControl
             {
                 if (_config == null) return;
                 _config.Ambience.MusicOnN3 = on;
+                App.N3Backdrop?.Refresh(); // cut out, or restore, the icons
                 QueueSave(); RefreshToggleRow();
             }));
         }
