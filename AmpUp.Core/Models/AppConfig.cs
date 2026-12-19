@@ -601,8 +601,8 @@ public enum VuFillMode
 
 public enum MusicReactiveStyle
 {
+    BassFlash,    // The whole room flashes on each bass hit and ignores everything else
     Groove,       // Kick punches the whole room, snares ripple out, hats sparkle
-    Pulse,        // The whole room hits together on every beat
     Waves,        // Dark room; kicks roll outward and snares roll back in
 }
 
@@ -795,7 +795,9 @@ public class AmbienceConfig
     public bool SyncRoomToTurnUp { get; set; } = false;
     public int MusicSensitivity { get; set; } = 50; // 1-100, controls music reactive intensity
     [JsonConverter(typeof(StringEnumConverter))]
-    public MusicReactiveStyle MusicReactiveStyle { get; set; } = MusicReactiveStyle.Groove;
+    public MusicReactiveStyle MusicStyle { get; set; } = MusicReactiveStyle.BassFlash;
+    /// <summary>Music Reactive paints a moving spread of colors. False = the room effect's own colors.</summary>
+    public bool MusicMultiColor { get; set; } = true;
     [JsonConverter(typeof(StringEnumConverter))]
     public VuFillMode VuFillMode { get; set; } = VuFillMode.Classic;
     public int VuBeatFrequencyHz { get; set; } = 110;

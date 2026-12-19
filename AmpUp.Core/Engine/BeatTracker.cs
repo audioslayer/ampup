@@ -26,6 +26,7 @@ public sealed class BeatTracker
     private readonly Band _low = new(release: 0.08f, floor: 0.0005f, refractoryMs: 130f);
     private readonly Band _mid = new(release: 0.12f, floor: 0.0005f, refractoryMs: 130f);
     private readonly Band _high = new(release: 0.20f, floor: 0.0002f, refractoryMs: 80f);
+    private float _mixSumSq, _mixPeak;
     private int _blockSize;
     private int _blockPos;
     private long _lastBlockTick;
@@ -38,12 +39,13 @@ public sealed class BeatTracker
             _blockSize = sampleRate < 8000 ? 0 : Math.Max(1, (int)(sampleRate * BlockMs / 1000f));
             _blockPos = 0;
             _lastBlockTick = 0;
+            _mixSumSq = _mixPeak = 0f;
             if (_blockSize == 0) return;
             float top = sampleRate * 0.45f;
             float hat = Math.Min(6500f, top);
-            _low.Configure(Biquad.HighPass(sampleRate, 30f), Biquad.LowPass(sampleRate, 130f));
-            _mid.Configure(Biquad.HighPass(sampleRate, 300f), Biquad.LowPass(sampleRate, Math.Min(3000f, top)));
-            _high.Configure(Biquad.HighPass(sampleRate, hat), Biquad.HighPass(sampleRate, hat));
+            _low.Configure(Biquad.HighPass(sampleRate, 30f), Biquad.LowPass(sampleRate, 130f), Biquad.LowPass(sampleRate, 130f));
+            _mid.Configure(Biquad.HighPass(sampleRate, 300f), Biquad.LowPass(sampleRate, Math.Min(3000f, top)), Biquad.Pass);
+            _high.Configure(Biquad.HighPass(sampleRate, hat), Biquad.HighPass(sampleRate, hat), Biquad.Pass);
         }
     }
 
@@ -56,6 +58,7 @@ public sealed class BeatTracker
             _high.Reset();
             _blockPos = 0;
             _lastBlockTick = 0;
+            _mixSumSq = _mixPeak = 0f;
         }
     }
 
@@ -69,13 +72,18 @@ public sealed class BeatTracker
             {
                 // One NaN would stay in the filter state forever
                 float sample = float.IsFinite(raw) ? raw : 0f;
+                _mixSumSq += sample * sample;
                 _low.Push(sample);
                 _mid.Push(sample);
                 _high.Push(sample);
                 if (++_blockPos < _blockSize) continue;
-                _low.EndBlock(_blockSize);
-                _mid.EndBlock(_blockSize);
-                _high.EndBlock(_blockSize);
+                float mix = MathF.Sqrt(_mixSumSq / _blockSize);
+                _mixSumSq = 0f;
+                _mixPeak += (mix - _mixPeak) * (mix > _mixPeak ? 0.25f : 0.0012f);
+                // Auto gain must not blow up the trace of a voice that leaks into the bass band
+                _low.EndBlock(_blockSize, _mixPeak * 0.15f);
+                _mid.EndBlock(_blockSize, 0f);
+                _high.EndBlock(_blockSize, 0f);
                 _blockPos = 0;
                 _lastBlockTick = Environment.TickCount64;
             }
@@ -97,7 +105,7 @@ public sealed class BeatTracker
 
     private sealed class Band(float release, float floor, float refractoryMs)
     {
-        private Biquad _first, _second;
+        private Biquad _first, _second, _third;
         private readonly float _floor = floor;
         private float _sumSq, _fast, _slow, _peak = floor, _noveltyAverage;
         private float _sinceHitMs = 10_000f, _strength;
@@ -108,10 +116,11 @@ public sealed class BeatTracker
         public bool Audible => _fast > _floor * 0.5f;
         public BeatHit Hit(long extraMs) => new(_count, _strength, _sinceHitMs + extraMs);
 
-        public void Configure(Biquad first, Biquad second)
+        public void Configure(Biquad first, Biquad second, Biquad third)
         {
             _first = first;
             _second = second;
+            _third = third;
             Reset();
         }
 
@@ -120,6 +129,7 @@ public sealed class BeatTracker
         {
             _first.Clear();
             _second.Clear();
+            _third.Clear();
             _sumSq = _fast = _slow = _noveltyAverage = _strength = 0f;
             _peak = _floor;
             _sinceHitMs = 10_000f;
@@ -128,11 +138,11 @@ public sealed class BeatTracker
 
         public void Push(float sample)
         {
-            float filtered = _second.Next(_first.Next(sample));
+            float filtered = _third.Next(_second.Next(_first.Next(sample)));
             _sumSq += filtered * filtered;
         }
 
-        public void EndBlock(int count)
+        public void EndBlock(int count, float minPeak)
         {
             float rms = MathF.Sqrt(_sumSq / count);
             _sumSq = 0f;
@@ -141,7 +151,7 @@ public sealed class BeatTracker
             _slow += (_fast - _slow) * 0.03f; // ~165 ms: what the ear already got used to
             // Auto gain: quick to accept a louder song, ~4 s to settle on a quieter one
             _peak += (_fast - _peak) * (_fast > _peak ? 0.25f : 0.0012f);
-            _peak = Math.Max(_peak, _floor);
+            _peak = Math.Max(_peak, Math.Max(_floor, minPeak));
 
             // Novelty = how far the band jumped above its recent level. A held bass note has none,
             // so a kick on top of it still stands out.
@@ -150,7 +160,8 @@ public sealed class BeatTracker
             _noveltyAverage += (novelty - _noveltyAverage) * 0.005f;
             _sinceHitMs = Math.Min(_sinceHitMs + BlockMs, 10_000f);
 
-            if (_armed && novelty > threshold && _sinceHitMs >= refractoryMs && Audible)
+            if (_armed && novelty > threshold && _sinceHitMs >= refractoryMs && Audible
+                && _fast > minPeak * 0.6f)
             {
                 _count++;
                 _sinceHitMs = 0f;
@@ -171,6 +182,8 @@ public sealed class BeatTracker
     private struct Biquad
     {
         private float _b0, _b1, _b2, _a1, _a2, _z1, _z2;
+
+        public static Biquad Pass => new() { _b0 = 1f };
 
         public static Biquad LowPass(float sampleRate, float hz)
         {

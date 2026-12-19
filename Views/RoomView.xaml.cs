@@ -868,17 +868,22 @@ public partial class RoomView : UserControl
                 if (_loading) return;
                 _roomEffectSpeed = (int)speedSlider.Value;
                 speedLabel.Text = $"{_roomEffectSpeed}%";
+                if (_config != null) _config.Ambience.RoomEffectSpeed = _roomEffectSpeed;
                 if (_roomRgb != null && Enum.TryParse<LightEffect>(_activePattern, true, out var eff2))
                 {
+                    // Same color rules as StartRoomPattern, so moving the slider doesn't recolor the effect
+                    bool autoColors = _roomColorsAuto && !_musicOwnsPattern && eff2 != LightEffect.SingleColor;
+                    var (c1, c2) = autoColors ? GetEffectDefaultColors(eff2) : (_roomColor1, _roomColor2);
                     _roomRgb.UpdateGlobalConfig(new GlobalLightConfig
                     {
                         Enabled = true, Effect = eff2,
-                        R = _roomColor1.R, G = _roomColor1.G, B = _roomColor1.B,
-                        R2 = _roomColor2.R, G2 = _roomColor2.G, B2 = _roomColor2.B,
+                        R = c1.R, G = c1.G, B = c1.B,
+                        R2 = c2.R, G2 = c2.G, B2 = c2.B,
                         EffectSpeed = _roomEffectSpeed,
-                        PaletteName = _roomPalette.Name,
+                        PaletteName = autoColors || eff2 == LightEffect.SingleColor ? "" : _roomPalette.Name,
                     });
                 }
+                QueueSave();
             };
             var speedCell = MakeSliderCell("SPEED", speedSlider, speedLabel);
             Grid.SetColumn(speedCell as FrameworkElement, col);
@@ -925,22 +930,38 @@ public partial class RoomView : UserControl
         {
             var accent = Color.FromRgb(0xFF, 0xB8, 0x00);
             var styles = new[] {
+                (MusicReactiveStyle.BassFlash, "Bass Flash", LightEffect.Pulse, "The whole room flashes on each bass hit, nothing else"),
                 (MusicReactiveStyle.Groove, "Groove", LightEffect.RippleRoom, "Kicks punch the room, snares ripple outward, hats sparkle"),
-                (MusicReactiveStyle.Pulse,  "Pulse",  LightEffect.Pulse,      "The whole room hits together on every beat"),
                 (MusicReactiveStyle.Waves,  "Waves",  LightEffect.Wave,       "Dark room: kicks roll outward and snares roll back in"),
             };
             var styleWrap = new WrapPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 4) };
             foreach (var (style, label, effect, tip) in styles)
             {
                 styleWrap.Children.Add(BuildModeTile(label, tip, effect, accent,
-                    _config.Ambience.MusicReactiveStyle == style, () =>
+                    _config.Ambience.MusicStyle == style, () =>
                     {
                         if (_config == null) return;
-                        _config.Ambience.MusicReactiveStyle = style;
+                        _config.Ambience.MusicStyle = style;
                         QueueSave(); RefreshToggleRow();
                     }));
             }
             container.Children.Add(MakeSectionCard("MUSIC REACTIVE STYLE", styleWrap));
+
+            var colorWrap = new WrapPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 4) };
+            foreach (var (multi, label, effect, tip) in new[] {
+                (true,  "Multicolor",    LightEffect.RainbowWave,  "A spread of colors that moves along with the beat"),
+                (false, "Effect colors", LightEffect.GradientFlow, "Use the colors of the selected room effect"),
+            })
+            {
+                colorWrap.Children.Add(BuildModeTile(label, tip, effect, accent,
+                    _config.Ambience.MusicMultiColor == multi, () =>
+                    {
+                        if (_config == null) return;
+                        _config.Ambience.MusicMultiColor = multi;
+                        QueueSave(); RefreshToggleRow();
+                    }));
+            }
+            container.Children.Add(MakeSectionCard("MUSIC REACTIVE COLORS", colorWrap));
         }
 
         if (_vuFillActive)
@@ -3470,7 +3491,7 @@ public partial class RoomView : UserControl
         _corsairMusicTimer.Tick += (_, _) =>
         {
             if (App.AudioAnalyzer?.Beats.Read() is not { Playing: true } beat) return;
-            Logger.Log($"[Music] style={_config?.Ambience.MusicReactiveStyle} kicks={beat.Kick.Count} "
+            Logger.Log($"[Music] style={_config?.Ambience.MusicStyle} kicks={beat.Kick.Count} "
                 + $"snares={beat.Snare.Count} hats={beat.Hat.Count} "
                 + $"low={beat.Low:F2} mid={beat.Mid:F2} high={beat.High:F2}");
         };
@@ -7111,7 +7132,8 @@ public partial class RoomView : UserControl
                 : (float)System.Diagnostics.Stopwatch.GetElapsedTime(_musicFrameTimestamp, now).TotalSeconds;
             _musicFrameTimestamp = now;
             frameForSync = _musicRenderer.Render(linearColors, analyzer.Beats.Read(),
-                config.Ambience.MusicReactiveStyle, config.Ambience.MusicSensitivity, dt);
+                new AmpUp.Core.Engine.MusicReactiveSettings(config.Ambience.MusicStyle,
+                    config.Ambience.MusicSensitivity, _roomEffectSpeed, config.Ambience.MusicMultiColor), dt);
         }
 
         // VU Fill renders a dedicated audio canvas. The selected room effect

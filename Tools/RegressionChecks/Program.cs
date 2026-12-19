@@ -115,29 +115,105 @@ steadyTracker.Process(new[] { float.NaN });
 steadyTracker.Process(BeatTrack(48000, 1f, kicks: true));
 Check(float.IsFinite(steadyTracker.Read().Low) && steadyTracker.Read().Kick.Count > 10, "Beat tracker survives a NaN sample");
 
-foreach (var style in Enum.GetValues<MusicReactiveStyle>())
+// A busier mix: kicks on 1 and 3, snares on 2 and 4, constant hats and vocal bursts. Only kicks are bass.
 {
-    // Real-time order: 30 ms of audio, then one frame
+    var noise = new Random(1);
+    var mixTrack = new float[48000 * 8];
+    for (int i = 0; i < mixTrack.Length; i++)
+    {
+        float t = i / 48000f, kick = t % 1f, snare = (t + 0.5f) % 1f, hat = t % 0.25f, voice = (t + 0.13f) % 0.7f;
+        float hiss = (float)noise.NextDouble() * 2 - 1;
+        mixTrack[i] = 0.2f * (0.8f * MathF.Exp(-kick / 0.08f) * MathF.Sin(2 * MathF.PI * 55 * kick)
+            + MathF.Exp(-snare / 0.06f) * (0.35f * hiss + 0.2f * MathF.Sin(2 * MathF.PI * 220 * snare))
+            + 0.12f * MathF.Exp(-hat / 0.02f) * hiss
+            + 0.3f * Math.Min(voice / 0.02f, 1f) * MathF.Exp(-voice / 0.2f) * MathF.Sin(2 * MathF.PI * 500 * t));
+    }
+    var tracker = new BeatTracker();
+    tracker.Configure(48000);
+    tracker.Process(mixTrack);
+    int kicksHeard = tracker.Read().Kick.Count;
+    Check(kicksHeard is >= 7 and <= 10, $"Beat tracker separates kicks from snares and vocals in a mix ({kicksHeard}/8)");
+}
+
+// Bass Flash: one flash per kick, even with both sliders turned well down
+foreach (var (sensitivity, speed) in new[] { (6, 23), (50, 50), (95, 90) })
+{
     var tracker = new BeatTracker();
     tracker.Configure(48000);
     var dance = new MusicReactiveRenderer();
     var source = Enumerable.Repeat((byte)200, 45).ToArray();
     var track = BeatTrack(48000, 0.25f, kicks: true);
-    float brightest = 0, darkest = 255;
+    int flashes = 0;
+    float previous = 255;
+    bool rising = false;
     for (int pos = 0; pos + 1440 <= track.Length; pos += 1440)
     {
         tracker.Process(track.AsSpan(pos, 1440));
-        float average = (float)dance.Render(source, tracker.Read(), style, 50, 0.03f).Average(x => x);
-        if (pos < 48000 * 2) continue;
-        brightest = Math.Max(brightest, average);
-        darkest = Math.Min(darkest, average);
+        float level = (float)dance.Render(source, tracker.Read(), new(MusicReactiveStyle.BassFlash, sensitivity, speed, false), 0.03f).Average(x => x);
+        bool up = level > previous + 15;
+        if (up && !rising) flashes++;
+        rising = up;
+        previous = level;
     }
-    Check(brightest > darkest * 2.2f, $"Music Reactive {style} has clear beats ({darkest:F0} to {brightest:F0})");
-    for (int i = 0; i < 200; i++) dance.Render(source, default, style, 50, 0.03f);
-    Check(dance.Render(source, default, style, 50, 0.03f).Average(x => x) > 90, $"Music Reactive {style} relaxes to the effect in silence");
+    Check(flashes is >= 14 and <= 17, $"Bass Flash hits every kick at sensitivity {sensitivity}, speed {speed} ({flashes}/16)");
 }
 
-// Vocals / acoustic with no kick drum must still move the whole room in Pulse
+// Plays 8 s in real-time order (30 ms of audio, then one frame); measures after it settles.
+static (float Dark, float Bright, float Change, int Hues, float Lit) Dance(MusicReactiveStyle style, int sensitivity, int speed, bool multi)
+{
+    var settings = new MusicReactiveSettings(style, sensitivity, speed, multi);
+    var tracker = new BeatTracker();
+    tracker.Configure(48000);
+    var dance = new MusicReactiveRenderer();
+    var source = Enumerable.Repeat((byte)200, 45).ToArray();
+    var track = BeatTrack(48000, 0.25f, kicks: true);
+    float dark = 255, bright = 0, change = 0, total = 0;
+    int frames = 0, hues = 0;
+    byte[]? last = null;
+    for (int pos = 0; pos + 1440 <= track.Length; pos += 1440)
+    {
+        tracker.Process(track.AsSpan(pos, 1440));
+        var frame = dance.Render(source, tracker.Read(), settings, 0.03f);
+        if (pos >= 48000 * 2)
+        {
+            // Peak channel per LED = brightness, whatever the color
+            float level = Enumerable.Range(0, 15).Average(i => (float)Math.Max(frame[i * 3], Math.Max(frame[i * 3 + 1], frame[i * 3 + 2])));
+            dark = Math.Min(dark, level);
+            bright = Math.Max(bright, level);
+            total += level;
+            if (last != null) change += frame.Zip(last, (x, y) => Math.Abs(x - y)).Sum() / 45f;
+            frames++;
+            hues = Math.Max(hues, Enumerable.Range(0, 15).Select(i =>
+                (int)(System.Drawing.Color.FromArgb(frame[i * 3], frame[i * 3 + 1], frame[i * 3 + 2]).GetHue() / 60)).Distinct().Count());
+        }
+        last = frame;
+    }
+    return (dark, bright, change / frames, hues, (total / frames - dark) / Math.Max(1, bright - dark));
+}
+foreach (var style in Enum.GetValues<MusicReactiveStyle>())
+{
+    var soft = Dance(style, 6, 50, true);
+    var mid = Dance(style, 50, 50, true);
+    var hard = Dance(style, 95, 50, true);
+    Check(hard.Bright - hard.Dark > (mid.Bright - mid.Dark) * 1.2f && mid.Bright - mid.Dark > (soft.Bright - soft.Dark) * 1.5f,
+        $"Music Reactive {style}: sensitivity sets the swing (6%: {soft.Bright - soft.Dark:F0}, 50%: {mid.Bright - mid.Dark:F0}, 95%: {hard.Bright - hard.Dark:F0})");
+    var slow = Dance(style, 50, 10, true);
+    var fast = Dance(style, 50, 95, true);
+    if (style == MusicReactiveStyle.BassFlash)
+        Check(slow.Lit > mid.Lit * 1.3f && mid.Lit > fast.Lit * 1.3f,
+            $"Bass Flash: speed sets the fade (average light 10%: {slow.Lit:P0}, 50%: {mid.Lit:P0}, 95%: {fast.Lit:P0})");
+    else Check(fast.Change > mid.Change * 1.3f && mid.Change > slow.Change * 1.3f,
+        $"Music Reactive {style}: speed sets the motion per frame (10%: {slow.Change:F1}, 50%: {mid.Change:F1}, 95%: {fast.Change:F1})");
+    Check(mid.Hues >= 4, $"Music Reactive {style}: multicolor fills the room ({mid.Hues} color groups)");
+    Check(Dance(style, 50, 50, false).Hues == 1, $"Music Reactive {style}: effect colors are kept when multicolor is off");
+    var idle = new MusicReactiveRenderer();
+    byte[] calm = Array.Empty<byte>();
+    for (int i = 0; i < 200; i++) calm = idle.Render(Enumerable.Repeat((byte)200, 45).ToArray(), default, new(style, 50, 50, false), 0.03f);
+    Check(calm.Average(x => x) > 90, $"Music Reactive {style} relaxes to the effect in silence");
+}
+
+// Vocals / acoustic with no kick drum: Groove follows them, Bass Flash stays still
+foreach (var style in new[] { MusicReactiveStyle.Groove, MusicReactiveStyle.BassFlash })
 {
     var tracker = new BeatTracker();
     tracker.Configure(48000);
@@ -153,12 +229,15 @@ foreach (var style in Enum.GetValues<MusicReactiveStyle>())
             block[i] = 0.3f * MathF.Exp(-(t % 0.6f) / 0.08f) * MathF.Sin(2 * MathF.PI * 900 * t);
         }
         tracker.Process(block);
-        float average = (float)dance.Render(source, tracker.Read(), MusicReactiveStyle.Pulse, 50, 0.03f).Average(x => x);
+        float average = (float)dance.Render(source, tracker.Read(), new(style, 70, 60, false), 0.03f).Average(x => x);
         if (n < 130) continue;
         brightest = Math.Max(brightest, average);
         darkest = Math.Min(darkest, average);
     }
-    Check(brightest > 130 && brightest > darkest * 2.2f, $"Music Reactive follows songs without a kick ({darkest:F0} to {brightest:F0})");
+    if (style == MusicReactiveStyle.Groove)
+        Check(brightest > darkest * 1.8f, $"Music Reactive Groove follows songs without a kick ({darkest:F0} to {brightest:F0})");
+    else
+        Check(brightest - darkest < 5, $"Bass Flash ignores vocals ({darkest:F0} to {brightest:F0})");
 }
 
 using var analyzer = new AudioAnalyzer();

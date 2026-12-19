@@ -13,8 +13,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Support for the Mirabox / VSDinside N3E Stream Dock (VID 0x6603, PID 0x1003); it uses the same layout and protocol as the N3. Untested on real hardware, reported in #34.
 
 ### Changed
-- Room **Music Reactive** is rebuilt. It now detects kicks, snares and hats separately and makes the selected room effect dance, instead of only raising and lowering brightness. Pick a style: **Groove** (kicks punch the room, snares ripple outward, hats sparkle), **Pulse** (the whole room hits together) or **Waves** (a dark room with kicks rolling outward). It adjusts itself to quiet and loud music, lets vocals lead when there is no kick drum, and relaxes to a calm version of the effect when the music stops.
+- Room **Music Reactive** is rebuilt. It now detects kicks, snares and hats separately and makes the selected room effect dance, instead of only raising and lowering brightness. Pick a style: **Bass Flash** (the whole room flashes on each bass hit and ignores everything else), **Groove** (kicks punch the room, snares ripple outward, hats sparkle) or **Waves** (a dark room with kicks rolling outward). **Multicolor** fills the room with a moving spread of colors, or keep the effect's own colors. Sensitivity sets how hard beats hit and Speed sets how fast everything moves and fades. It adjusts itself to quiet and loud music, lets vocals lead in Groove when there is no kick drum, and relaxes to a calm version of the effect when the music stops.
 - Music Reactive, VU Fill and audio-reactive effects follow the sound with less delay.
+- The Room Speed slider is saved when you move it, and no longer changes an effect's automatic colors.
 - The room layout preview shows Music Reactive and VU Fill, not just the effect underneath.
 
 ### Fixed
