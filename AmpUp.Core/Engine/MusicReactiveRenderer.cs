@@ -128,13 +128,13 @@ public sealed class MusicReactiveRenderer
 
             // Waves carry a different color with them instead of only being brighter
             var (r, g, b) = settings.MultiColor
-                ? Hue((led + _shift) * 17f + wave * depth * 70f)
+                ? LedColor.Hue((led + _shift) * 17f + wave * depth * 70f)
                 : EffectColor(frame, led + _shift, hit);
 
             float white = 255f * _sparkle[led] * depth * 0.30f;
-            output[led * 3] = ToByte(r * bright + white);
-            output[led * 3 + 1] = ToByte(g * bright + white);
-            output[led * 3 + 2] = ToByte(b * bright + white);
+            output[led * 3] = LedColor.ToByte(r * bright + white);
+            output[led * 3 + 1] = LedColor.ToByte(g * bright + white);
+            output[led * 3 + 2] = LedColor.ToByte(b * bright + white);
         }
         return output;
     }
@@ -199,27 +199,10 @@ public sealed class MusicReactiveRenderer
         position %= last * 2f;
         if (position < 0f) position += last * 2f;
         if (position > last) position = last * 2f - position;
-        int low = Math.Min((int)position, Leds - 2);
-        float f = position - low;
-        int a = low * 3, c = a + 3;
-        float r = frame[a] + (frame[c] - frame[a]) * f;
-        float g = frame[a + 1] + (frame[c + 1] - frame[a + 1]) * f;
-        float b = frame[a + 2] + (frame[c + 2] - frame[a + 2]) * f;
+        var (r, g, b) = LedColor.Sample(frame, position);
         float peak = Math.Max(r, Math.Max(g, b));
         if (peak <= 8f) return (r, g, b);
         float lift = 1f + (255f / peak - 1f) * hit * 0.75f;
         return (r * lift, g * lift, b * lift);
     }
-
-    /// <summary>Fully saturated color for a hue in degrees (any range).</summary>
-    private static (float R, float G, float B) Hue(float degrees)
-    {
-        float h = degrees % 360f;
-        if (h < 0f) h += 360f;
-        h /= 60f;
-        static float Channel(float x) => 255f * Math.Clamp(x, 0f, 1f);
-        return (Channel(MathF.Abs(h - 3f) - 1f), Channel(2f - MathF.Abs(h - 2f)), Channel(2f - MathF.Abs(h - 4f)));
-    }
-
-    private static byte ToByte(float value) => (byte)Math.Clamp((int)MathF.Round(value), 0, 255);
 }

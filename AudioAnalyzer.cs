@@ -418,44 +418,6 @@ public class AudioAnalyzer : IDisposable
     }
 
     /// <summary>
-    /// Returns normalized energy in a tunable frequency window. A triangular
-    /// weighting favors the selected center while the width controls how much
-    /// neighboring spectrum contributes.
-    /// </summary>
-    public float GetFrequencyLevel(float centerHz, float widthHz)
-    {
-        centerHz = Math.Clamp(centerHz, SpectrumMinHz, SpectrumMaxHz);
-        widthHz = Math.Clamp(widthHz, 10f, SpectrumMaxHz);
-        float halfWidth = Math.Max(widthHz * 0.5f, 5f);
-        float weighted = 0f;
-        float weightTotal = 0f;
-        float nearestDistance = float.MaxValue;
-        float nearestValue = 0f;
-        float logRange = MathF.Log(SpectrumMaxHz / SpectrumMinHz);
-
-        lock (_lock)
-        {
-            for (int i = 0; i < SpectrumBinCount; i++)
-            {
-                float binCenter = SpectrumMinHz * MathF.Exp(logRange * (i + 0.5f) / SpectrumBinCount);
-                float distance = MathF.Abs(binCenter - centerHz);
-                if (distance < nearestDistance)
-                {
-                    nearestDistance = distance;
-                    nearestValue = _smoothedSpectrum[i];
-                }
-
-                float weight = 1f - distance / halfWidth;
-                if (weight <= 0f) continue;
-                weighted += _smoothedSpectrum[i] * weight;
-                weightTotal += weight;
-            }
-        }
-
-        return weightTotal > 0f ? Math.Clamp(weighted / weightTotal, 0f, 1f) : nearestValue;
-    }
-
-    /// <summary>
     /// Copies a logarithmically spaced slice of the live FFT into the caller's
     /// buffer. Room visualizers use this instead of stretching the five broad
     /// bands across every light, so kick, vocals, hats, and harmonics can move

@@ -240,6 +240,58 @@ foreach (var style in new[] { MusicReactiveStyle.Groove, MusicReactiveStyle.Bass
         Check(brightest - darkest < 5, $"Bass Flash ignores vocals ({darkest:F0} to {brightest:F0})");
 }
 
+// VU Fill: same 120 BPM track, real-time order, every mode
+static (float Dark, float Bright, float Average, float After) Fill(VuFillMode mode, Action<AmbienceConfig>? tune = null,
+    int speed = 50, int frameMs = 30)
+{
+    var ambience = new AmbienceConfig { VuFillMode = mode };
+    tune?.Invoke(ambience);
+    var tracker = new BeatTracker();
+    tracker.Configure(48000);
+    tracker.SetFocus(40, 180);
+    var fill = new VuFillRenderer();
+    var source = Enumerable.Repeat((byte)200, 45).ToArray();
+    var track = BeatTrack(48000, 0.25f, kicks: true);
+    var bars = new float[15];
+    int block = 48 * frameMs;
+    float dark = 255, bright = 0, sum = 0;
+    int frames = 0;
+    byte[] Draw(BeatSnapshot beat) => fill.Render(source, beat, bars, ambience, speed, _ => (255, 0, 0), frameMs / 1000f);
+    for (int pos = 0; pos + block <= track.Length; pos += block)
+    {
+        tracker.Process(track.AsSpan(pos, block));
+        // Stand-in for the FFT: every band jumps on the kick and dies away
+        for (int i = 0; i < 15; i++) bars[i] = 0.05f + 0.5f * MathF.Exp(-(pos / 48000f % 0.5f) / 0.1f);
+        float level = (float)Draw(tracker.Read()).Average(x => x);
+        if (pos < 48000 * 2) continue;
+        dark = Math.Min(dark, level);
+        bright = Math.Max(bright, level);
+        sum += level;
+        frames++;
+    }
+    byte[] after = Array.Empty<byte>();
+    // Audio stopped: the spectrum keeps its last values, as the real capture does
+    for (int i = 0; i < 5000 / frameMs; i++) after = Draw(default);
+    return (dark, bright, sum / frames, (float)after.Average(x => x));
+}
+foreach (var mode in Enum.GetValues<VuFillMode>().Where(m => m != VuFillMode.Classic))
+{
+    var normal = Fill(mode);
+    Check(normal.Bright > normal.Dark * 1.8f && normal.Bright > 40, $"VU Fill {mode} moves with the beat ({normal.Dark:F0} to {normal.Bright:F0})");
+    Check(normal.After < 8, $"VU Fill {mode} fades to dark within 5 s of the audio stopping ({normal.After:F1})");
+    var low = Fill(mode, a => a.MusicSensitivity = 5);
+    var high = Fill(mode, a => a.MusicSensitivity = 95);
+    Check(high.Average > low.Average * 1.2f, $"VU Fill {mode}: sensitivity matters (5%: {low.Average:F0}, 95%: {high.Average:F0})");
+    var halfRate = Fill(mode, frameMs: 15);
+    Check(MathF.Abs(halfRate.Average / normal.Average - 1) < 0.25f, $"VU Fill {mode} looks the same at 33 and 66 fps ({normal.Average:F0}, {halfRate.Average:F0})");
+}
+var quickRelease = Fill(VuFillMode.Drip, a => a.VuReleaseMs = 60);
+var longRelease = Fill(VuFillMode.Drip, a => a.VuReleaseMs = 600);
+Check(longRelease.Average > quickRelease.Average * 1.3f, $"Gravimeter uses the Release dial (60 ms: {quickRelease.Average:F0}, 600 ms: {longRelease.Average:F0})");
+var quickAttack = Fill(VuFillMode.Drip, a => a.VuAttackMs = 0);
+var slowAttack = Fill(VuFillMode.Drip, a => a.VuAttackMs = 200);
+Check(quickAttack.Bright > slowAttack.Bright * 1.2f, $"Gravimeter uses the Attack dial (0 ms: {quickAttack.Bright:F0}, 200 ms: {slowAttack.Bright:F0})");
+
 using var analyzer = new AudioAnalyzer();
 var samples = (float[])typeof(AudioAnalyzer).GetField("_sampleBuffer", PrivateInstance)!.GetValue(analyzer)!;
 for (int i = 0; i < samples.Length; i++) samples[i] = 0.01f * MathF.Sin(2 * MathF.PI * 1500 * i / 48000);

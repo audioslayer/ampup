@@ -14,11 +14,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Changed
 - Room **Music Reactive** is rebuilt. It now detects kicks, snares and hats separately and makes the selected room effect dance, instead of only raising and lowering brightness. Pick a style: **Bass Flash** (the whole room flashes on each bass hit and ignores everything else), **Groove** (kicks punch the room, snares ripple outward, hats sparkle) or **Waves** (a dark room with kicks rolling outward). **Multicolor** fills the room with a moving spread of colors, or keep the effect's own colors. Sensitivity sets how hard beats hit and Speed sets how fast everything moves and fades. It adjusts itself to quiet and loud music, lets vocals lead in Groove when there is no kick drum, and relaxes to a calm version of the effect when the music stops.
+- **VU Fill** runs on the same beat detection as Music Reactive, so all six modes hit on the beat and adjust to quiet or loud music. Beat Freq and Band Width tune a real filter, Attack and Release now work in every mode (Gravimeter, Beat Rain and Bass Bloom ignored them), Sensitivity has a wider range, and Speed also moves Gravimeter's peak dot. New **Multicolor** option.
 - Music Reactive, VU Fill and audio-reactive effects follow the sound with less delay.
 - The Room Speed slider is saved when you move it, and no longer changes an effect's automatic colors.
 - The room layout preview shows Music Reactive and VU Fill, not just the effect underneath.
 
 ### Fixed
+- Govee lights that only work through the cloud (such as the DreamView G1S Pro) are no longer treated as off at startup. Settings reloads were cutting off the status request, which logged "Cannot access a disposed object".
+- VU Fill no longer freezes with the lights on when the audio stops, or stutters while the app window is busy.
 - Lower idle CPU while minimized to the tray: hardware monitoring (LibreHardwareMonitor) now opens only when a hardware metric is actually used, only for the groups it needs, and closes after 30s idle; the connection-dot pulse is stopped instead of paused while hidden; the Mixer, Bindings, Room and hardware widget timers stay off until the window is shown (including `--minimized` starts); Home Assistant light sync and Govee BLE polling no longer wake when unused; removed an unused global keyboard raw-input hook. Thanks to Jon Deibel for the profiling and write-up (#33).
 - Fewer idle wakeups: the SignalRGB bridge timeout timer only runs while frames arrive, the Discord state poll and Spotify poll slow down when nothing is using them, and serial reconnect waits wake less often.
 

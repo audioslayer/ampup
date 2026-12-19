@@ -800,6 +800,8 @@ public class AmbienceConfig
     public bool MusicMultiColor { get; set; } = true;
     [JsonConverter(typeof(StringEnumConverter))]
     public VuFillMode VuFillMode { get; set; } = VuFillMode.Classic;
+    /// <summary>VU Fill paints a moving spread of colors. False = the room effect's own colors.</summary>
+    public bool VuMultiColor { get; set; } = false;
     public int VuBeatFrequencyHz { get; set; } = 110;
     public int VuBeatWidthHz { get; set; } = 140;
     public int VuBeatGate { get; set; } = 12;

@@ -7,7 +7,8 @@ public readonly record struct BeatHit(int Count, float Strength, float AgeMs);
 /// <summary>What the music is doing right now. Levels are 0–1 relative to the recent peak of each band.</summary>
 public readonly record struct BeatSnapshot(
     BeatHit Kick, BeatHit Snare, BeatHit Hat,
-    float Low, float Mid, float High, bool Playing);
+    float Low, float Mid, float High, bool Playing,
+    BeatHit Focus = default, float FocusLevel = 0f);
 
 /// <summary>
 /// Low-latency beat tracker. Splits the signal with biquad filters into kick / snare+vocal / hat
@@ -26,6 +27,10 @@ public sealed class BeatTracker
     private readonly Band _low = new(release: 0.08f, floor: 0.0005f, refractoryMs: 130f);
     private readonly Band _mid = new(release: 0.12f, floor: 0.0005f, refractoryMs: 130f);
     private readonly Band _high = new(release: 0.20f, floor: 0.0002f, refractoryMs: 80f);
+    // VU Fill's Beat Freq / Band Width window
+    private readonly Band _focus = new(release: 0.08f, floor: 0.0002f, refractoryMs: 130f);
+    private float _focusLow = 40f, _focusHigh = 180f;
+    private int _sampleRate;
     private float _mixSumSq, _mixPeak;
     private int _blockSize;
     private int _blockPos;
@@ -41,6 +46,8 @@ public sealed class BeatTracker
             _lastBlockTick = 0;
             _mixSumSq = _mixPeak = 0f;
             if (_blockSize == 0) return;
+            _sampleRate = sampleRate;
+            ConfigureFocus();
             float top = sampleRate * 0.45f;
             float hat = Math.Min(6500f, top);
             _low.Configure(Biquad.HighPass(sampleRate, 30f), Biquad.LowPass(sampleRate, 130f), Biquad.LowPass(sampleRate, 130f));
@@ -49,10 +56,30 @@ public sealed class BeatTracker
         }
     }
 
+    /// <summary>Choose the frequency window reported as Focus. Cheap to call every frame.</summary>
+    public void SetFocus(float lowHz, float highHz)
+    {
+        lock (_lock)
+        {
+            if (lowHz == _focusLow && highHz == _focusHigh) return;
+            (_focusLow, _focusHigh) = (lowHz, highHz);
+            ConfigureFocus();
+        }
+    }
+
+    private void ConfigureFocus()
+    {
+        if (_sampleRate == 0) return;
+        float low = Math.Clamp(_focusLow, 20f, _sampleRate * 0.4f);
+        float high = Math.Clamp(_focusHigh, low + 10f, _sampleRate * 0.45f);
+        _focus.Configure(Biquad.HighPass(_sampleRate, low), Biquad.LowPass(_sampleRate, high), Biquad.LowPass(_sampleRate, high));
+    }
+
     public void Reset()
     {
         lock (_lock)
         {
+            _focus.Reset();
             _low.Reset();
             _mid.Reset();
             _high.Reset();
@@ -76,6 +103,7 @@ public sealed class BeatTracker
                 _low.Push(sample);
                 _mid.Push(sample);
                 _high.Push(sample);
+                _focus.Push(sample);
                 if (++_blockPos < _blockSize) continue;
                 float mix = MathF.Sqrt(_mixSumSq / _blockSize);
                 _mixSumSq = 0f;
@@ -84,6 +112,7 @@ public sealed class BeatTracker
                 _low.EndBlock(_blockSize, _mixPeak * 0.15f);
                 _mid.EndBlock(_blockSize, 0f);
                 _high.EndBlock(_blockSize, 0f);
+                _focus.EndBlock(_blockSize, _mixPeak * 0.08f); // lower bar: the window can be narrow
                 _blockPos = 0;
                 _lastBlockTick = Environment.TickCount64;
             }
@@ -99,7 +128,8 @@ public sealed class BeatTracker
             return new BeatSnapshot(
                 _low.Hit(age), _mid.Hit(age), _high.Hit(age),
                 live ? _low.Level : 0f, live ? _mid.Level : 0f, live ? _high.Level : 0f,
-                live && (_low.Audible || _mid.Audible || _high.Audible));
+                live && (_low.Audible || _mid.Audible || _high.Audible),
+                _focus.Hit(age), live ? _focus.Level : 0f);
         }
     }
 
