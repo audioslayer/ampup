@@ -292,6 +292,79 @@ var quickAttack = Fill(VuFillMode.Drip, a => a.VuAttackMs = 0);
 var slowAttack = Fill(VuFillMode.Drip, a => a.VuAttackMs = 200);
 Check(quickAttack.Bright > slowAttack.Bright * 1.2f, $"Gravimeter uses the Attack dial (0 ms: {quickAttack.Bright:F0}, 200 ms: {slowAttack.Bright:F0})");
 
+// Voice Glow follows vocals, which the kick track above doesn't have
+{
+    var ambience = new AmbienceConfig { VuFillMode = VuFillMode.Classic };
+    var tracker = new BeatTracker();
+    tracker.Configure(48000);
+    var fill = new VuFillRenderer();
+    var block = new float[1440];
+    float dark = 255, bright = 0;
+    for (int n = 0; n < 260; n++)
+    {
+        for (int i = 0; i < block.Length; i++)
+        {
+            float t = (n * 1440 + i) / 48000f;
+            block[i] = 0.1f * MathF.Exp(-(t % 0.7f) / 0.12f) * MathF.Sin(2 * MathF.PI * 700 * t);
+        }
+        tracker.Process(block);
+        float level = (float)fill.Render(new byte[45], tracker.Read(), new float[15], ambience, 50, _ => (255, 255, 255), 0.03f).Average(x => x);
+        if (n < 130) continue;
+        dark = Math.Min(dark, level);
+        bright = Math.Max(bright, level);
+    }
+    Check(bright > dark * 2f && bright > 40, $"VU Fill Voice Glow follows vocals ({dark:F0} to {bright:F0})");
+}
+
+// N3 key backgrounds, against a slow fake device (35 ms per image)
+{
+    var gate = new SemaphoreSlim(1, 1);
+    var sentKeys = new System.Collections.Concurrent.ConcurrentQueue<(int Slot, System.Drawing.Color Corner)>();
+    bool ready = true;
+    int restores = 0, commits = 0;
+    using var backdrop = new AmpUp.Services.N3MusicBackdrop(gate, () => ready, (slot, jpeg) =>
+    {
+        using var image = new System.Drawing.Bitmap(new System.IO.MemoryStream(jpeg));
+        sentKeys.Enqueue((slot, image.GetPixel(3, 3)));
+        Thread.Sleep(35);
+        return true;
+    }, () => { Interlocked.Increment(ref commits); return true; }, () => Interlocked.Increment(ref restores));
+
+    using var icon = new System.Drawing.Bitmap(126, 126);
+    using (var g = System.Drawing.Graphics.FromImage(icon))
+    {
+        g.Clear(System.Drawing.Color.Black);
+        g.FillRectangle(System.Drawing.Brushes.White, 43, 43, 40, 40);
+    }
+    var pixels = AmpUp.Services.N3MusicBackdrop.CaptureBase(icon);
+    var tinted = AmpUp.Services.N3MusicBackdrop.Tint(pixels, (255, 0, 0));
+    int middle = (30 * 60 + 30) * 4;
+    Check(tinted[2] > 180 && tinted[0] < 10 && tinted[middle] > 245 && tinted[middle + 1] > 245,
+        "N3 music backdrop colors the background and keeps the icon white");
+
+    gate.Wait();
+    for (int slot = 0; slot < 5; slot++) backdrop.SetBase(slot, pixels);
+    backdrop.SetBase(5, null);
+    gate.Release();
+    byte[] Solid(byte r, byte b) => Enumerable.Range(0, 45).Select(i => i % 3 == 0 ? r : i % 3 == 2 ? b : (byte)0).ToArray();
+
+    // One 30 ms flash in the middle of a dark stretch, while the device is busy
+    for (int i = 0; i < 40; i++) { backdrop.Submit(i == 12 ? Solid(255, 0) : Solid(0, 30)); Thread.Sleep(30); }
+    Thread.Sleep(250);
+    Check(sentKeys.Where(x => x.Corner.R > 150).Select(x => x.Slot).Distinct().Count() == 5, "N3 music backdrop shows a one-frame flash on every key");
+    Check(sentKeys.All(x => x.Slot != 5), "N3 music backdrop leaves album art alone");
+    int sentBefore = sentKeys.Count;
+    for (int i = 0; i < 10; i++) { backdrop.Submit(Solid(0, 30)); Thread.Sleep(30); }
+    Check(sentKeys.Count == sentBefore, "N3 music backdrop sends nothing while the colors hold still");
+    Check(restores == 0, "N3 music backdrop keeps the keys while music plays");
+    Thread.Sleep(1600);
+    Check(restores == 1 && commits > 0, "N3 music backdrop restores the keys once when the music mode ends");
+    ready = false;
+    backdrop.Submit(Solid(255, 0));
+    Thread.Sleep(150);
+    Check(sentKeys.Count == sentBefore, "N3 music backdrop stays quiet while the N3 is asleep or unplugged");
+}
+
 using var analyzer = new AudioAnalyzer();
 var samples = (float[])typeof(AudioAnalyzer).GetField("_sampleBuffer", PrivateInstance)!.GetValue(analyzer)!;
 for (int i = 0; i < samples.Length; i++) samples[i] = 0.01f * MathF.Sin(2 * MathF.PI * 1500 * i / 48000);

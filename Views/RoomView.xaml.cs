@@ -927,6 +927,8 @@ public partial class RoomView : UserControl
 
             container.Children.Add(BuildMusicColorCard("MUSIC REACTIVE COLORS", accent,
                 _config.Ambience.MusicMultiColor, multi => _config!.Ambience.MusicMultiColor = multi));
+            if (App.N3Backdrop?.Available == true)
+                container.Children.Add(BuildN3MusicCard(accent));
         }
 
         if (_vuFillActive)
@@ -966,8 +968,29 @@ public partial class RoomView : UserControl
             container.Children.Add(MakeSectionCard("VU FILL MODE", tileWrap));
             container.Children.Add(BuildMusicColorCard("VU FILL COLORS", accent,
                 _config.Ambience.VuMultiColor, multi => _config!.Ambience.VuMultiColor = multi));
+            if (App.N3Backdrop?.Available == true)
+                container.Children.Add(BuildN3MusicCard(accent));
             container.Children.Add(MakeSectionCard("VU VISUALIZER TUNING", BuildVuTuningPanel(accent)));
         }
+    }
+
+    /// <summary>On/off choice for lighting the N3 key backgrounds with the music.</summary>
+    private Border BuildN3MusicCard(Color accent)
+    {
+        var wrap = new WrapPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 4) };
+        foreach (var (on, label, effect, tip) in new[] {
+            (true,  "Light up", LightEffect.Pulse,       "The background behind the N3 key icons follows the room's music colors"),
+            (false, "Off",      LightEffect.SingleColor, "Leave the N3 keys as they are"),
+        })
+        {
+            wrap.Children.Add(BuildModeTile(label, tip, effect, accent, _config!.Ambience.MusicOnN3 == on, () =>
+            {
+                if (_config == null) return;
+                _config.Ambience.MusicOnN3 = on;
+                QueueSave(); RefreshToggleRow();
+            }));
+        }
+        return MakeSectionCard("N3 KEY BACKGROUNDS", wrap);
     }
 
     /// <summary>Multicolor / Effect colors choice for Music Reactive and VU Fill.</summary>
@@ -6714,6 +6737,9 @@ public partial class RoomView : UserControl
             g = (byte)(totalG / 15);
             b = (byte)(totalB / 15);
         }
+
+        if ((_vuFillActive || musicReactive) && config.Ambience.MusicOnN3)
+            App.N3Backdrop?.Submit(frameForSync);
 
         // Sync room effect to Turn Up hardware LEDs
         if (config.Ambience.SyncRoomToTurnUp)
