@@ -20,6 +20,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - The room layout preview shows Music Reactive and VU Fill, not just the effect underneath.
 
 ### Fixed
+- iCUE: changing a fan type or count in iCUE is picked up within a few seconds. Before, the new lights stayed dark until AmpUp was restarted.
 - N3: a keep-alive message could land in the middle of a key image and freeze the N3 until it was unplugged.
 - N3: a frozen N3 no longer flips between connected and disconnected; it stays disconnected, and the log says to replug it.
 - Govee lights that only work through the cloud (such as the DreamView G1S Pro) are no longer treated as off at startup. Settings reloads were cutting off the status request, which logged "Cannot access a disposed object".

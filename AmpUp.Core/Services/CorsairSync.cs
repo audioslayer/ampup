@@ -310,6 +310,8 @@ public class CorsairSync : IDisposable
 
                 try { DiscoverDevices(force: true); }
                 catch (Exception ex) { Logger.Log($"CorsairSync: device discovery failed — {ex.Message}"); }
+
+                _layoutTimer ??= new System.Threading.Timer(_ => CheckLayout(), null, 1000, LayoutCheckMs);
             });
         }
         else
@@ -325,6 +327,52 @@ public class CorsairSync : IDisposable
             _connected = false;
             Logger.Log($"CorsairSync: session callback failed - {ex.Message}");
         }
+    }
+
+    // ── Layout watch ────────────────────────────────────────────────
+    // iCUE doesn't say when the user changes a fan type or count, and the old LED
+    // list then leaves the new lights dark. Compare a small fingerprint instead.
+
+    private const int LayoutCheckMs = 5000;
+    private System.Threading.Timer? _layoutTimer;
+    private int _layoutCheckRunning;
+    private string? _layoutSignature;
+
+    private void CheckLayout()
+    {
+        if (!IsAvailable || Interlocked.Exchange(ref _layoutCheckRunning, 1) != 0) return;
+        try
+        {
+            string? current = ReadLayoutSignature();
+            // Empty while iCUE is busy or restarting; the session callback covers that
+            if (string.IsNullOrEmpty(current) || current == _layoutSignature) return;
+            bool first = _layoutSignature == null;
+            _layoutSignature = current;
+            if (first) return;
+            Logger.Log("CorsairSync: the iCUE layout changed, reloading devices");
+            DiscoverDevices(force: true);
+        }
+        catch (Exception ex) { Logger.Log($"CorsairSync: layout check failed - {ex.Message}"); }
+        finally { Volatile.Write(ref _layoutCheckRunning, 0); }
+    }
+
+    private static string? ReadLayoutSignature()
+    {
+        var filter = new CorsairDeviceFilter { deviceTypeMask = CDT_All };
+        var devices = new CorsairDeviceInfo[CORSAIR_DEVICE_COUNT_MAX];
+        if (CorsairGetDevices(ref filter, CORSAIR_DEVICE_COUNT_MAX, devices, out int count) != 0) return null;
+
+        var hash = new HashCode();
+        var positions = new CorsairLedPosition[CORSAIR_DEVICE_LEDCOUNT_MAX];
+        var parts = new List<string>();
+        foreach (var device in devices.Take(count).OrderBy(d => d.id, StringComparer.Ordinal))
+        {
+            if (CorsairGetLedPositions(device.id, CORSAIR_DEVICE_LEDCOUNT_MAX, positions, out int leds) != 0) return null;
+            // Positions too: swapping fan types can keep the LED count the same
+            for (int i = 0; i < leds; i++) hash.Add((positions[i].id, positions[i].cx, positions[i].cy));
+            parts.Add($"{device.id}:{leds}");
+        }
+        return parts.Count == 0 ? "" : $"{string.Join(",", parts)}#{hash.ToHashCode()}";
     }
 
     private void DiscoverDevices(bool force = false)
@@ -1159,6 +1207,7 @@ public class CorsairSync : IDisposable
     {
         if (_disposed) return;
         _disposed = true;
+        _layoutTimer?.Dispose();
         Stop();
         if (_dllLoaded)
         {
