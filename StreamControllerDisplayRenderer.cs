@@ -1,4 +1,3 @@
-using System.Runtime.InteropServices;
 using System.IO;
 using System.Linq;
 using System.Windows.Media;
@@ -286,131 +285,6 @@ internal static class StreamControllerDisplayRenderer
     public static DrawingBitmap ComposeDeviceBitmap(StreamControllerDisplayKeyConfig key)
     {
         return ComposeImage(ResolveEffectiveKey(key));
-    }
-
-    /// <summary>
-    /// The key's icon and text alone, cut out of their background (transparent elsewhere), so
-    /// something live can be shown behind them. Must run on the UI thread, like ComposeDeviceBitmap.
-    /// </summary>
-    public static DrawingBitmap ComposeDeviceCutout(StreamControllerDisplayKeyConfig source)
-    {
-        var key = ResolveEffectiveKey(source);
-        const int canvas = RenderCanvasSize;
-        string title = key.Title?.Trim() ?? "";
-
-        DrawingBitmap bitmap;
-        string? imagePath = !string.IsNullOrWhiteSpace(key.ImagePath) && File.Exists(key.ImagePath)
-            ? key.ImagePath
-            : TryResolveCustomPackImagePath(key.PresetIconKind, out var packPath) ? packPath : null;
-        if (imagePath != null)
-        {
-            using var image = DrawingImage.FromFile(imagePath);
-            bitmap = CutOutImage(image, canvas);
-        }
-        else if (TryParseMaterialIconKind(key.PresetIconKind, out var presetKind))
-            bitmap = RenderPresetIconCanvas(key, presetKind, canvas, title, iconOnly: true);
-        else
-            bitmap = new DrawingBitmap(canvas, canvas, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
-
-        if (key.DisplayType == DisplayKeyType.HardwareMonitor)
-            DrawHardwareMetricOverlay(bitmap, key, canvas, canvas, onTransparent: true);
-        else if (title.Length > 0 && key.TextPosition != DisplayTextPosition.Hidden)
-            DrawTextOverlay(bitmap, key, canvas, canvas, title, onTransparent: true);
-
-        int brightness = Math.Clamp(key.Brightness, 0, 100);
-        if (brightness < 100)
-            ApplyBrightness(bitmap, brightness);
-        return bitmap;
-    }
-
-    /// <summary>
-    /// Removes an image's background. Images with their own transparency are used as they are. An
-    /// even color around the edge counts as the background and is keyed out everywhere, including
-    /// inside rings. A picture that fills the frame has none, so it is shown smaller instead.
-    /// </summary>
-    private static DrawingBitmap CutOutImage(DrawingImage source, int size)
-    {
-        var format = System.Drawing.Imaging.PixelFormat.Format32bppArgb;
-        var bitmap = new DrawingBitmap(size, size, format);
-        using (var g = DrawingGraphics.FromImage(bitmap))
-        {
-            ConfigureGraphics(g);
-            float scale = Math.Max(size / (float)source.Width, size / (float)source.Height);
-            float w = source.Width * scale, h = source.Height * scale;
-            using var attributes = new ImageAttributes();
-            attributes.SetWrapMode(WrapMode.TileFlipXY); // keeps resampling from fading the edge
-            g.DrawImage(source,
-                new[] { new System.Drawing.PointF((size - w) / 2, (size - h) / 2), new System.Drawing.PointF((size + w) / 2, (size - h) / 2), new System.Drawing.PointF((size - w) / 2, (size + h) / 2) },
-                new DrawingRectangleF(0, 0, source.Width, source.Height), DrawingGraphicsUnit.Pixel, attributes);
-        }
-
-        var area = new System.Drawing.Rectangle(0, 0, size, size);
-        var data = bitmap.LockBits(area, ImageLockMode.ReadWrite, format);
-        bool fullPicture = false;
-        try
-        {
-            var px = new byte[size * size * 4];
-            Marshal.Copy(data.Scan0, px, 0, px.Length);
-
-            var edge = new List<int>();
-            for (int i = 0; i < size; i++)
-                for (int d = 0; d < 3; d++)
-                {
-                    edge.Add((d * size + i) * 4);
-                    edge.Add(((size - 1 - d) * size + i) * 4);
-                    edge.Add((i * size + d) * 4);
-                    edge.Add((i * size + size - 1 - d) * 4);
-                }
-            if (edge.Count(i => px[i + 3] < 128) > edge.Count / 2)
-                return bitmap; // already cut out
-
-            int Median(int channel) => edge.Select(i => (int)px[i + channel]).OrderBy(v => v).ElementAt(edge.Count / 2);
-            int b0 = Median(0), g0 = Median(1), r0 = Median(2);
-            int Distance(int i) => Math.Max(Math.Abs(px[i] - b0), Math.Max(Math.Abs(px[i + 1] - g0), Math.Abs(px[i + 2] - r0)));
-
-            if (edge.Count(i => Distance(i) < 36) < edge.Count * 0.72)
-                fullPicture = true;
-            else
-            {
-                for (int i = 0; i < px.Length; i += 4)
-                {
-                    float alpha = Math.Clamp((Distance(i) - 22) / 80f, 0f, 1f);
-                    // Take the old background out of half-covered pixels so no fringe is left
-                    if (alpha > 0f)
-                    {
-                        px[i] = Unmix(px[i], b0, alpha);
-                        px[i + 1] = Unmix(px[i + 1], g0, alpha);
-                        px[i + 2] = Unmix(px[i + 2], r0, alpha);
-                    }
-                    px[i + 3] = (byte)(px[i + 3] * alpha);
-                }
-                Marshal.Copy(px, 0, data.Scan0, px.Length);
-            }
-        }
-        finally { bitmap.UnlockBits(data); }
-        if (!fullPicture) return bitmap;
-
-        var framed = new DrawingBitmap(size, size, format);
-        using (bitmap)
-        using (var g = DrawingGraphics.FromImage(framed))
-        using (var path = new GraphicsPath())
-        using (var brush = new System.Drawing.TextureBrush(bitmap))
-        {
-            ConfigureGraphics(g);
-            float inset = size * 0.12f, side = size - inset * 2, r = size * 0.2f;
-            path.AddArc(inset, inset, r, r, 180, 90);
-            path.AddArc(inset + side - r, inset, r, r, 270, 90);
-            path.AddArc(inset + side - r, inset + side - r, r, r, 0, 90);
-            path.AddArc(inset, inset + side - r, r, r, 90, 90);
-            path.CloseFigure();
-            brush.TranslateTransform(inset, inset);
-            brush.ScaleTransform(side / size, side / size);
-            g.FillPath(brush, path);
-        }
-        return framed;
-
-        static byte Unmix(byte value, int background, float alpha) =>
-            (byte)Math.Clamp((value - background * (1f - alpha)) / alpha, 0f, 255f);
     }
 
     /// <summary>Thread-safe: encode a composed device bitmap to the wire JPEG.</summary>
@@ -1241,8 +1115,7 @@ internal static class StreamControllerDisplayRenderer
         StreamControllerDisplayKeyConfig key,
         MaterialIconKind presetKind,
         int size,
-        string title,
-        bool iconOnly = false)
+        string title)
     {
         bool showText = !string.IsNullOrWhiteSpace(title) && key.TextPosition != DisplayTextPosition.Hidden;
         var accent = TryParseMediaColor(key.AccentColor, System.Windows.Media.Color.FromRgb(0x00, 0xE6, 0x76));
@@ -1256,7 +1129,7 @@ internal static class StreamControllerDisplayRenderer
         {
             Width = size,
             Height = size,
-            Background = iconOnly ? null : new System.Windows.Media.LinearGradientBrush(bg, bg2, 55),
+            Background = new System.Windows.Media.LinearGradientBrush(bg, bg2, 55),
             ClipToBounds = true
         };
 
@@ -1271,7 +1144,7 @@ internal static class StreamControllerDisplayRenderer
                 System.Windows.Media.Color.FromArgb(0x86, accent.R, accent.G, accent.B),
                 System.Windows.Media.Color.FromArgb(0x00, accent.R, accent.G, accent.B))
         };
-        if (!iconOnly) root.Children.Add(accentGlow);
+        root.Children.Add(accentGlow);
 
         var edgeGlow = new Border
         {
@@ -1293,7 +1166,7 @@ internal static class StreamControllerDisplayRenderer
             RadiusX = 0.88,
             RadiusY = 0.88
         };
-        if (!iconOnly) root.Children.Add(edgeGlow);
+        root.Children.Add(edgeGlow);
 
         var iconTint = TryParseMediaColor(key.IconColor, System.Windows.Media.Color.FromRgb(0xF7, 0xF7, 0xF7));
         var icon = new MaterialIcon
@@ -1323,12 +1196,10 @@ internal static class StreamControllerDisplayRenderer
         StreamControllerDisplayKeyConfig key,
         int width,
         int height,
-        string title,
-        bool onTransparent = false)
+        string title)
     {
         using var graphics = DrawingGraphics.FromImage(bitmap);
         ConfigureGraphics(graphics);
-        if (onTransparent) graphics.TextRenderingHint = TextRenderingHint.AntiAliasGridFit; // ClearType needs an opaque background
 
         float scale = height / 60f;
         var textColor = ParseColor(key.TextColor, DrawingColor.White);
@@ -1359,7 +1230,6 @@ internal static class StreamControllerDisplayRenderer
         float totalH = (lineH * lines.Length) + lineSpacing * Math.Max(0, lines.Length - 1);
         float pad = 4f * scale;
 
-        int shade = onTransparent ? 70 : 180; // a cutout already has a dark edge around its text
         float textY;
         switch (key.TextPosition)
         {
@@ -1369,7 +1239,7 @@ internal static class StreamControllerDisplayRenderer
                 using (var grad = new System.Drawing.Drawing2D.LinearGradientBrush(
                     new System.Drawing.PointF(0, 0),
                     new System.Drawing.PointF(0, totalH + pad * 3),
-                    DrawingColor.FromArgb(shade, 0, 0, 0),
+                    DrawingColor.FromArgb(180, 0, 0, 0),
                     DrawingColor.FromArgb(0, 0, 0, 0)))
                     graphics.FillRectangle(grad, 0, 0, width, totalH + pad * 3);
                 break;
@@ -1396,7 +1266,7 @@ internal static class StreamControllerDisplayRenderer
                     new System.Drawing.PointF(0, textY - pad * 3),
                     new System.Drawing.PointF(0, height),
                     DrawingColor.FromArgb(0, 0, 0, 0),
-                    DrawingColor.FromArgb(shade, 0, 0, 0)))
+                    DrawingColor.FromArgb(180, 0, 0, 0)))
                     graphics.FillRectangle(grad, 0, textY - pad * 3, width, height - textY + pad * 3);
                 break;
         }
@@ -1430,8 +1300,7 @@ internal static class StreamControllerDisplayRenderer
         DrawingBitmap bitmap,
         StreamControllerDisplayKeyConfig key,
         int width,
-        int height,
-        bool onTransparent = false)
+        int height)
     {
         var metric = HardwareMetricProvider?.Invoke(key.HardwareMetricSource, key.HardwareGaugeMax)
             ?? new HardwareMetricDisplay("Hardware", "--", false);
@@ -1443,7 +1312,6 @@ internal static class StreamControllerDisplayRenderer
 
         using var graphics = DrawingGraphics.FromImage(bitmap);
         ConfigureGraphics(graphics);
-        if (onTransparent) graphics.TextRenderingHint = TextRenderingHint.AntiAliasGridFit; // ClearType needs an opaque background
 
         float scale = height / 60f;
         string fontName = string.IsNullOrWhiteSpace(key.FontFamily) ? "Segoe UI" : key.FontFamily;

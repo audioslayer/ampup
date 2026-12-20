@@ -192,8 +192,6 @@ public partial class App : Application
     private readonly KnobConfig?[] _lastEffectiveN3Knobs = new KnobConfig?[3];
     public static RgbController? Rgb { get; private set; }
     public static AudioAnalyzer? AudioAnalyzer { get; private set; }
-    /// <summary>Music colors behind the N3 key icons, fed by the room's music modes.</summary>
-    public static AmpUp.Services.N3MusicBackdrop? N3Backdrop { get; private set; }
     internal static HardwareMonitorService? HardwareMonitor => (Current as App)?._hardwareMonitor;
     public static AppConfig? Config => (Current as App)?._config;
     private readonly long[] _lastKnobUiTick = new long[8]; // throttle UI updates
@@ -321,17 +319,6 @@ public partial class App : Application
         _signalRgbBridge.UpdateConfig(_config.SignalRgb);
 
         _n3 = new N3Controller();
-        N3Backdrop = new AmpUp.Services.N3MusicBackdrop(
-            _n3DisplayWriteGate,
-            ready: () => _isN3Connected && !_n3AsleepFromIdle && _config.HardwareMode != HardwareMode.TurnUpOnly,
-            send: (slot, jpeg) => _n3?.SendDisplayImage(slot, jpeg, commit: false) == true,
-            commit: () => _n3?.CommitDisplayChanges() == true,
-            restore: () => Dispatcher.BeginInvoke(() =>
-            {
-                ResetN3SlotSignatureCache();
-                if (!_n3AsleepFromIdle) SyncStreamControllerDisplays();
-            }));
-        _n3.OnInput += _ => N3Backdrop?.NotifyInput();
         _n3.OnInput += e => QueueN3HardwareInput(() => $"N3 {e.Describe()}", () => HandleN3Input(e));
         _n3.OnConnectionChanged += HandleN3ConnectionChanged;
 
@@ -933,6 +920,9 @@ public partial class App : Application
 
     private TimeSpan GetN3ReconnectInterval()
     {
+        if (_n3?.NotResponding == true)
+            return TimeSpan.FromSeconds(15); // only replugging it helps, so don't hammer it
+
         if (_n3EverConnected)
             return N3DisconnectedRetryInterval;
 
@@ -3211,7 +3201,7 @@ public partial class App : Application
         {
             try
             {
-                if (_n3EverConnected)
+                if (_n3EverConnected && !_n3.NotResponding)
                     Logger.Log("N3: reconnect attempt after disconnected state");
                 if (!_n3.TryConnect(logIfMissing: false)) return;
 
@@ -3552,15 +3542,6 @@ public partial class App : Application
         var ops = new List<(int slot, System.Drawing.Bitmap? bitmap, byte[]? encodedFrame, bool clear)>(N3Controller.DisplayKeyCount);
         var deferredAnimations = new List<(int slot, StreamControllerDisplayKeyConfig key, string signature)>();
         var activeAnimatedSlots = new HashSet<int>();
-        // Icons without their background, for the music colors behind them. Keys not listed are
-        // left alone (album art, or no music mode is on).
-        bool wantCutouts = N3Backdrop?.Active == true;
-        var cutouts = new Dictionary<int, byte[]>();
-        byte[] CutOut(StreamControllerDisplayKeyConfig cutKey)
-        {
-            using var cut = StreamControllerDisplayRenderer.ComposeDeviceCutout(cutKey);
-            return AmpUp.Services.N3MusicBackdrop.CaptureCutout(cut);
-        }
 
         for (int i = 0; i < N3Controller.DisplayKeyCount; i++)
         {
@@ -3572,7 +3553,6 @@ public partial class App : Application
                     string backSig = $"BACK|{_currentN3Folder}";
                     if (_n3LastSlotSignature[i] == backSig) continue;
                     var backKey = BuildBackKeyDisplay();
-                    if (wantCutouts) cutouts[i] = CutOut(backKey);
                     ops.Add((i, StreamControllerDisplayRenderer.ComposeDeviceBitmap(backKey), null, false));
                     _n3LastSlotSignature[i] = backSig;
                     continue;
@@ -3653,7 +3633,6 @@ public partial class App : Application
                 // burning a WPF render + JPEG encode + HID write every tick.
                 string sig = BuildN3SlotContentSignature(key);
                 if (_n3LastSlotSignature[i] == sig) continue;
-                if (wantCutouts && key.DisplayType != DisplayKeyType.SpotifyNowPlaying) cutouts[i] = CutOut(key);
 
                 ops.Add((i, StreamControllerDisplayRenderer.ComposeDeviceBitmap(key), null, false));
                 _n3LastSlotSignature[i] = sig;
@@ -3701,7 +3680,6 @@ public partial class App : Application
                         {
                             if (!n3.ClearDisplay(slot, commit: false))
                                 throw new IOException($"N3 rejected clear for display slot {slot + 1}");
-                            N3Backdrop?.SetCutout(slot, AmpUp.Services.N3MusicBackdrop.EmptyCutout());
                             sentOps.Add((slot, null, true));
                             continue;
                         }
@@ -3710,7 +3688,6 @@ public partial class App : Application
                         {
                             if (!n3.SendDisplayImage(slot, encodedFrame, commit: false))
                                 throw new IOException($"N3 rejected image for display slot {slot + 1}");
-                            N3Backdrop?.SetCutout(slot, null); // animated key: it paints itself
                             sentOps.Add((slot, encodedFrame, false));
                             continue;
                         }
@@ -3723,7 +3700,6 @@ public partial class App : Application
 
                             if (!n3.SendDisplayImage(slot, jpeg, commit: false))
                                 throw new IOException($"N3 rejected image for display slot {slot + 1}");
-                            N3Backdrop?.SetCutout(slot, cutouts.GetValueOrDefault(slot));
                             sentOps.Add((slot, jpeg, false));
                         }
                     }
@@ -6156,7 +6132,6 @@ public partial class App : Application
         _dreamSync?.Dispose();
         _corsairSync?.Dispose();
         _lgMonitor?.Dispose();
-        N3Backdrop?.Dispose();
         _n3?.Dispose();
         _spotify?.Dispose();
         _devScreenshots?.Dispose();

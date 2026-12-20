@@ -798,8 +798,6 @@ public class AmbienceConfig
     public MusicReactiveStyle MusicStyle { get; set; } = MusicReactiveStyle.BassFlash;
     /// <summary>Music Reactive paints a moving spread of colors. False = the room effect's own colors.</summary>
     public bool MusicMultiColor { get; set; } = true;
-    /// <summary>Light the background of the N3 keys along with Music Reactive and VU Fill.</summary>
-    public bool MusicLightsN3 { get; set; } = true;
     [JsonConverter(typeof(StringEnumConverter))]
     public VuFillMode VuFillMode { get; set; } = VuFillMode.Classic;
     /// <summary>VU Fill paints a moving spread of colors. False = the room effect's own colors.</summary>

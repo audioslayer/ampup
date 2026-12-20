@@ -9,7 +9,6 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ## [1.6.0] - 2026-12-15
 
 ### Added
-- **N3 key backgrounds** light up with Music Reactive and VU Fill: your icons and text are cut out of their background and the room's music colors flash behind them. Your normal keys come back when you turn the music mode off. It can be switched off in Room, under the music mode's settings. Album art and animated keys are left alone.
 - Discord: Join Voice Channel button action (tester preview). Enter the voice channel ID in the action path (Discord Developer Mode > right-click the channel > Copy Channel ID).
 - Support for the Mirabox / VSDinside N3E Stream Dock (VID 0x6603, PID 0x1003); it uses the same layout and protocol as the N3. Untested on real hardware, reported in #34.
 
@@ -21,6 +20,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - The room layout preview shows Music Reactive and VU Fill, not just the effect underneath.
 
 ### Fixed
+- N3: a keep-alive message could land in the middle of a key image and freeze the N3 until it was unplugged.
+- N3: a frozen N3 no longer flips between connected and disconnected; it stays disconnected, and the log says to replug it.
 - Govee lights that only work through the cloud (such as the DreamView G1S Pro) are no longer treated as off at startup. Settings reloads were cutting off the status request, which logged "Cannot access a disposed object".
 - VU Fill no longer freezes with the lights on when the audio stops, or stutters while the app window is busy.
 - Lower idle CPU while minimized to the tray: hardware monitoring (LibreHardwareMonitor) now opens only when a hardware metric is actually used, only for the groups it needs, and closes after 30s idle; the connection-dot pulse is stopped instead of paused while hidden; the Mixer, Bindings, Room and hardware widget timers stay off until the window is shown (including `--minimized` starts); Home Assistant light sync and Govee BLE polling no longer wake when unused; removed an unused global keyboard raw-input hook. Thanks to Jon Deibel for the profiling and write-up (#33).

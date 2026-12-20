@@ -112,6 +112,8 @@ public sealed class N3Controller : IDisposable
     public N3FirmwareFamily FirmwareFamily { get; private set; } = N3FirmwareFamily.Unknown;
     public int InputReportLength { get; private set; }
     public int OutputReportLength { get; private set; }
+    /// <summary>True when the N3 is plugged in but its firmware has stopped taking commands.</summary>
+    public bool NotResponding { get; private set; }
     public int FeatureReportLength { get; private set; }
     public int ConnectedVendorId { get; private set; } = VendorId;
     public int ConnectedProductId { get; private set; } = ProductId;
@@ -198,7 +200,19 @@ public sealed class N3Controller : IDisposable
             _asleep = false;
             if (initialize)
             {
-                if (TryInitialize())
+                bool initialized = TryInitialize();
+                if (!initialized && SupportsDualDisplayProtocol)
+                {
+                    // Windows still lists a hung N3, but it takes no commands. Reporting it as
+                    // connected made the app flip between connected and disconnected forever.
+                    if (!NotResponding)
+                        Logger.Log("N3: found, but it is not responding. Unplug its USB cable and plug it back in.");
+                    NotResponding = true;
+                    DisposeConnection();
+                    return false;
+                }
+                NotResponding = false;
+                if (initialized)
                 {
                     // The firmware keeps its VSDinside boot artwork in the
                     // display buffers until the host explicitly clears them.
@@ -395,12 +409,17 @@ public sealed class N3Controller : IDisposable
 
         try
         {
-            WriteExtendedReport(
-                0x00, 0x43, 0x52, 0x54, 0x00, 0x00, 0x42, 0x41, 0x54, 0x00, 0x00,
-                (byte)(imageData.Length >> 8),
-                (byte)imageData.Length,
-                (byte)(keyIndex + 1));
-            WriteImageDataReports(imageData);
+            // Header and data must reach the device back to back. A keep-alive or brightness
+            // report landing between them is read as image data and can hang the firmware.
+            lock (_streamLock)
+            {
+                WriteExtendedReport(
+                    0x00, 0x43, 0x52, 0x54, 0x00, 0x00, 0x42, 0x41, 0x54, 0x00, 0x00,
+                    (byte)(imageData.Length >> 8),
+                    (byte)imageData.Length,
+                    (byte)(keyIndex + 1));
+                WriteImageDataReports(imageData);
+            }
 
             if (commit)
             {
