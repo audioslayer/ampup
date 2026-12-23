@@ -525,7 +525,6 @@ public partial class ButtonsView
         RefreshV2FoldersList();
         RefreshV2CommandBar();
         QueueV2MapRefresh();
-        RefreshV2MiniMap();
     }
 
     private void RefreshV2KeyTiles()

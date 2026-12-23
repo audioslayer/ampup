@@ -39,10 +39,8 @@ public partial class ButtonsView
     private Border? _v2PreviewCard;
     private FrameworkElement? _v2PreviewRow;
 
-    // "Live mirror" layout: mini map of the six keys beside the preview, and
+    // Key settings: the preview with its icon buttons, then
     // collapsible Display / Text / Icon sections with a summary in each header.
-    private readonly List<(Border Cell, Image Thumb)> _v2MiniCells = new();
-    private TextBlock? _v2MiniCaption;
     private StackPanel? _v2TextSectionBody;
     private FrameworkElement? _v2IconSection;
     private TextBlock? _v2DisplaySummary, _v2TextSummary, _v2IconSummary;
@@ -152,9 +150,9 @@ public partial class ButtonsView
             Background = new SolidColorBrush(Color.FromRgb(0x0A, 0x0A, 0x0A)),
             BorderThickness = new Thickness(0),
             CornerRadius = new CornerRadius(14),
-            Padding = new Thickness(10),
-            Width = 196,
-            Height = 196,
+            Padding = new Thickness(8),
+            Width = 132,
+            Height = 132,
             VerticalAlignment = VerticalAlignment.Center,
             HorizontalAlignment = HorizontalAlignment.Center,
         };
@@ -170,25 +168,15 @@ public partial class ButtonsView
         _scEditorPreview.Stretch = Stretch.Uniform;
         _v2PreviewCard.Child = _scEditorPreview;
 
-        // Mirror card: [preview] [mini map of the six keys + caption + icon buttons]
+        // [preview] [icon buttons]
         var mirrorGrid = new Grid();
+        mirrorGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         mirrorGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        mirrorGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(136) });
         mirrorGrid.Children.Add(_v2PreviewCard);
 
         var side = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(14, 0, 0, 0) };
         Grid.SetColumn(side, 1);
         mirrorGrid.Children.Add(side);
-        side.Children.Add(BuildV2MiniMap());
-        _v2MiniCaption = new TextBlock
-        {
-            FontSize = 12,
-            HorizontalAlignment = HorizontalAlignment.Center,
-            Margin = new Thickness(0, 6, 0, 12),
-            Foreground = FindBrush("TextDimBrush"),
-        };
-        side.Children.Add(_v2MiniCaption);
-
         var mirrorCard = new Border
         {
             CornerRadius = new CornerRadius(14),
@@ -522,68 +510,6 @@ public partial class ButtonsView
         // V2 layout (BuildStreamControllerDesignerV2) places it inside
         // the DESIGN tab content so the right pane can swap it for the
         // ACTION tab via a tab bar.
-    }
-
-    /// <summary>
-    /// 3x2 mini map of the current page's LCD keys (real thumbnails) with the key being
-    /// edited outlined in the accent colour. Clicking a cell selects that key.
-    /// </summary>
-    private FrameworkElement BuildV2MiniMap()
-    {
-        var grid = new System.Windows.Controls.Primitives.UniformGrid { Columns = 3, Rows = 2 };
-        _v2MiniCells.Clear();
-        for (int i = 0; i < StreamControllerKeysPerPage; i++)
-        {
-            int slot = i;
-            var thumb = new Image { Stretch = Stretch.UniformToFill };
-            RenderOptions.SetBitmapScalingMode(thumb, BitmapScalingMode.HighQuality);
-            var cell = new Border
-            {
-                Height = 34,
-                Margin = new Thickness(2),
-                CornerRadius = new CornerRadius(5),
-                BorderThickness = new Thickness(1.5),
-                ClipToBounds = true,
-                Cursor = Cursors.Hand,
-                Background = new SolidColorBrush(Color.FromRgb(0x1A, 0x26, 0x33)),
-                BorderBrush = Brushes.Transparent,
-                ToolTip = $"Key {slot + 1}",
-                Child = thumb,
-            };
-            cell.MouseLeftButtonUp += (_, e) => { e.Handled = true; OnV2KeyTileClick(slot); };
-            grid.Children.Add(cell);
-            _v2MiniCells.Add((cell, thumb));
-        }
-        var frame = new Border
-        {
-            CornerRadius = new CornerRadius(10),
-            BorderThickness = new Thickness(0),
-            Padding = new Thickness(4),
-            Background = new SolidColorBrush(Color.FromRgb(0x07, 0x0B, 0x10)),
-            Child = grid,
-        };
-        return frame;
-    }
-
-    /// <summary>Copy the left-panel tile thumbnails into the mini map and outline the selected key.</summary>
-    private void RefreshV2MiniMap()
-    {
-        if (_v2MiniCells.Count == 0) return;
-        int selected = -1;
-        for (int i = 0; i < _v2MiniCells.Count; i++)
-        {
-            var tile = i < _v2KeyTiles.Count ? _v2KeyTiles[i] : null;
-            bool isSel = tile?.IsSelected == true;
-            if (isSel) selected = i;
-            _v2MiniCells[i].Thumb.Source = tile?.PreviewImage;
-            _v2MiniCells[i].Cell.BorderBrush = isSel ? new SolidColorBrush(ThemeManager.Accent) : Brushes.Transparent;
-            _v2MiniCells[i].Cell.Opacity = isSel ? 1 : 0.7;
-        }
-        if (_v2MiniCaption != null)
-        {
-            string page = _scPageCount > 1 ? $" · Page {_scCurrentPage + 1}" : "";
-            _v2MiniCaption.Text = selected >= 0 ? $"Key {selected + 1} of 6{page}" : $"Page {_scCurrentPage + 1}";
-        }
     }
 
     /// <summary>Collapsible section: header row (title, live summary, chevron) over a padded body.</summary>
@@ -1276,7 +1202,6 @@ public partial class ButtonsView
             if (_v2IconSection != null)
                 _v2IconSection.Visibility = showGlowRow ? Visibility.Visible : Visibility.Collapsed;
             UpdateV2SectionSummaries();
-            RefreshV2MiniMap();
         }
         else
         {
