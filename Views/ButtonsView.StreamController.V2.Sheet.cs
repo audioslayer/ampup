@@ -19,7 +19,7 @@ namespace AmpUp.Views;
 ///   - the device (every control labelled with what it does) or the Space map,
 ///   - a command bar below, with a search box and the full action list,
 ///   - a dock with every Space as a miniature of its keys, and "New Space",
-///   - the settings panel, which slides in over the right side from Change look or Settings.
+///   - the settings panel, which slides in over the right side from the bar's buttons.
 /// </summary>
 public partial class ButtonsView
 {
@@ -52,8 +52,8 @@ public partial class ButtonsView
     private TextBlock? _v2BarLead, _v2BarCurrent, _v2BarPlaceholder, _v2BarAllText;
     private TextBox? _v2BarSearch;
     private StackPanel? _v2BarGestures;
-    private Border? _v2BarLook, _v2BarSettings, _v2BarSetup, _v2BarKeys;
-    private TextBlock? _v2BarSetupText;
+    private Border? _v2BarLook, _v2BarRename, _v2BarSetup, _v2BarChange;
+    private TextBlock? _v2BarSetupText, _v2BarChangeText;
     private SegmentedControl? _v2ViewSwitch;
     private bool _v2MapView;
 
@@ -438,7 +438,7 @@ public partial class ButtonsView
         return panel;
     }
 
-    /// <summary>Bar buttons: show the panel on a tab (0 = look, 2 = action settings), or close it when that tab is already showing.</summary>
+    /// <summary>Bar buttons: show the panel on a tab (0 = icon and text, 2 = the action's options), or close it when that is already showing.</summary>
     private void ToggleV2SidePanel(int tab)
     {
         CloseV2Catalog();
@@ -449,7 +449,19 @@ public partial class ButtonsView
         }
         _v2RightTabIndex = tab;
         ApplyV2RightTabSelection();
+        RefreshV2CommandBar(); // the panel's title
         OpenV2SidePanel();
+    }
+
+    private void RenameV2SideButton()
+    {
+        CloseV2Catalog();
+        if (GetOrCreateSelectedV2Button() is not { } button) return;
+        var name = TextEditDialog.Prompt(Window.GetWindow(this), "Rename " + V2SelectionName(), "Leave it empty to show what the button does.", button.Label, maxLength: 30);
+        if (name == null) return;
+        button.Label = name;
+        QueueSave();
+        RefreshV2LeftPanel();
     }
 
     /// <summary>Slide the settings of the selected control in. Only the bar buttons do this; selecting a control doesn't.</summary>
@@ -564,22 +576,23 @@ public partial class ButtonsView
         _v2BarSetup.ToolTip = "This action doesn't do anything until you set this";
         Grid.SetColumn(_v2BarSetup, 4);
         row.Children.Add(_v2BarSetup);
-        _v2BarKeys = BuildV2BarButton(MaterialIconKind.KeyboardOutline, "Change keys", filled: false, StartV2Setup, out _);
-        _v2BarKeys.Margin = new Thickness(8, 0, 0, 0);
-        Grid.SetColumn(_v2BarKeys, 4);
-        row.Children.Add(_v2BarKeys);
+        // Once that's done the same spot changes it: "Change app", "Change keys", "Knob options"…
+        _v2BarChange = BuildV2BarButton(MaterialIconKind.PencilOutline, "", filled: false, () => StartV2Setup(), out _v2BarChangeText);
+        _v2BarChange.Margin = new Thickness(8, 0, 0, 0);
+        Grid.SetColumn(_v2BarChange, 4);
+        row.Children.Add(_v2BarChange);
 
-        _v2BarLook = BuildV2BarButton(MaterialIconKind.PaletteOutline, "Change look", filled: false, () => ToggleV2SidePanel(0), out _);
+        _v2BarLook = BuildV2BarButton(MaterialIconKind.PaletteOutline, "Icon and text", filled: false, () => ToggleV2SidePanel(0), out _);
         _v2BarLook.Margin = new Thickness(8, 0, 0, 0);
-        _v2BarLook.ToolTip = "Icon, text, colors and what the key shows";
+        _v2BarLook.ToolTip = "Change the picture, title and colors on this key, or show a clock or live info";
         Grid.SetColumn(_v2BarLook, 5);
         row.Children.Add(_v2BarLook);
 
-        _v2BarSettings = BuildV2BarButton(MaterialIconKind.TuneVariant, "Settings", filled: false, () => ToggleV2SidePanel(2), out _);
-        _v2BarSettings.Margin = new Thickness(8, 0, 0, 0);
-        _v2BarSettings.ToolTip = "Details of the action, like which app, device or keys";
-        Grid.SetColumn(_v2BarSettings, 6);
-        row.Children.Add(_v2BarSettings);
+        _v2BarRename = BuildV2BarButton(MaterialIconKind.RenameOutline, "Rename", filled: false, RenameV2SideButton, out _);
+        _v2BarRename.Margin = new Thickness(8, 0, 0, 0);
+        _v2BarRename.ToolTip = "The name on this button's label";
+        Grid.SetColumn(_v2BarRename, 6);
+        row.Children.Add(_v2BarRename);
 
         var all = BuildV2BarButton(MaterialIconKind.ViewGridOutline, "All actions", filled: true, () =>
         {
@@ -698,14 +711,18 @@ public partial class ButtonsView
 
         var selected = turn ? null : V2SelectedButton();
         var missing = V2MissingSetup(selected, _v2Gesture);
-        bool keys = selected != null && GetGestureAction(selected) is "macro" or "macro_hold";
+        string? change = turn ? "Knob options" : missing != null || selected == null ? null : V2SetupLabels(GetGestureAction(selected))?.Change;
+        if (_v2BarRename != null) _v2BarRename.Visibility = _v2SelectionKind == V2SelectionKind.SideButton ? Visibility.Visible : Visibility.Collapsed;
         if (_v2BarSetup != null) _v2BarSetup.Visibility = missing != null ? Visibility.Visible : Visibility.Collapsed;
         if (_v2BarSetupText != null) _v2BarSetupText.Text = missing?.Do ?? "";
-        if (_v2BarKeys != null)
+        if (_v2BarChangeText != null) _v2BarChangeText.Text = change ?? "";
+        if (_v2BarChange != null)
         {
-            _v2BarKeys.Visibility = keys && missing == null ? Visibility.Visible : Visibility.Collapsed;
-            _v2BarKeys.ToolTip = keys ? V2KeysText(GetGestureMacroKeys(selected!)) : null;
+            _v2BarChange.Visibility = change != null ? Visibility.Visible : Visibility.Collapsed;
+            _v2BarChange.ToolTip = turn ? "Name, sensitivity and range, and whether this Space has its own" : null;
         }
+        // Options left open for an action that has none would be an empty panel.
+        if (_v2SidePanelOpen && _v2RightTabIndex == 2 && change == null && missing == null) CloseV2SidePanel();
 
         _v2BarGestures.Children.Clear();
         if (SelectionSupportsGestures())
@@ -718,16 +735,9 @@ public partial class ButtonsView
 
         if (_v2SidePanelTag != null)
         {
-            string where = _v2SelectionKind == V2SelectionKind.LcdKey
-                ? $"{(InFolderContext ? _scActiveFolder : "Home")}{(_scPageCount > 1 ? $", page {_scCurrentPage + 1}" : "")}" : "everywhere";
-            if (turn) where = "turn";
-            else if (knob) where = "press";
-            _v2SidePanelTag.Text = $"{name} \u00B7 {where}";
+            string about = turn ? "knob options" : _v2RightTabIndex == 2 ? _v2BarCurrent.Text : "icon and text";
+            _v2SidePanelTag.Text = $"{name} \u00B7 {about}";
         }
-
-        // Only keys have a look to design, so only they need tabs. A knob's name belongs to its press.
-        if (_v2RightTabBar != null) _v2RightTabBar.Visibility = _v2SelectionKind == V2SelectionKind.LcdKey ? Visibility.Visible : Visibility.Collapsed;
-        if (_v2HeaderBox != null) _v2HeaderBox.Visibility = turn ? Visibility.Collapsed : Visibility.Visible;
 
         // Knobs: what turning does and what pressing does are separate; show the one being edited.
         if (_v2EncoderRotationCard != null) _v2EncoderRotationCard.Visibility = turn ? Visibility.Visible : Visibility.Collapsed;
@@ -759,16 +769,6 @@ public partial class ButtonsView
         if (_v2SelectionKind != V2SelectionKind.EncoderPress || _v2KnobTurn == turn) return;
         _v2KnobTurn = turn;
         RefreshV2CommandBar();
-        UpdateV2GestureBarVisibility();
-    }
-
-    /// <summary>Tap / Double / Hold inside the panel; for a knob only while its press is being edited.</summary>
-    private void UpdateV2GestureBarVisibility()
-    {
-        if (_v2GestureBar != null)
-            _v2GestureBar.Visibility = SelectionSupportsGestures() && !V2EditsKnobTurn ? Visibility.Visible : Visibility.Collapsed;
-        if (_v2GestureTabs.TryGetValue(V2Gesture.Tap, out var tap) && tap.Child is TextBlock label)
-            label.Text = _v2SelectionKind == V2SelectionKind.EncoderPress ? "PRESS" : "TAP";
     }
 
     // ── Unfinished actions ────────────────────────────────────────────
@@ -786,27 +786,46 @@ public partial class ButtonsView
             _ => (b.Action, b.Path, b.MacroKeys, b.DeviceId, b.ProfileName),
         };
         static bool No(string? s) => string.IsNullOrWhiteSpace(s);
-        return action switch
+        bool missing = action switch
         {
-            "macro" or "macro_hold" when No(macro) => ("No keys recorded yet", "Record keys"),
-            "launch_exe" or "close_program" or "mute_program" when No(path) => ("No app chosen yet", "Choose app"),
-            "open_url" when No(path) => ("No address yet", "Add address"),
-            "type_text" when No(b.TextSnippet) => ("No text yet", "Write text"),
-            "select_output" or "select_input" or "mute_device" or "mute_input_device" when No(device) => ("No device chosen yet", "Choose device"),
-            "switch_profile" when No(profile) && No(b.ProfileName) => ("No profile chosen yet", "Choose profile"),
-            "group_toggle" when No(path) => ("No group chosen yet", "Choose group"),
-            "room_effect" or "signalrgb_effect" when No(path) => ("No effect chosen yet", "Choose effect"),
-            "govee_toggle" or "govee_color" when No(path) => ("No light chosen yet", "Choose light"),
-            "ha_toggle" or "ha_scene" or "ha_color" or "ha_color_temp" or "ha_service" when No(path) => ("Nothing chosen yet", "Choose device"),
-            "obs_scene" when No(path) => ("No scene chosen yet", "Choose scene"),
-            "obs_mute" or "obs_source_toggle" or "obs_filter_toggle" when No(path) => ("No source chosen yet", "Choose source"),
-            "vm_mute_strip" or "vm_mute_bus" when No(path) => ("No channel chosen yet", "Choose channel"),
-            "sc_go_to_page" when No(path) => ("No page chosen yet", "Choose page"),
-            "multi_action" when b.ActionSequence.Count == 0 => ("No steps yet", "Add steps"),
-            "toggle_action" when b.ToggleActionA is null or "" or "none" && b.ToggleActionB is null or "" or "none" => ("No actions chosen yet", "Choose actions"),
-            _ => null,
+            "macro" or "macro_hold" => No(macro),
+            "type_text" => No(b.TextSnippet),
+            "select_output" or "select_input" or "mute_device" or "mute_input_device" => No(device),
+            "switch_profile" => No(profile) && No(b.ProfileName),
+            "multi_action" => b.ActionSequence.Count == 0,
+            "toggle_action" => b.ToggleActionA is null or "" or "none" && b.ToggleActionB is null or "" or "none",
+            "signalrgb_effect_cycle" or "signalrgb_restore" or "mute_app_group" or "add_active_app_to_group" => false, // work without a choice
+            _ => No(path),
         };
+        return missing && V2SetupLabels(action) is { } text ? (text.Missing, text.Choose) : null;
     }
+
+    /// <summary>Wording for an action that has something to set, or null when there is nothing to it.</summary>
+    private static (string Missing, string Choose, string Change)? V2SetupLabels(string? action) => action switch
+    {
+        "macro" or "macro_hold" => ("No keys recorded yet", "Record keys", "Change keys"),
+        "launch_exe" or "close_program" or "mute_program" => ("No app chosen yet", "Choose app", "Change app"),
+        "open_url" => ("No address yet", "Add address", "Change address"),
+        "type_text" => ("No text yet", "Write text", "Change text"),
+        "select_output" or "select_input" or "mute_device" or "mute_input_device" => ("No device chosen yet", "Choose device", "Change device"),
+        "switch_profile" => ("No profile chosen yet", "Choose profile", "Change profile"),
+        "group_toggle" => ("No group chosen yet", "Choose group", "Change group"),
+        "room_effect" or "signalrgb_effect" => ("No effect chosen yet", "Choose effect", "Change effect"),
+        "signalrgb_effect_cycle" => ("", "", "Choose effects"),
+        "signalrgb_restore" => ("", "", "Backup effect"),
+        "mute_app_group" or "add_active_app_to_group" => ("", "", "Change knob"),
+        "govee_toggle" => ("No light chosen yet", "Choose light", "Change light"),
+        "govee_color" => ("No light chosen yet", "Choose light", "Change color"),
+        "ha_toggle" or "ha_scene" or "ha_color" or "ha_color_temp" or "ha_service" => ("Nothing chosen yet", "Choose device", "Change device"),
+        "obs_scene" => ("No scene chosen yet", "Choose scene", "Change scene"),
+        "obs_mute" or "obs_source_toggle" or "obs_filter_toggle" => ("No source chosen yet", "Choose source", "Change source"),
+        "vm_mute_strip" or "vm_mute_bus" => ("No channel chosen yet", "Choose channel", "Change channel"),
+        "discord_join_voice" => ("No channel chosen yet", "Add channel ID", "Change channel"),
+        "sc_go_to_page" => ("No page chosen yet", "Choose page", "Change page"),
+        "multi_action" => ("No steps yet", "Add steps", "Edit steps"),
+        "toggle_action" => ("No actions chosen yet", "Choose actions", "Change actions"),
+        _ => null,
+    };
 
     /// <summary>"ctrl+shift+m wait:500 f13" as "Ctrl+Shift+M, F13".</summary>
     private static string V2KeysText(string macro) => string.Join(", ", macro
@@ -827,15 +846,19 @@ public partial class ButtonsView
         return string.IsNullOrWhiteSpace(keys) ? V2ActionText(button, gesture) : "Keys: " + V2KeysText(keys);
     }
 
-    /// <summary>Keystrokes go straight to the recorder; everything else is set in the panel.</summary>
+    /// <summary>Keystrokes go straight to the recorder and groups to the list; everything else is set in the panel.</summary>
     private void StartV2Setup()
     {
         CloseV2Catalog();
-        var button = V2SelectedButton();
-        if (button == null || _v2CommandBar == null) return;
-        if (GetGestureAction(button) is not ("macro" or "macro_hold"))
+        var button = V2EditsKnobTurn ? null : V2SelectedButton();
+        if (button != null && GetGestureAction(button) == "group_toggle" && _v2BarSearch != null)
         {
-            if (!_v2SidePanelOpen || _v2RightTabIndex != 2) ToggleV2SidePanel(2);
+            _v2BarSearch.Text = "device group"; // opens the list on the groups
+            return;
+        }
+        if (button == null || _v2CommandBar == null || GetGestureAction(button) is not ("macro" or "macro_hold"))
+        {
+            ToggleV2SidePanel(2);
             return;
         }
         if (KeyCaptureDialog.Capture(_v2CommandBar, GetGestureMacroKeys(button)) is { } keys) SaveV2Keys(button, keys);
@@ -959,6 +982,7 @@ public partial class ButtonsView
     };
 
     private const string V2SpacePrefix = "space:";
+    private const string V2GroupPrefix = "group:";
     private const string V2BlankSpace = "blank";
 
     private List<CatalogItem> BuildV2ActionCatalog()
@@ -969,6 +993,12 @@ public partial class ButtonsView
         foreach (var i in _v2ActionPicker!.GetCatalog())
         {
             if (i.Value == "open_folder") continue; // listed per Space above
+            if (i.Value == "group_toggle" && _config.Groups.Any(g => !string.IsNullOrWhiteSpace(g.Name)))
+            {
+                foreach (var g in _config.Groups.Where(g => !string.IsNullOrWhiteSpace(g.Name)))
+                    items.Add(i with { Value = V2GroupPrefix + g.Name, Title = $"{g.Name} on / off", Description = "Turn this device group on or off", Category = "Lights" });
+                continue;
+            }
             items.Add(i with { Category = V2CatalogCategory(i.Value) });
         }
         return items;
@@ -1008,6 +1038,7 @@ public partial class ButtonsView
                 var button = V2SelectedButton();
                 string action = button == null ? "none" : GetGestureAction(button);
                 if (action == "open_folder") action = V2SpacePrefix + GetGestureFolderName(button!);
+                if (action == "group_toggle") action = V2GroupPrefix + GetGesturePath(button!);
                 _v2Catalog.Show($"What should {V2SelectionName().ToLowerInvariant()} do?", BuildV2ActionCatalog(), V2ActionCatalogCategories, action);
                 break;
         }
@@ -1041,9 +1072,6 @@ public partial class ButtonsView
                 ChooseV2Action(item.Value);
                 break;
         }
-        // An open panel switches to the new action's own settings (which app, which device).
-        _v2RightTabIndex = 2;
-        ApplyV2RightTabSelection();
     }
 
     private void ChooseV2KnobTarget(string target)
@@ -1078,10 +1106,12 @@ public partial class ButtonsView
         var before = V2SelectedButton();
         var oldLook = before == null ? default : V2AutoLook(before.Action, before.FolderName);
 
-        _v2ActionPicker.Choose(space == null ? value : "open_folder");
+        string? group = value.StartsWith(V2GroupPrefix, StringComparison.Ordinal) ? value[V2GroupPrefix.Length..] : null;
+        _v2ActionPicker.Choose(space != null ? "open_folder" : group != null ? "group_toggle" : value);
         var button = GetOrCreateSelectedV2Button();
         if (button == null) return;
         if (space != null) SetGestureFolderName(button, space);
+        if (group != null) SetGesturePath(button, group);
         if (_v2SelectionKind == V2SelectionKind.LcdKey) ApplyV2AutoLook(button, oldLook);
 
         QueueSave();

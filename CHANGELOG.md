@@ -14,13 +14,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - N3 editor: double-click a key that opens a Space to go into that Space. Double-click the Back key, or a key set to open Home, to return.
 
 ### Changed
-- **N3 Buttons page redesigned.** Your N3 sits in the middle, lit in the color of the Space you're in, and every key, button and knob has a label that says what it does. Click one to select it, then use the bar at the bottom: **Change look** and **Settings** slide a panel in from the right.
+- **N3 Buttons page redesigned.** Your N3 sits in the middle, lit in the color of the Space you're in, and every key, button and knob has a label that says what it does. Click one to select it, then use the bar at the bottom: **Icon and text** opens a panel for the key's look, and the button next to it changes the action's own detail, like **Change app** or **Change keys**.
   - **All actions** opens the full list as icon tiles, sorted into categories. Or type what you want in the bar at the bottom, like "mute discord", and press Enter. Knobs get their own list of things to control.
   - **Map** shows all your Spaces at once with colored wires from each key, button and knob press to the Space it opens. A Space nothing opens is marked "No way in".
   - Spaces are a row of miniature N3s along the bottom, showing their keys. **New Space** offers a blank one and the ready-made ones. Right-click one to rename or delete it.
   - An empty key takes the icon and name of the action you give it. Keys you styled yourself are left alone.
   - Picking what a knob controls changes the setting that is in effect in the current Space, so it no longer needs an override first.
   - Discord actions have their own icons.
+  - Each device group is listed in All actions, so a key can turn a specific group on or off.
   - An action that still needs something says so in orange, and the bar shows the next step: **Record keys** for a keystroke, Choose app, Choose device and so on. A recorded keystroke shows its keys on the label.
   - Hover a label or its key, button or knob and both light up, joined by a line.
   - The page fills the window and scales with it, and outlines stay sharp at any size.

@@ -788,12 +788,7 @@ public partial class ButtonsView
 
         BuildV2EncoderRotationEditor();
 
-        // Gesture bar for side buttons + encoder presses — hidden for LCD keys.
-        _v2GestureBar = BuildV2GestureBar();
-        _v2ActionPanel.Children.Add(_v2GestureBar);
-
-        // The ACTION tab itself is the section header now — drop the
-        // redundant in-panel "ACTION" accent-bar header.
+        // Only its options show here; the action itself is picked in the command bar's list.
         _v2ActionPicker = new QuickActionPicker
         {
             Margin = new Thickness(0, 0, 0, 4),
@@ -1055,8 +1050,7 @@ public partial class ButtonsView
         if (_v2PreviewRow != null)
             _v2PreviewRow.Visibility = isLcd ? Visibility.Visible : Visibility.Collapsed;
 
-        // DESIGN/SPOTIFY tabs only apply to LCD keys. For side buttons / encoders,
-        // collapse them entirely and force-select ACTION.
+        // Side buttons and encoders have no picture to design, only options.
         if (_v2DesignTab != null)
             _v2DesignTab.Visibility = isLcd ? Visibility.Visible : Visibility.Collapsed;
         var spotifyKey = isLcd ? (GetSelectedDisplayKeyConfig()
@@ -1080,16 +1074,9 @@ public partial class ButtonsView
         bool showSpotifyTab = spotifyKey?.DisplayType == DisplayKeyType.SpotifyNowPlaying;
         if (_v2SpotifyTab != null)
             _v2SpotifyTab.Visibility = showSpotifyTab ? Visibility.Visible : Visibility.Collapsed;
-        if (!showSpotifyTab && _v2RightTabIndex == 1)
-        {
-            _v2RightTabIndex = 0;
-            ApplyV2RightTabSelection();
-        }
-        if (!isLcd && _v2RightTabIndex != 2)
-        {
-            _v2RightTabIndex = 2;
-            ApplyV2RightTabSelection();
-        }
+        if (!showSpotifyTab && _v2RightTabIndex == 1) _v2RightTabIndex = 0;
+        if (!isLcd) _v2RightTabIndex = 2;
+        ApplyV2RightTabSelection();
 
         // Legacy UpdateDisplayTypeVisibility may have collapsed the Normal-only
         // rows based on the key's DisplayType. In V2 we surface the Display
@@ -1545,104 +1532,20 @@ public partial class ButtonsView
         => _v2SelectionKind == V2SelectionKind.SideButton
             || _v2SelectionKind == V2SelectionKind.EncoderPress;
 
-    /// <summary>Build the TAP | DOUBLE | HOLD segmented selector.</summary>
-    private Border BuildV2GestureBar()
-    {
-        var container = new Border
-        {
-            Margin = new Thickness(0, 0, 0, 10),
-            Padding = new Thickness(4),
-            CornerRadius = new CornerRadius(8),
-            BorderThickness = new Thickness(0),
-            Visibility = Visibility.Collapsed,
-        };
-        container.SetResourceReference(Border.BackgroundProperty, "InputBgBrush");
-
-        var grid = new Grid();
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-
-        _v2GestureTabs.Clear();
-        int col = 0;
-        foreach (var g in new[] { V2Gesture.Tap, V2Gesture.Double, V2Gesture.Hold })
-        {
-            var tab = BuildV2GestureTab(g);
-            Grid.SetColumn(tab, col++);
-            grid.Children.Add(tab);
-            _v2GestureTabs[g] = tab;
-        }
-        container.Child = grid;
-        return container;
-    }
-
-    private Border BuildV2GestureTab(V2Gesture gesture)
-    {
-        var labelMap = new Dictionary<V2Gesture, string>
-        {
-            { V2Gesture.Tap, "TAP" },
-            { V2Gesture.Double, "DOUBLE" },
-            { V2Gesture.Hold, "HOLD" },
-        };
-
-        var tab = new Border
-        {
-            Padding = new Thickness(8, 6, 8, 6),
-            CornerRadius = new CornerRadius(6),
-            Margin = new Thickness(2, 0, 2, 0),
-            Cursor = Cursors.Hand,
-            Background = System.Windows.Media.Brushes.Transparent,
-        };
-        var text = new TextBlock
-        {
-            Text = labelMap[gesture],
-            FontSize = 11,
-            FontWeight = FontWeights.SemiBold,
-            TextAlignment = TextAlignment.Center,
-            HorizontalAlignment = HorizontalAlignment.Center,
-        };
-        text.SetResourceReference(TextBlock.ForegroundProperty, "TextSecBrush");
-        tab.Child = text;
-
-        tab.MouseLeftButtonUp += (_, _) => SwitchV2Gesture(gesture);
-        return tab;
-    }
-
-    private void RefreshV2GestureTabVisuals()
-    {
-        foreach (var kv in _v2GestureTabs)
-        {
-            bool active = kv.Key == _v2Gesture;
-            kv.Value.Background = active
-                ? new SolidColorBrush(Color.FromArgb(0x33, ThemeManager.Accent.R, ThemeManager.Accent.G, ThemeManager.Accent.B))
-                : System.Windows.Media.Brushes.Transparent;
-            if (kv.Value.Child is TextBlock t)
-            {
-                t.Foreground = active
-                    ? new SolidColorBrush(ThemeManager.Accent)
-                    : FindBrush("TextSecBrush");
-            }
-        }
-    }
-
     private void SwitchV2Gesture(V2Gesture gesture)
     {
         if (_v2Gesture == gesture) return;
         _v2Gesture = gesture;
-        RefreshV2GestureTabVisuals();
         // Re-load the action picker + sub-fields from the new gesture's
         // fields on the selected button.
         LoadStreamControllerSelection();
     }
 
-    /// <summary>Reset gesture to Tap and update the bar visibility
-    /// based on whether the selection supports gestures.</summary>
+    /// <summary>A new selection starts on Tap, or on Turn for a knob.</summary>
     private void SyncV2GestureBarForSelection()
     {
         _v2Gesture = V2Gesture.Tap;
         _v2KnobTurn = _v2SelectionKind == V2SelectionKind.EncoderPress;
-        UpdateV2GestureBarVisibility();
-        RefreshV2GestureTabVisuals();
     }
 
     // ── Gesture-aware accessors ────────────────────────────────────────

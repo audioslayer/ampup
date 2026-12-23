@@ -363,18 +363,15 @@ public class QuickActionPicker : Border
         });
     }
 
-    private Action? _browseRequested;
+    private bool _external;
 
     /// <summary>
-    /// The host shows the actions in its own list: hide the built-in categories and make the
-    /// SELECTED row a button that opens that list.
+    /// The host shows and picks the actions itself: only the options of the selected one stay visible here.
     /// </summary>
-    public void UseExternalCatalog(Action browse)
+    public void UseExternalCatalog()
     {
-        _browseRequested = browse;
-        _selectedDisplay.Cursor = Cursors.Hand;
-        _selectedDisplay.ToolTip = "Choose another action";
-        _selectedDisplay.MouseLeftButtonUp += (_, e) => { e.Handled = true; browse(); };
+        _external = true;
+        _selectedDisplay.Visibility = Visibility.Collapsed;
         RebuildAll();
     }
 
@@ -450,7 +447,7 @@ public class QuickActionPicker : Border
         else
         {
             _searchResultsSection.Visibility = Visibility.Collapsed;
-            _categoriesSection.Visibility = _browseRequested == null ? Visibility.Visible : Visibility.Collapsed;
+            _categoriesSection.Visibility = !_external ? Visibility.Visible : Visibility.Collapsed;
         }
     }
 
@@ -518,7 +515,7 @@ public class QuickActionPicker : Border
     private void RebuildCategoryAccordion()
     {
         _categoryAccordion.Children.Clear();
-        if (_browseRequested != null) return; // the host shows the full list
+        if (_external) return; // the host shows the full list
 
         var categories = _items.Select(i => i.Category)
             .Where(c => !string.IsNullOrEmpty(c))

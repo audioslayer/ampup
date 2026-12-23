@@ -181,7 +181,7 @@ public partial class ButtonsView
 
         bool needsPath = (PathActions.Contains(action) && action is not "signalrgb_effect" and not "signalrgb_effect_cycle")
             || action is "ha_service" or "ha_color" or "ha_color_temp" or "govee_color" or "obs_scene" or "obs_mute" or "obs_source_toggle" or "obs_filter_toggle"
-            or "vm_mute_strip" or "vm_mute_bus";
+            or "vm_mute_strip" or "vm_mute_bus" or "discord_join_voice";
 
         SetCardVisible(_v2PathCard, needsPath);
         SetCardVisible(_v2MacroCard, action is "macro" or "macro_hold");

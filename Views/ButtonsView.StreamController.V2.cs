@@ -31,9 +31,8 @@ public partial class ButtonsView
     // ── V2 hosts (populated by parallel agents) ─────────────────────────
     private Grid? _v2Root;
 
-    // Right-pane tab state (0 = DESIGN, 1 = SPOTIFY ART, 2 = ACTION). The Play header +
-    // preview card sit ABOVE the tab bar (always visible); the tab bar
-    // toggles visibility between the design content and the action content.
+    // What the side panel shows: 0 = icon and text, 1 = Spotify art, 2 = the action's options.
+    // 0 and 1 are tabs of the same panel (only for keys that show Spotify); 2 stands alone.
     private int _v2RightTabIndex;
     private StackPanel? _v2DesignTabContent;
     private StackPanel? _v2SpotifyTabContent;
@@ -41,7 +40,6 @@ public partial class ButtonsView
     private Border? _v2RightTabBar;
     private Border? _v2DesignTab;
     private Border? _v2SpotifyTab;
-    private Border? _v2ActionTab;
     private StackPanel? _v2PreviewPanel;
     private StackPanel? _v2ActionPanel;
     private StackPanel? _v2ActionFieldsPanel;
@@ -58,8 +56,6 @@ public partial class ButtonsView
     // always edit the tap-press fields.
     private enum V2Gesture { Tap, Double, Hold }
     private V2Gesture _v2Gesture = V2Gesture.Tap;
-    private Border? _v2GestureBar;
-    private readonly Dictionary<V2Gesture, Border> _v2GestureTabs = new();
 
     // Kind of the currently-selected item. Stamped at click time so we
     // can tell apart folder page-1+ LCD keys (idx 106-117) from side
@@ -115,7 +111,7 @@ public partial class ButtonsView
         FillV2ActionPanel();
         FillV2ActionFieldsPanel();
         ComposeV2Page(rightStack);
-        _v2ActionPicker?.UseExternalCatalog(OpenV2SelectionCatalog);
+        _v2ActionPicker?.UseExternalCatalog();
         ApplyV2Styling();
 
         // FillV2PreviewPanel builds _v2CommonFieldsPanel but doesn't parent
@@ -133,7 +129,7 @@ public partial class ButtonsView
     }
 
     /// <summary>
-    /// Material-style underline tab bar with DESIGN / ACTION. Visibility
+    /// Material-style underline tab bar with DESIGN / SPOTIFY ART. Visibility
     /// of the content panels is driven by <see cref="ApplyV2RightTabSelection"/>.
     /// </summary>
     private Border BuildV2RightTabBar()
@@ -153,63 +149,11 @@ public partial class ButtonsView
 
         _v2DesignTab = BuildV2RightTab("DESIGN", 0);
         _v2SpotifyTab = BuildV2RightTab("SPOTIFY ART", 1);
-        _v2ActionTab = BuildV2RightTab("ACTION", 2);
         row.Children.Add(_v2DesignTab);
         row.Children.Add(_v2SpotifyTab);
-        row.Children.Add(_v2ActionTab);
-
-        // Slim search icon sits inline with the tabs, immediately after
-        // ACTION. Click opens the action list with the search box focused.
-        row.Children.Add(BuildV2RightTabSearchIcon());
 
         host.Child = row;
         return host;
-    }
-
-    private Border BuildV2RightTabSearchIcon()
-    {
-        var glyph = new MaterialIcon
-        {
-            Kind = MaterialIconKind.Magnify,
-            Width = 14,
-            Height = 14,
-            HorizontalAlignment = HorizontalAlignment.Center,
-            VerticalAlignment = VerticalAlignment.Center,
-        };
-        glyph.SetResourceReference(Control.ForegroundProperty, "TextSecBrush");
-
-        var btn = new Border
-        {
-            Width = 28,
-            Height = 28,
-            CornerRadius = new CornerRadius(14),
-            Cursor = Cursors.Hand,
-            Background = System.Windows.Media.Brushes.Transparent,
-            BorderThickness = new Thickness(0, 0, 0, 2),
-            BorderBrush = new SolidColorBrush(Colors.Transparent),
-            Margin = new Thickness(6, 0, 0, 0),
-            VerticalAlignment = VerticalAlignment.Center,
-            Child = glyph,
-            ToolTip = "Search actions",
-        };
-        btn.MouseEnter += (_, _) =>
-        {
-            btn.Background = new SolidColorBrush(Color.FromArgb(
-                0x22, ThemeManager.Accent.R, ThemeManager.Accent.G, ThemeManager.Accent.B));
-            glyph.Foreground = new SolidColorBrush(ThemeManager.Accent);
-        };
-        btn.MouseLeave += (_, _) =>
-        {
-            btn.Background = System.Windows.Media.Brushes.Transparent;
-            glyph.SetResourceReference(Control.ForegroundProperty, "TextSecBrush");
-        };
-        btn.MouseLeftButtonUp += (_, e) =>
-        {
-            OpenV2SelectionCatalog();
-            _v2BarSearch?.Focus();
-            e.Handled = true;
-        };
-        return btn;
     }
 
     private Border BuildV2RightTab(string label, int idx)
@@ -254,7 +198,11 @@ public partial class ButtonsView
     {
         SetV2RightTabActive(_v2DesignTab, _v2RightTabIndex == 0);
         SetV2RightTabActive(_v2SpotifyTab, _v2RightTabIndex == 1);
-        SetV2RightTabActive(_v2ActionTab, _v2RightTabIndex == 2);
+        if (_v2PreviewPanel != null)
+            _v2PreviewPanel.Visibility = _v2RightTabIndex == 2 ? Visibility.Collapsed : Visibility.Visible;
+        if (_v2RightTabBar != null)
+            _v2RightTabBar.Visibility = _v2RightTabIndex != 2 && _v2SpotifyTab?.Visibility == Visibility.Visible
+                ? Visibility.Visible : Visibility.Collapsed;
 
         if (_v2DesignTabContent != null)
             _v2DesignTabContent.Visibility = _v2RightTabIndex == 0

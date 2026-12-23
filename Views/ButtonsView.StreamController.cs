@@ -2273,7 +2273,7 @@ public partial class ButtonsView
 
     // Actions that require a path textbox inside Toggle A/B (same set as main picker)
     private static bool ToggleSubActionNeedsPath(string action) =>
-        (PathActions.Contains(action) && action != "signalrgb_effect") || action is "ha_service" or "ha_color" or "ha_color_temp" or "govee_color" or "obs_scene" or "obs_mute" or "obs_source_toggle" or "obs_filter_toggle" or "vm_mute_strip" or "vm_mute_bus";
+        (PathActions.Contains(action) && action != "signalrgb_effect") || action is "ha_service" or "ha_color" or "ha_color_temp" or "govee_color" or "obs_scene" or "obs_mute" or "obs_source_toggle" or "obs_filter_toggle" or "vm_mute_strip" or "vm_mute_bus" or "discord_join_voice";
 
     private ActionPicker MakeFilteredActionCombo(HashSet<string> blocklist)
     {
@@ -2830,7 +2830,7 @@ public partial class ButtonsView
 
         var action = GetComboActionValue(_scActionPicker);
         bool needsPath = (PathActions.Contains(action) && action is not "signalrgb_effect" and not "signalrgb_effect_cycle")
-            || action is "ha_service" or "ha_color" or "ha_color_temp" or "govee_color" or "obs_scene" or "obs_mute" or "obs_source_toggle" or "obs_filter_toggle" or "vm_mute_strip" or "vm_mute_bus";
+            || action is "ha_service" or "ha_color" or "ha_color_temp" or "govee_color" or "obs_scene" or "obs_mute" or "obs_source_toggle" or "obs_filter_toggle" or "vm_mute_strip" or "vm_mute_bus" or "discord_join_voice";
         _scPathPanel.Visibility = needsPath ? Visibility.Visible : Visibility.Collapsed;
         _scMacroPanel.Visibility = action is "macro" or "macro_hold" ? Visibility.Visible : Visibility.Collapsed;
         if (_scTextSnippetPanel != null)
@@ -2946,7 +2946,8 @@ public partial class ButtonsView
         // binding and would overwrite the user's gesture-specific pick.
         string uiAction = _v2ActionPicker?.SelectedValue ?? "";
         if (string.IsNullOrEmpty(uiAction)) uiAction = GetComboActionValue(_scActionPicker);
-        string uiPath = GetActionPath(_scActionPicker, _scPathBox);
+        // The group comes from the action list; no control here holds it.
+        string uiPath = uiAction == "group_toggle" ? GetGesturePath(button) : GetActionPath(_scActionPicker, _scPathBox);
         SetGestureAction(button, uiAction);
         SetGesturePath(button, uiPath);
         // V2 designer uses dedicated sub-pickers instead of the legacy
