@@ -248,9 +248,6 @@ public partial class ButtonsView : UserControl
 
     // Per-column header elements
     private readonly TextBox[] _headers = new TextBox[5];
-    private readonly TextBlock[] _headerIcons = new TextBlock[5];
-    private readonly TextBlock[] _headerActions = new TextBlock[5];
-    private readonly Border[] _columnCards = new Border[5];
 
     // TAP controls
     private readonly ActionPicker[] _tapCombos = new ActionPicker[5];
@@ -339,6 +336,7 @@ public partial class ButtonsView : UserControl
         ThemeManager.OnAccentChanged += () => Dispatcher.Invoke(RefreshAccentColors);
 
         BuildColumns();
+        ComposeTurnUpPage();
         InitializeDeviceSelector();
         BuildStreamControllerDesigner();
         SetupColumnContextMenus();
@@ -351,8 +349,7 @@ public partial class ButtonsView : UserControl
         for (int i = 0; i < 5; i++)
         {
             int idx = i;
-            var border = _columnCards[i];
-            if (border == null) continue;
+            var border = _tuColumns[i].Card;
 
             var copyItem = new MenuItem
             {
@@ -527,7 +524,6 @@ public partial class ButtonsView : UserControl
         UpdateTapVisibility(idx, btn.Action);
         // Restore checked IDs after UpdateTapVisibility (which may re-populate and clear)
         _tapCycleDevicePickers[idx].SetCheckedIds(btn.DeviceIds);
-        UpdateHeaderDisplay(idx);
 
         // DOUBLE
         SelectCombo(_dblCombos[idx], btn.DoublePressAction);
@@ -650,7 +646,6 @@ public partial class ButtonsView : UserControl
             UpdateTapVisibility(i, btn.Action);
             // Restore checked IDs after UpdateTapVisibility (which may re-populate and clear)
             _tapCycleDevicePickers[i].SetCheckedIds(btn.DeviceIds);
-            UpdateHeaderDisplay(i);
 
             // DOUBLE
             SelectCombo(_dblCombos[i], btn.DoublePressAction);
@@ -706,9 +701,8 @@ public partial class ButtonsView : UserControl
         _loading = true;
         LoadStreamControllerConfig();
         _loading = false;
-
-        _loading = false;
         _configLoaded = true;
+        RefreshTurnUpPage();
 
         // Fetch HA entities in background for sub-flyout menus
         if (_ha != null)
@@ -752,56 +746,23 @@ public partial class ButtonsView : UserControl
         picker.SetCheckedIds(selectedIds);
     }
 
-    // ── Build 5 columns ─────────────────────────────────────────────
-    // Uses Grid rows with SharedSizeGroup so DOUBLE/HOLD align across columns
+    // The option fields of every button and gesture. ComposeTurnUpPage puts them in the side panel.
 
     private void BuildColumns()
     {
-        var grids = new[] { Btn0Grid, Btn1Grid, Btn2Grid, Btn3Grid, Btn4Grid };
-
-        // Store card border references
-        foreach (var child in TurnUpButtonsPanel.Children)
-        {
-            if (child is Border border && border.Child is Grid g)
-            {
-                int col = Grid.GetColumn(border);
-                if (col >= 0 && col < 5)
-                    _columnCards[col] = border;
-            }
-        }
-
         for (int i = 0; i < 5; i++)
         {
             int idx = i;
-            var grid = grids[i];
-
-            // Define rows: Header | Sep | TAP | Sep | DOUBLE | Sep | HOLD
-            grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto, SharedSizeGroup = "Header" });
-            grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); // sep
-            grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto, SharedSizeGroup = "Tap" });
-            grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); // sep
-            grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto, SharedSizeGroup = "Double" });
-            grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); // sep
-            grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto, SharedSizeGroup = "Hold" });
-
-            // ── Row 0: Header ──
-            var headerStack = new StackPanel
-            {
-                HorizontalAlignment = HorizontalAlignment.Center,
-                Margin = new Thickness(0, 0, 0, 4),
-            };
-
             var headerBox = new TextBox
             {
                 Text = $"Button {i + 1}",
-                FontSize = 12,
+                FontSize = 16,
                 FontWeight = FontWeights.Bold,
                 Foreground = FindBrush("TextDimBrush"),
                 Background = Brushes.Transparent,
                 BorderThickness = new Thickness(0),
-                HorizontalAlignment = HorizontalAlignment.Center,
-                TextAlignment = TextAlignment.Center,
-                Margin = new Thickness(0, 0, 0, 6),
+                Padding = new Thickness(4, 3, 28, 3),
+                ToolTip = "Click to rename",
                 Cursor = System.Windows.Input.Cursors.Hand,
                 CaretBrush = FindBrush("TextPrimaryBrush"),
                 MaxLength = 20,
@@ -837,53 +798,11 @@ public partial class ButtonsView : UserControl
                 }
             };
             _headers[i] = headerBox;
-            headerStack.Children.Add(headerBox);
-
-            var headerIcon = new TextBlock
-            {
-                Text = "—",
-                FontSize = 28,
-                HorizontalAlignment = HorizontalAlignment.Center,
-                Foreground = FindBrush("TextDimBrush"),
-            };
-            _headerIcons[i] = headerIcon;
-            headerStack.Children.Add(headerIcon);
-
-            var headerAction = new TextBlock
-            {
-                Text = "None",
-                FontSize = 12,
-                FontWeight = FontWeights.SemiBold,
-                HorizontalAlignment = HorizontalAlignment.Center,
-                Foreground = FindBrush("TextDimBrush"),
-                Margin = new Thickness(0, 4, 0, 0),
-            };
-            _headerActions[i] = headerAction;
-            headerStack.Children.Add(headerAction);
-
-            Grid.SetRow(headerStack, 0);
-            grid.Children.Add(headerStack);
-
-            // ── Row 1: Sep ──
-            var sep1 = MakeSeparator(12);
-            Grid.SetRow(sep1, 1);
-            grid.Children.Add(sep1);
-
-            // ── Row 2: TAP section ──
+            // ── Tap ──
             var tapSection = new StackPanel();
-            tapSection.Children.Add(MakeGestureHeader("TAP"));
 
             var tapCombo = MakeActionCombo();
-            tapCombo.SelectionChanged += (_, _) =>
-            {
-                if (_loading) return;
-                var val = GetComboActionValue(tapCombo);
-                UpdateTapVisibility(idx, val);
-                UpdateHeaderDisplay(idx);
-                QueueSave();
-            };
             _tapCombos[i] = tapCombo;
-            tapSection.Children.Add(tapCombo);
 
             var (pathPanel, pathLabel, pathBox, browseBtn, pickBtn, appChip) = MakePathRow("PROCESS NAME", "discord");
             pathBox.TextChanged += (_, _) => { if (!_loading) QueueSave(); };
@@ -933,21 +852,13 @@ public partial class ButtonsView : UserControl
             _tapKnobPickers[i] = knobPicker;
             tapSection.Children.Add(knobPanel);
 
-            Grid.SetRow(tapSection, 2);
-            grid.Children.Add(tapSection);
+            _tuSections[i, 0] = tapSection;
 
-            // ── Row 3: Sep ──
-            var sep2 = MakeSeparator(14);
-            Grid.SetRow(sep2, 3);
-            grid.Children.Add(sep2);
-
-            // ── Row 4: DOUBLE section ──
+            // ── Double press ──
             var dblSection = new StackPanel();
-            dblSection.Children.Add(MakeGestureHeader("DOUBLE PRESS"));
 
             var dblCombo = MakeActionCombo();
             _dblCombos[i] = dblCombo;
-            dblSection.Children.Add(dblCombo);
 
             var (dblPathPanel, dblPathLabel, dblPathBox, dblBrowseBtn, dblPickBtn, dblAppChip) = MakePathRow("PROCESS NAME", "discord");
             dblPathBox.TextChanged += (_, _) => { if (!_loading) QueueSave(); };
@@ -997,31 +908,13 @@ public partial class ButtonsView : UserControl
             _dblKnobPickers[i] = dblKnobPicker;
             dblSection.Children.Add(dblKnobPanel);
 
-            dblCombo.SelectionChanged += (_, _) =>
-            {
-                if (_loading) return;
-                var val = GetComboActionValue(dblCombo);
-                UpdateGestureVisibility(_dblPathPanels[idx], _dblPathLabels[idx], _dblBrowseButtons[idx], _dblPickButtons[idx], _dblMacroPanels[idx],
-                    _dblDevicePanels[idx], _dblCycleDevicePanels[idx], _dblCycleDevicePickers[idx], _dblCycleTypePanels[idx],
-                    _dblPowerPanels[idx], _dblKnobPanels[idx], val, _dblAppChips[idx], _dblPathBoxes[idx]);
-                QueueSave();
-            };
+            _tuSections[i, 1] = dblSection;
 
-            Grid.SetRow(dblSection, 4);
-            grid.Children.Add(dblSection);
-
-            // ── Row 5: Sep ──
-            var sep3 = MakeSeparator(14);
-            Grid.SetRow(sep3, 5);
-            grid.Children.Add(sep3);
-
-            // ── Row 6: HOLD section ──
+            // ── Hold ──
             var holdSection = new StackPanel();
-            holdSection.Children.Add(MakeGestureHeader("HOLD"));
 
             var holdCombo = MakeActionCombo();
             _holdCombos[i] = holdCombo;
-            holdSection.Children.Add(holdCombo);
 
             var (holdPathPanel, holdPathLabel, holdPathBox, holdBrowseBtn, holdPickBtn, holdAppChip) = MakePathRow("PROCESS NAME", "discord");
             holdPathBox.TextChanged += (_, _) => { if (!_loading) QueueSave(); };
@@ -1071,42 +964,7 @@ public partial class ButtonsView : UserControl
             _holdKnobPickers[i] = holdKnobPicker;
             holdSection.Children.Add(holdKnobPanel);
 
-            holdCombo.SelectionChanged += (_, _) =>
-            {
-                if (_loading) return;
-                var val = GetComboActionValue(holdCombo);
-                UpdateGestureVisibility(_holdPathPanels[idx], _holdPathLabels[idx], _holdBrowseButtons[idx], _holdPickButtons[idx], _holdMacroPanels[idx],
-                    _holdDevicePanels[idx], _holdCycleDevicePanels[idx], _holdCycleDevicePickers[idx], _holdCycleTypePanels[idx],
-                    _holdPowerPanels[idx], _holdKnobPanels[idx], val, _holdAppChips[idx], _holdPathBoxes[idx]);
-                QueueSave();
-            };
-
-            Grid.SetRow(holdSection, 6);
-            grid.Children.Add(holdSection);
-        }
-    }
-
-    // ── Header display update ──────────────────────────────────────
-
-    private void UpdateHeaderDisplay(int idx)
-    {
-        var action = GetComboActionValue(_tapCombos[idx]);
-        var c = ActionColors.GetValueOrDefault(action, Color.FromRgb(0x44, 0x44, 0x44));
-        var icon = ActionIcons.GetValueOrDefault(action, "—");
-        var display = GetActionDisplay(action);
-
-        _headerIcons[idx].Text = icon;
-        _headerActions[idx].Text = display;
-
-        if (action == "none")
-        {
-            _headerIcons[idx].Foreground = FindBrush("TextDimBrush");
-            _headerActions[idx].Foreground = FindBrush("TextDimBrush");
-        }
-        else
-        {
-            _headerIcons[idx].Foreground = new SolidColorBrush(c);
-            _headerActions[idx].Foreground = new SolidColorBrush(Color.FromArgb(0xCC, c.R, c.G, c.B));
+            _tuSections[i, 2] = holdSection;
         }
     }
 
@@ -1403,40 +1261,17 @@ public partial class ButtonsView : UserControl
         UpdateStreamControllerSelection();
 
         _onSave(_config);
+        RefreshTurnUpPage();
     }
 
     // ── Control factories ───────────────────────────────────────────
-
-    private static readonly Dictionary<string, string> GestureTooltips = new()
-    {
-        { "TAP", "Single press — released within 500ms" },
-        { "DOUBLE", "Press twice quickly within 300ms" }, { "DOUBLE PRESS", "Press twice quickly within 300ms" },
-        { "HOLD", "Hold for 500ms+ (fires while held)" },
-    };
-
-    private Grid MakeGestureHeader(string title)
-    {
-        // Quiet grey sub-header (matches UiKit.SectionHeader) — no accent bar,
-        // so it is not registered in _sectionHeaders for accent repaints.
-        var grid = new Grid { Margin = new Thickness(0, 0, 0, 8) };
-
-        var label = new TextBlock
-        {
-            Text = title,
-            FontSize = 12,
-            FontWeight = FontWeights.SemiBold,
-            ToolTip = GestureTooltips.GetValueOrDefault(title, title),
-        };
-        label.SetResourceReference(TextBlock.ForegroundProperty, "TextDimBrush");
-        grid.Children.Add(label);
-
-        return grid;
-    }
 
     private void RefreshAccentColors()
     {
         var accent = ThemeManager.Accent;
         DeviceSelector.AccentColor = accent;
+        PaintTuGlow();
+        RefreshTurnUpPage();
         foreach (var (bar, label) in _sectionHeaders)
         {
             bar.Background = new SolidColorBrush(accent);
@@ -1462,16 +1297,6 @@ public partial class ButtonsView : UserControl
         }
 
         RefreshV2EncoderRotationAccent();
-    }
-
-    private Border MakeSeparator(int spacing = 10)
-    {
-        return new Border
-        {
-            Height = 1,
-            Background = FindBrush("CardBorderBrush"),
-            Margin = new Thickness(0, spacing, 0, spacing),
-        };
     }
 
     private static readonly Dictionary<string, string> ActionTooltips = new()

@@ -296,6 +296,18 @@ public class ActionPicker : System.Windows.Controls.Border
 
     public void ClearSubMenus() => _subMenuProviders.Clear();
 
+    /// <summary>Whether an action has a list of things it works on (devices, profiles, lights…).</summary>
+    public bool HasOptions(string value) => _subMenuProviders.ContainsKey(value);
+
+    /// <summary>What an action can work on right now.</summary>
+    public List<SubItem> GetOptions(string value) => GetChildren(value, useCache: false);
+
+    /// <summary>The selectable actions, for hosts that show them in a <see cref="CatalogPanel"/>.</summary>
+    public List<CatalogItem> GetCatalog() => Enumerable.Range(0, _items.Count)
+        .Where(i => !_actionGroupParents.Contains(_items[i].Value))
+        .Select(i => new CatalogItem(_items[i].Value, TitleOf(i), DescriptionOf(i), KindOf(i), _items[i].Color, "", _items[i].Icon))
+        .ToList();
+
     public void AddCategory(string categoryName) => _categories.Add((_items.Count, categoryName));
 
     public void ClearItems()
