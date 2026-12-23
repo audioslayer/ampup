@@ -110,7 +110,8 @@ public partial class ButtonsView
         var canvas = new Canvas { Width = BpCanvasW, Height = BpCanvasH, ClipToBounds = true };
         _v2SheetCanvas = canvas;
         _v2SheetHost = new Grid();
-        _v2SheetHost.Children.Add(new Viewbox { Child = canvas, Stretch = Stretch.Uniform, MaxHeight = BpCanvasH * V2SheetMaxScale });
+        _v2SheetBox = new Viewbox { Child = canvas, Stretch = Stretch.Uniform };
+        _v2SheetHost.Children.Add(_v2SheetBox);
         var card = NewBlueprintCard(_v2SheetHost);
         card.MouseLeftButtonUp += (_, _) => OnV2SheetBackgroundClick();
 

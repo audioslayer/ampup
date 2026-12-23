@@ -22,9 +22,10 @@ namespace AmpUp.Views;
 /// </summary>
 public partial class ButtonsView
 {
-    private const double V2PanelScale = 0.9;
-    private const double V2SidePanelWidth = 404 * V2PanelScale;
-    private const double V2SheetMaxScale = 0.9; // the drawing doesn't grow past this in a big window
+    private const double V2SidePanelWidth = 404, V2PanelScale = 0.9; // at the normal window size
+    private readonly ScaleTransform _v2UiScale = new(1, 1);         // tabs, bar and list; grows with the window
+    private readonly ScaleTransform _v2PanelTransform = new(V2PanelScale, V2PanelScale);
+    private Viewbox? _v2SheetBox;
     private const double V2ShrinkMinWidth = 1000; // below this the panel covers the sheet instead of shrinking it
     private static readonly Color V2SelectColor = Color.FromRgb(0xFF, 0xC9, 0x4D);
 
@@ -77,6 +78,7 @@ public partial class ButtonsView
         _v2Root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
         _v2TopRow = BuildV2TopRow();
+        _v2TopRow.LayoutTransform = _v2UiScale;
         _v2Root.Children.Add(_v2TopRow);
 
         // The stage has an explicit height (UpdateV2StageSize), so the panel and list can scroll inside it.
@@ -88,12 +90,13 @@ public partial class ButtonsView
         _v2Stage.Children.Add(BuildV2MapCard());
         _v2SidePanel = BuildV2SidePanel(editor);
         _v2Stage.Children.Add(_v2SidePanel);
-        _v2Catalog = new CatalogPanel { Visibility = Visibility.Collapsed };
+        _v2Catalog = new CatalogPanel { Visibility = Visibility.Collapsed, LayoutTransform = _v2UiScale };
         _v2Catalog.Chosen += OnV2CatalogChosen;
         _v2Catalog.CloseRequested += CloseV2Catalog;
         _v2Stage.Children.Add(_v2Catalog);
 
         _v2CommandBar = BuildV2CommandBar();
+        _v2CommandBar.LayoutTransform = _v2UiScale;
         Grid.SetRow(_v2CommandBar, 2);
         _v2Root.Children.Add(_v2CommandBar);
 
@@ -127,16 +130,33 @@ public partial class ButtonsView
         return null;
     }
 
-    /// <summary>Size the stage so the tabs, sheet and command bar fit the window without scrolling.</summary>
+    /// <summary>Fill the window with the tabs, stage and command bar, and scale them with its size.</summary>
     private void UpdateV2StageSize()
     {
         if (_v2Stage == null || _v2Root == null || _v2Root.ActualWidth < 1) return;
-        double natural = Math.Min(_v2Root.ActualWidth * BpCanvasH / BpCanvasW, BpCanvasH * V2SheetMaxScale + 2);
-        double room = double.PositiveInfinity;
+        double height = _v2Root.ActualWidth * BpCanvasH / BpCanvasW;
         if (FindV2PageScroller() is { ActualHeight: > 0 } page)
-            room = page.ActualHeight - PageHeaderHost.ActualHeight - StreamControllerPanel.Margin.Top
-                   - (_v2TopRow?.ActualHeight ?? 0) - (_v2CommandBar?.ActualHeight ?? 0) - 26;
-        double height = Math.Max(340, Math.Min(natural, room));
+        {
+            // From the page size only, so a taller bar can't feed back into the scale.
+            double ui = Math.Clamp(Math.Min(page.ActualHeight / 940, _v2Root.ActualWidth / 1500), 1, 1.35);
+            if (Math.Abs(_v2UiScale.ScaleX - ui) > 0.005)
+            {
+                _v2UiScale.ScaleX = _v2UiScale.ScaleY = ui;
+                _v2PanelTransform.ScaleX = _v2PanelTransform.ScaleY = ui * V2PanelScale;
+            }
+            // DesiredSize includes margins and the scale.
+            height = page.ActualHeight - PageHeaderHost.ActualHeight - StreamControllerPanel.Margin.Top
+                     - (_v2TopRow?.DesiredSize.Height ?? 0) - (_v2CommandBar?.DesiredSize.Height ?? 0) - 12;
+        }
+        height = Math.Max(300, height);
+        // Leave some air around the drawing once there is room for it.
+        double drawing = Math.Min(height, Math.Max(600, height * 0.92));
+        if (_v2SheetBox != null) _v2SheetBox.MaxHeight = drawing;
+        if (_v2MapCanvas != null)
+        {
+            double map = Math.Max(1, drawing / BpCanvasH * 1.25); // its Viewbox shrinks it again when it has too many Spaces to fit
+            _v2MapCanvas.LayoutTransform = new ScaleTransform(map, map);
+        }
         if (Math.Abs(_v2Stage.Height - height) > 0.5) _v2Stage.Height = height;
         LayoutV2Stage();
     }
@@ -149,7 +169,7 @@ public partial class ButtonsView
     {
         if (_v2Root == null || _v2SheetHost == null || _v2SheetCanvas == null || _v2Catalog == null) return;
         bool shrink = _v2SidePanelOpen && _v2Root.ActualWidth >= V2ShrinkMinWidth;
-        double right = shrink ? V2SidePanelWidth + 8 : 0;
+        double right = shrink ? V2SidePanelWidth * _v2PanelTransform.ScaleX + 8 : 0;
         _v2SheetHost.Margin = new Thickness(0, 0, right, 0);
         _v2SheetCanvas.Width = shrink ? BpCanvasCompactW : BpCanvasW;
         foreach (var c in _v2Callouts.Where(c => c.Ctl?.EncoderIdx >= 0))
@@ -328,7 +348,7 @@ public partial class ButtonsView
 
         var panel = new Border
         {
-            Width = V2SidePanelWidth / V2PanelScale, LayoutTransform = new ScaleTransform(V2PanelScale, V2PanelScale), HorizontalAlignment = HorizontalAlignment.Right, CornerRadius = new CornerRadius(16),
+            Width = V2SidePanelWidth, LayoutTransform = _v2PanelTransform, HorizontalAlignment = HorizontalAlignment.Right, CornerRadius = new CornerRadius(16),
             BorderThickness = new Thickness(1), Child = body, Visibility = Visibility.Collapsed,
             RenderTransform = new TranslateTransform(),
         };
