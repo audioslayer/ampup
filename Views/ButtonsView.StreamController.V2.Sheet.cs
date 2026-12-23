@@ -24,7 +24,6 @@ namespace AmpUp.Views;
 public partial class ButtonsView
 {
     private const double V2SidePanelWidth = 404, V2PanelScale = 0.9; // at the normal window size
-    private readonly ScaleTransform _v2UiScale = new(1, 1);         // tabs, bar and list; grows with the window
     private readonly ScaleTransform _v2PanelTransform = new(V2PanelScale, V2PanelScale);
     private Viewbox? _v2SheetBox;
     private const double V2ShrinkMinWidth = 1000; // below this the panel covers the sheet instead of shrinking it
@@ -88,7 +87,6 @@ public partial class ButtonsView
         _v2Root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
         _v2TopRow = BuildV2TopRow();
-        _v2TopRow.LayoutTransform = _v2UiScale;
         _v2Root.Children.Add(_v2TopRow);
 
         // The stage has an explicit height (UpdateV2StageSize), so the panel and list can scroll inside it.
@@ -100,13 +98,12 @@ public partial class ButtonsView
         _v2Stage.Children.Add(BuildV2MapCard());
         _v2SidePanel = BuildV2SidePanel(editor);
         _v2Stage.Children.Add(_v2SidePanel);
-        _v2Catalog = new CatalogPanel { Visibility = Visibility.Collapsed, LayoutTransform = _v2UiScale };
+        _v2Catalog = new CatalogPanel { Visibility = Visibility.Collapsed };
         _v2Catalog.Chosen += OnV2CatalogChosen;
         _v2Catalog.CloseRequested += CloseV2Catalog;
         _v2Stage.Children.Add(_v2Catalog);
 
         _v2CommandBar = BuildV2CommandBar();
-        _v2CommandBar.LayoutTransform = _v2UiScale;
         _v2CommandBar.MouseLeftButtonUp += (_, e) => e.Handled = true; // not the page's background
         Grid.SetRow(_v2CommandBar, 2);
         _v2Root.Children.Add(_v2CommandBar);
@@ -115,7 +112,7 @@ public partial class ButtonsView
         _v2Dock = new ScrollViewer
         {
             Content = _v2SpaceDock, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled,
-            Focusable = false, Margin = new Thickness(0, 8, 0, 0), LayoutTransform = _v2UiScale,
+            Focusable = false, Margin = new Thickness(0, 8, 0, 0),
         };
         _v2Dock.PreviewMouseWheel += (_, e) =>
         {
@@ -179,20 +176,13 @@ public partial class ButtonsView
         return null;
     }
 
-    /// <summary>Fill the window with the tabs, stage and command bar, and scale them with its size.</summary>
+    /// <summary>Fill the window with the tabs, stage and command bar.</summary>
     private void UpdateV2StageSize()
     {
         if (_v2Stage == null || _v2Root == null || _v2Root.ActualWidth < 1) return;
         double height = _v2Root.ActualWidth * BpCanvasH / BpCanvasW;
         if (FindV2PageScroller() is { ActualHeight: > 0 } page)
         {
-            // From the page size only, so a taller bar can't feed back into the scale.
-            double ui = Math.Clamp(Math.Min(page.ActualHeight / 940, _v2Root.ActualWidth / 1500), 1, 1.35);
-            if (Math.Abs(_v2UiScale.ScaleX - ui) > 0.005)
-            {
-                _v2UiScale.ScaleX = _v2UiScale.ScaleY = ui;
-                _v2PanelTransform.ScaleX = _v2PanelTransform.ScaleY = ui * V2PanelScale;
-            }
             if (_v2DockCompact != page.ActualHeight < 700)
             {
                 _v2DockCompact = !_v2DockCompact;
@@ -204,8 +194,8 @@ public partial class ButtonsView
                      - (_v2Dock?.DesiredSize.Height ?? 0) - 12;
         }
         height = Math.Max(300, height);
-        // Leave some air around the drawing once there is room for it.
-        double drawing = Math.Min(height, Math.Max(600, height * 0.92));
+        // Leave some air around the drawing once there is room for it, and don't blow it up in a huge window.
+        double drawing = Math.Min(height, Math.Clamp(height * 0.92, 600, 760));
         if (_v2SheetBox != null) _v2SheetBox.MaxHeight = drawing;
         if (_v2MapCanvas != null)
         {
@@ -712,7 +702,7 @@ public partial class ButtonsView
         else button?.SetResourceReference(Border.BackgroundProperty, "InputBgBrush");
     }
 
-    private static Border BuildV2BarButton(MaterialIconKind kind, string label, bool filled, Action onClick, out TextBlock text)
+    internal static Border BuildV2BarButton(MaterialIconKind kind, string label, bool filled, Action onClick, out TextBlock text)
     {
         var icon = new MaterialIcon { Kind = kind, Width = 15, Height = 15, VerticalAlignment = VerticalAlignment.Center };
         text = new TextBlock { Text = label, FontSize = 12.5, FontWeight = FontWeights.SemiBold, Margin = new Thickness(6, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };

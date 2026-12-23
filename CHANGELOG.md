@@ -24,12 +24,13 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   - Each device group is listed in All actions, so a key can turn a specific group on or off.
   - An action that still needs something says so in orange, and the bar shows the next step: **Record keys** for a keystroke, Choose app, Choose device and so on. A recorded keystroke shows its keys on the label.
   - Hover a label or its key, button or knob and both light up, joined by a line.
-  - The page fills the window and scales with it, and outlines stay sharp at any size.
+  - The page fills the window, and outlines stay sharp at any size.
 - **Turn Up Buttons page redesigned** to match. Your Turn Up sits in the middle with its real light colors and knob positions, and a card under each button says what Tap, Double press and Hold do. Click one and its settings slide in; click an empty spot to close them. It has the same bar and **All actions** list as the N3 page.
   - An action that still needs something says so in orange, including the two that need a knob chosen (Mute app group and Add focused app to group).
   - Type text now has a field for the text. It also works on Double press and Hold, on both the Turn Up and the N3; before, those typed nothing.
 - Overview shows the same Turn Up drawing as the Buttons page, with live lights and what each button does, and uses the same action and app names.
-- Every page scales up in a large window.
+- **Turn Up Mixer redesigned** to match: your Turn Up at the top, and a card under each knob to pick what it controls, with its live volume. Click a card for its name, apps, curve and volume range.
+- Every page is drawn a little smaller, so more fits on screen.
 - Page titles line up on every page, and Settings and On-Screen Display use the full width.
 - Long drop-down lists fill instantly. Home Assistant lists with many devices could freeze the page for several seconds.
 - Room **Music Reactive** is rebuilt. It now detects kicks, snares and hats separately and makes the selected room effect dance, instead of only raising and lowering brightness. Pick a style: **Bass Flash** (the whole room flashes on each bass hit and ignores everything else), **Groove** (kicks punch the room, snares ripple outward, hats sparkle) or **Waves** (a dark room with kicks rolling outward). **Multicolor** fills the room with a moving spread of colors, or keep the effect's own colors. Sensitivity sets how hard beats hit and Speed sets how fast everything moves and fades. It adjusts itself to quiet and loud music, lets vocals lead in Groove when there is no kick drum, and relaxes to a calm version of the effect when the music stops.

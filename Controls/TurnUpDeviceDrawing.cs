@@ -28,12 +28,15 @@ public sealed class TurnUpDeviceDrawing : Canvas
         public MaterialIcon KeyIcon = null!;
         /// <summary>Knob half and button half; both can be clicked and hovered.</summary>
         public Rectangle KnobHit = null!, KeyHit = null!;
+        internal Ellipse Cap = null!;
         internal Path Ring = null!;
         internal GradientStop[] Light = null!;
         internal RotateTransform Pointer = null!;
     }
 
     private static readonly Brush CapFill = Gradient(Color.FromRgb(0x3A, 0x3E, 0x46), Color.FromRgb(0x17, 0x19, 0x1D));
+
+    private static readonly Brush CapEdge = Gradient(Color.FromArgb(0xB0, 0xFF, 0xFF, 0xFF), Color.FromArgb(0x30, 0xFF, 0xFF, 0xFF));
 
     private readonly DispatcherTimer _timer;
     private volatile byte[]? _frame; // latest light colors, written by the RGB thread
@@ -121,12 +124,13 @@ public sealed class TurnUpDeviceDrawing : Canvas
         };
         Children.Add(ui.Ring);
 
-        Add(new Ellipse
+        ui.Cap = new Ellipse
         {
             Width = CapSize, Height = CapSize, Fill = CapFill, StrokeThickness = 1.6, IsHitTestVisible = false,
-            Stroke = Gradient(Color.FromArgb(0xB0, 0xFF, 0xFF, 0xFF), Color.FromArgb(0x30, 0xFF, 0xFF, 0xFF)),
+            Stroke = CapEdge,
             Effect = new DropShadowEffect { Color = Colors.Black, BlurRadius = 20, ShadowDepth = 7, Direction = 270, Opacity = 0.85 },
-        }, cx - CapSize / 2, KnobY - CapSize / 2);
+        };
+        Add(ui.Cap, cx - CapSize / 2, KnobY - CapSize / 2);
         ui.Pointer = new RotateTransform(-135);
         var pointer = new Grid { Width = CapSize, Height = CapSize, RenderTransform = ui.Pointer, RenderTransformOrigin = new Point(0.5, 0.5), IsHitTestVisible = false };
         pointer.Children.Add(new Border
@@ -164,6 +168,27 @@ public sealed class TurnUpDeviceDrawing : Canvas
         ui.Key.Stroke = new SolidColorBrush(!lit ? Line(0x2C) : selected ? a : ThemeManager.WithAlpha(a, 0x99));
         ui.Key.StrokeThickness = lit ? 2.4 : 1.2;
         ui.Key.Effect = selected ? new DropShadowEffect { Color = a, ShadowDepth = 0, BlurRadius = 22, Opacity = 0.7 } : null;
+    }
+
+    /// <summary>Mark a knob as selected, hovered or neither, with its wire to the card below.</summary>
+    public void PaintKnob(int i, bool selected, bool hover)
+    {
+        var ui = Columns[i];
+        var lit = new SolidColorBrush(selected ? ThemeManager.Accent : ThemeManager.WithAlpha(ThemeManager.Accent, 0x99));
+        ui.Cap.Stroke = selected || hover ? lit : CapEdge;
+        ui.Cap.StrokeThickness = selected || hover ? 3 : 1.6;
+        ui.Wire.Fill = selected || hover ? lit : Brushes.Transparent;
+    }
+
+    /// <summary>Start the wires at the knobs instead of the buttons; they run behind the buttons.</summary>
+    public void WireFromKnobs()
+    {
+        double top = KnobY + CapSize / 2;
+        foreach (var ui in Columns)
+        {
+            SetTop(ui.Wire, top);
+            ui.Wire.Height = DrawingHeight - top;
+        }
     }
 
     /// <summary>Show what a button does; null = nothing set.</summary>

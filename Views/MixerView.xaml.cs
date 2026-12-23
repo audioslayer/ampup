@@ -84,23 +84,11 @@ public partial class MixerView : UserControl
     }
 
     // Per-channel control arrays
-    private readonly AnimatedKnobControl[] _knobs = new AnimatedKnobControl[5];
-    private readonly VuMeterControl[] _vuMeters = new VuMeterControl[5];
-    private readonly Material.Icons.WPF.MaterialIcon[] _rangeIcons = new Material.Icons.WPF.MaterialIcon[5];
-    private readonly ChannelGlowControl[] _glowControls = new ChannelGlowControl[5];
-    private readonly TextBlock[] _volLabels = new TextBlock[5];
     private readonly TextBox[] _channelLabels = new TextBox[5];
-    private readonly Image[] _icons = new Image[5];
     private readonly GridPicker[] _targetPickers = new GridPicker[5];
     private readonly CurvePickerControl[] _curvePickers = new CurvePickerControl[5];
     private readonly RangeSlider[] _rangeSliders = new RangeSlider[5];
-    private readonly TextBlock[] _muteLabels = new TextBlock[5];
-    private readonly Border[] _stripBorders = new Border[5];
     private readonly Color[] _displayedColors = new Color[5]; // last-applied UI tint, skips redundant updates
-
-    // Collapsible settings
-    private readonly Border[] _settingsBorders = new Border[5];
-    private readonly bool[] _settingsExpanded = new bool[5];
 
     // Suggestion banner
     private Border? _suggestionBanner;
@@ -109,9 +97,6 @@ public partial class MixerView : UserControl
 
     // Clipboard for knob copy/paste
     private static KnobConfig? _clipboard;
-
-    // Hover border brush (updated on accent change)
-    private SolidColorBrush _hoverBorderBrush = new(ThemeManager.WithAlpha(ThemeManager.Accent, 0x60));
 
     // Audio devices cache
     private List<(string Id, string Name, bool IsOutput)> _audioDevices = new();
@@ -156,7 +141,6 @@ public partial class MixerView : UserControl
 
         BuildChannelControls();
         InitializeMixerDeviceSelector();
-        SetupStripHoverEffects();
         SetupStripContextMenus();
         SetupSuggestionBanner();
         BuildSmartMixSection();
@@ -218,35 +202,15 @@ public partial class MixerView : UserControl
             _sessionRefreshTimer.Start();
     }
 
-    private void SetupStripHoverEffects()
-    {
-        var borders = new[] { Ch0Border, Ch1Border, Ch2Border, Ch3Border, Ch4Border };
-        for (int i = 0; i < 5; i++)
-        {
-            _stripBorders[i] = borders[i];
-            var strip = borders[i];
-
-            strip.MouseEnter += (_, _) =>
-            {
-                strip.BorderBrush = _hoverBorderBrush;
-            };
-            strip.MouseLeave += (_, _) =>
-            {
-                strip.SetResourceReference(Border.BorderBrushProperty, "CardBorderBrush");
-            };
-        }
-    }
-
     private void SetupStripContextMenus()
     {
-        var borders = new[] { Ch0Border, Ch1Border, Ch2Border, Ch3Border, Ch4Border };
 
         var menuFg = FindBrush("TextPrimaryBrush");
 
         for (int i = 0; i < 5; i++)
         {
             int idx = i;
-            var border = borders[i];
+            var border = _tuKnobs[i].Card;
 
             var copyItem = new MenuItem
             {
@@ -381,10 +345,7 @@ public partial class MixerView : UserControl
             if (isNonAudio)
             {
                 int pct = (int)Math.Round(knob.MinVolume + position * (knob.MaxVolume - knob.MinVolume));
-                _knobs[idx].SetTarget(position);
-                _knobs[idx].Tick();
-                _knobs[idx].PercentText = $"{pct}%";
-                _volLabels[idx].Text = $"{pct}%";
+                SetTuLevel(idx, position, 0, pct);
             }
         }
     }
@@ -430,11 +391,7 @@ public partial class MixerView : UserControl
                     (byte)Math.Clamp(light.R, 0, 255),
                     (byte)Math.Clamp(light.G, 0, 255),
                     (byte)Math.Clamp(light.B, 0, 255)));
-                _knobs[i].ArcColor = color;
-                _displayedColors[i] = color;
-                _volLabels[i].Foreground = new SolidColorBrush(color);
-                _vuMeters[i].BarColor = color;
-                _glowControls[i].GlowColor = color;
+                SetTuColor(i, color);
             }
         }
 
@@ -442,6 +399,7 @@ public partial class MixerView : UserControl
 
         _loading = false;
         _configLoaded = true;
+        RefreshTurnUpKnobs();
 
         if (_ha != null)
             _ = FetchHAEntitiesAsync();
@@ -567,21 +525,11 @@ public partial class MixerView : UserControl
                     peak = Math.Min(_mixer.GetPeakLevel(knob) * 2.3f, 1f);
                 }
 
-                _knobs[i].SetTarget(vol);
-                _knobs[i].Tick();
                 int pct = (int)Math.Round(vol * 100);
-                _knobs[i].PercentText = $"{pct}%";
-                _volLabels[i].Text = $"{pct}%";
-
-                _vuMeters[i].Level = peak;
-                _vuMeters[i].Tick();
-                _glowControls[i].SetLevel(peak);
-                _glowControls[i].Tick();
+                SetTuLevel(i, vol, peak, pct);
 
                 // Sync UI tint to the knob's static primary LED color — no longer
-                // follows the live effect color, so Rainbow/Fire/Pulse won't flash
-                // the knob arc, VU meter, channel glow, or percent label.
-                // (Channel glow intensity still responds to audio via SetLevel above.)
+                // follows the live effect color, so Rainbow/Fire/Pulse won't flash the level bar.
                 var light = _config?.Lights?.FirstOrDefault(l => l.Idx == i);
                 if (light != null)
                 {
@@ -597,16 +545,7 @@ public partial class MixerView : UserControl
                     }
 
                     var target = EnsureMinBrightness(Color.FromRgb(cr, cg, cb));
-                    if (target != _displayedColors[i])
-                    {
-                        _displayedColors[i] = target;
-                        _knobs[i].ArcColor = target;
-                        _vuMeters[i].BarColor = target;
-                        _glowControls[i].GlowColor = target;
-                        var brush = new SolidColorBrush(target);
-                        brush.Freeze();
-                        _volLabels[i].Foreground = brush;
-                    }
+                    if (target != _displayedColors[i]) SetTuColor(i, target);
                 }
             }
             catch (Exception ex)
@@ -617,271 +556,6 @@ public partial class MixerView : UserControl
 
         UpdateStreamControllerMixerLiveState();
         TickStreamControllerMixer();
-    }
-
-    private void BuildChannelControls()
-    {
-        var panels = new[] { Ch0Panel, Ch1Panel, Ch2Panel, Ch3Panel, Ch4Panel };
-        var glows = new[] { Ch0Glow, Ch1Glow, Ch2Glow, Ch3Glow, Ch4Glow };
-        for (int g = 0; g < 5; g++) _glowControls[g] = glows[g];
-
-        for (int i = 0; i < 5; i++)
-        {
-            int idx = i;
-            var panel = panels[i];
-
-            // ═══════════════════════════════════════════════════════════
-            // TOP SECTION: Icon + Label + Mute
-            // ═══════════════════════════════════════════════════════════
-
-            // Icon container — hidden by default, shown when Source is set
-            var iconContainer = new Border
-            {
-                Width = 36,
-                Height = 36,
-                CornerRadius = new CornerRadius(8),
-                HorizontalAlignment = HorizontalAlignment.Center,
-                Margin = new Thickness(0, 2, 0, 6),
-                Visibility = Visibility.Collapsed
-            };
-            iconContainer.SetResourceReference(Border.BackgroundProperty, "InputBgBrush");
-            var icon = new Image
-            {
-                Width = 22,
-                Height = 22,
-                HorizontalAlignment = HorizontalAlignment.Center,
-                VerticalAlignment = VerticalAlignment.Center,
-                Stretch = Stretch.Uniform
-            };
-            iconContainer.Child = icon;
-            _icons[i] = icon;
-            panel.Children.Add(iconContainer);
-
-            var label = new TextBox
-            {
-                Text = $"Knob {i + 1}",
-                FontSize = 12,
-                FontWeight = FontWeights.SemiBold,
-                Foreground = FindBrush("TextPrimaryBrush"),
-                CaretBrush = FindBrush("AccentBrush"),
-                SelectionBrush = FindBrush("AccentDimBrush"),
-                Background = Brushes.Transparent,
-                BorderThickness = new Thickness(0),
-                HorizontalAlignment = HorizontalAlignment.Center,
-                TextAlignment = TextAlignment.Center,
-                Padding = new Thickness(4, 2, 4, 2),
-                Margin = new Thickness(0, 0, 0, 2),
-                MaxLength = 20,
-                Cursor = System.Windows.Input.Cursors.IBeam,
-                ToolTip = "Click to rename this channel",
-                // Kept visible: it's the user's own channel name (can differ from the target,
-                // e.g. "Music" for an app group) and the only place to rename the channel.
-                // The duplicate small label under the % is what's hidden.
-            };
-            label.GotFocus += (_, _) =>
-            {
-                label.Background = FindBrush("InputBgBrush");
-                label.BorderThickness = new Thickness(0, 0, 0, 1);
-                label.BorderBrush = FindBrush("AccentBrush");
-                label.SelectAll();
-            };
-            label.LostFocus += (_, _) =>
-            {
-                label.Background = Brushes.Transparent;
-                label.BorderThickness = new Thickness(0);
-                if (!_loading) QueueSave();
-            };
-            _channelLabels[i] = label;
-            panel.Children.Add(label);
-
-            var muteLabel = new TextBlock
-            {
-                Text = "MUTE",
-                FontSize = 11,
-                FontWeight = FontWeights.Bold,
-                Foreground = FindBrush("DangerRedBrush"),
-                HorizontalAlignment = HorizontalAlignment.Center,
-                Margin = new Thickness(0, 0, 0, 4),
-                Visibility = Visibility.Collapsed
-            };
-            _muteLabels[i] = muteLabel;
-            panel.Children.Add(muteLabel);
-
-            // ═══════════════════════════════════════════════════════════
-            // MIDDLE SECTION: Knob centered, VU meter on far right
-            // ═══════════════════════════════════════════════════════════
-
-            var knobVuGrid = new Grid
-            {
-                Margin = new Thickness(0, 4, 0, 4)
-            };
-            knobVuGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            knobVuGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-
-            var knob = new AnimatedKnobControl
-            {
-                Width = 100,
-                Height = 100,
-                HorizontalAlignment = HorizontalAlignment.Center,
-                VerticalAlignment = VerticalAlignment.Center,
-                ToolTip = "Turn the physical knob to adjust volume",
-            };
-            Grid.SetColumn(knob, 0);
-            _knobs[i] = knob;
-            knobVuGrid.Children.Add(knob);
-
-            var vuMeter = new VuMeterControl
-            {
-                Width = 6,
-                Height = 60,
-                VerticalAlignment = VerticalAlignment.Center,
-                Margin = new Thickness(0, 0, 2, 0),
-                ToolTip = "Audio level for this channel",
-            };
-            Grid.SetColumn(vuMeter, 1);
-            _vuMeters[i] = vuMeter;
-            knobVuGrid.Children.Add(vuMeter);
-
-            panel.Children.Add(knobVuGrid);
-
-            var volLabel = new TextBlock
-            {
-                Text = "0%",
-                FontFamily = new FontFamily("Consolas"),
-                FontSize = 18,
-                FontWeight = FontWeights.SemiBold,
-                Foreground = FindBrush("TextPrimaryBrush"),
-                HorizontalAlignment = HorizontalAlignment.Center,
-                TextAlignment = TextAlignment.Center,
-                Margin = new Thickness(0, 0, 0, 6)
-            };
-            _volLabels[i] = volLabel;
-            // Volume % with a small range icon to its right. The range editor is rarely used,
-            // so it stays hidden inside the card until this icon is clicked.
-            var volRow = new Grid();
-            volRow.Children.Add(volLabel);
-            var rangeBtn = MakeRangeToggleButton(out var rangeIcon);
-            _rangeIcons[i] = rangeIcon;
-            volRow.Children.Add(rangeBtn);
-            panel.Children.Add(volRow);
-
-            // Target display — still updated, but collapsed: the target picker below already
-            // shows the name, so it isn't repeated under the percentage.
-            var targetDisplay = new TextBlock
-            {
-                FontSize = 12,
-                Foreground = FindBrush("TextSecBrush"),
-                HorizontalAlignment = HorizontalAlignment.Center,
-                TextAlignment = TextAlignment.Center,
-                Margin = new Thickness(0, 0, 0, 8),
-                Visibility = Visibility.Collapsed,
-            };
-            panel.Children.Add(targetDisplay);
-
-            // ═══════════════════════════════════════════════════════════
-            // BOTTOM SECTION: Settings (always visible)
-            // ═══════════════════════════════════════════════════════════
-
-            var targetCells = new[] { Ch0Target, Ch1Target, Ch2Target, Ch3Target, Ch4Target };
-            var curveCells = new[] { Ch0Curve, Ch1Curve, Ch2Curve, Ch3Curve, Ch4Curve };
-            var rangeCells = new[] { Ch0Range, Ch1Range, Ch2Range, Ch3Range, Ch4Range };
-            _settingsExpanded[i] = true;
-
-            // ── Settings content ──
-
-            // TARGET — GridPicker with categories
-            var targetPicker = new GridPicker
-            {
-                Margin = new Thickness(0, 0, 0, 6),
-                ToolTip = "What this knob controls",
-                BorderThickness = new Thickness(0), // fill only inside the channel card
-            };
-
-            targetPicker.SelectionChanged += (_, _) =>
-            {
-                if (_loading) return;
-                var selected = GetSelectedTarget(_targetPickers[idx]);
-                UpdatePickerVisibility(idx, selected);
-                UpdateTargetDisplay(idx);
-                QueueSave();
-            };
-            _targetPickers[i] = targetPicker;
-
-            // Store reference to update target display
-            targetPicker.Tag = targetDisplay;
-
-            // App group picker (hidden unless "apps")
-            var appsContainer = new StackPanel { Visibility = Visibility.Collapsed };
-            appsContainer.Children.Add(MakeAppGroupHeader(false, i));
-
-            var appsListPanel = new WrapPanel { Margin = new Thickness(0, 0, 0, 6) };
-            _appsListPanels[i] = appsListPanel;
-            appsContainer.Children.Add(appsListPanel);
-
-            _appsPanels[i] = appsContainer;
-
-            // Target sits inside the knob card (no separate card / header) — it's the knob's
-            // main setting, and a separate card wasted a whole row of space.
-            var targetStack = new StackPanel();
-            targetStack.Children.Add(targetPicker);
-            targetStack.Children.Add(appsContainer);
-            targetCells[i].Child = targetStack;
-
-            // CURVE — CurvePickerControl (visual mini graphs)
-            var curvePicker = new CurvePickerControl
-            {
-                Margin = new Thickness(0, 0, 0, 6),
-                ToolTip = "Linear: even response. Log: more sensitive at low volumes. Exp: more sensitive at high volumes",
-            };
-            curvePicker.SelectionChanged += (_, _) =>
-            {
-                if (!_loading) QueueSave();
-            };
-            _curvePickers[i] = curvePicker;
-            curveCells[i].Child = MakeSectionCard("CURVE", curvePicker);
-
-            // VOLUME RANGE
-            var rangeSlider = new RangeSlider
-            {
-                Minimum = 0,
-                Maximum = 100,
-                LowerValue = 0,
-                UpperValue = 100,
-                Height = 28,
-                ToolTip = "Set the min and max volume this knob can reach",
-            };
-            rangeSlider.LowerValueChanged += (_, _) =>
-            {
-                if (!_loading) QueueSave();
-            };
-            rangeSlider.UpperValueChanged += (_, _) =>
-            {
-                if (!_loading) QueueSave();
-            };
-            _rangeSliders[i] = rangeSlider;
-
-            var minLabel = new TextBlock { Text = "0%", FontSize = 12 };
-            minLabel.SetResourceReference(TextBlock.ForegroundProperty, "TextDimBrush");
-            var maxLabel = new TextBlock { Text = "100%", FontSize = 12, HorizontalAlignment = HorizontalAlignment.Right };
-            maxLabel.SetResourceReference(TextBlock.ForegroundProperty, "TextDimBrush");
-            rangeSlider.LowerValueChanged += (_, _) => minLabel.Text = $"{(int)rangeSlider.LowerValue}%";
-            rangeSlider.UpperValueChanged += (_, _) => maxLabel.Text = $"{(int)rangeSlider.UpperValue}%";
-
-            var labelsRow = new Grid();
-            labelsRow.Children.Add(minLabel);
-            labelsRow.Children.Add(maxLabel);
-
-            // VOLUME RANGE — same section card as TARGET / CURVE so all rows line up.
-            // Volume range lives inside the knob card, collapsed until the range icon is clicked.
-            var rangeStack = new StackPanel();
-            rangeStack.Children.Add(MakeLabel("Volume range"));
-            rangeStack.Children.Add(rangeSlider);
-            rangeStack.Children.Add(labelsRow);
-            rangeCells[i].Child = rangeStack;
-            if (_rangeIcons[i].Parent is Border rb)
-                WireRangeToggle(rb, _rangeIcons[i], rangeCells[i], rangeSlider);
-
-        }
     }
 
     /// <summary>
@@ -1392,6 +1066,7 @@ public partial class MixerView : UserControl
         var knob = _config.Knobs.FirstOrDefault(k => k.Idx == idx);
         if (knob == null) return;
         RebuildAppTogglesFor(_appsListPanels[idx], knob, () => RebuildAppToggles(idx));
+        if (_configLoaded) RefreshTurnUpKnobs();
     }
 
     /// <summary>
@@ -1723,6 +1398,7 @@ public partial class MixerView : UserControl
         CollectSmartMixConfig(_config);
 
         _onSave(_config);
+        RefreshTurnUpKnobs();
     }
 
     // --- Helpers ---
@@ -1739,8 +1415,7 @@ public partial class MixerView : UserControl
     {
         var accent = ThemeManager.Accent;
 
-        // Update hover border brush for strip cards
-        _hoverBorderBrush = new SolidColorBrush(ThemeManager.WithAlpha(accent, 0x60));
+        PaintTuAccent();
 
         // Update all custom controls
         for (int i = 0; i < 5; i++)
@@ -1765,11 +1440,7 @@ public partial class MixerView : UserControl
                         (byte)Math.Clamp(light.G, 0, 255),
                         (byte)Math.Clamp(light.B, 0, 255)));
                 }
-                _knobs[i].ArcColor = color;
-                _displayedColors[i] = color;
-                _volLabels[i].Foreground = new SolidColorBrush(color);
-                _vuMeters[i].BarColor = color;
-                _glowControls[i].GlowColor = color;
+                SetTuColor(i, color);
             }
         }
     }

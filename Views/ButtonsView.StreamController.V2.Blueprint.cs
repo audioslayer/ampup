@@ -98,7 +98,7 @@ public partial class ButtonsView
     private Color V2StageColor => V2SpaceColor(_scActiveFolder ?? "");
     private RadialGradientBrush? _v2StageGlow;
 
-    private static Border NewBlueprintCard(UIElement content)
+    internal static Border NewBlueprintCard(UIElement content)
     {
         var card = new Border
         {

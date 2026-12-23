@@ -42,7 +42,7 @@ public partial class ButtonsView
 
     private readonly StackPanel[,] _tuSections = new StackPanel[5, 3];
     private readonly TuColumnUi[] _tuColumns = new TuColumnUi[5];
-    private readonly ScaleTransform _tuUiScale = new(1, 1), _tuPanelScale = new(0.9, 0.9);
+    private readonly ScaleTransform _tuPanelScale = new(0.9, 0.9);
 
     private int _tuButton;
     private V2Gesture _tuGesture = V2Gesture.Tap;
@@ -85,7 +85,7 @@ public partial class ButtonsView
                 hit.MouseLeftButtonUp += (_, e) => { e.Handled = true; SelectTuButton(button, button == _tuButton ? _tuGesture : V2Gesture.Tap); };
             }
         }
-        _tuCardGrid = new Grid { LayoutTransform = _tuUiScale };
+        _tuCardGrid = new Grid();
         for (int i = 0; i < 5; i++)
         {
             _tuCardGrid.ColumnDefinitions.Add(new ColumnDefinition());
@@ -101,7 +101,7 @@ public partial class ButtonsView
         stageCard.MouseLeftButtonUp += (_, e) => { e.Handled = true; OnTuBackgroundClick(); };
 
         _tuPanel = BuildTuPanel();
-        _tuCatalog = new CatalogPanel { Visibility = Visibility.Collapsed, LayoutTransform = _tuUiScale };
+        _tuCatalog = new CatalogPanel { Visibility = Visibility.Collapsed };
         _tuCatalog.Chosen += OnTuCatalogChosen;
         _tuCatalog.CloseRequested += CloseTuCatalog;
 
@@ -112,7 +112,6 @@ public partial class ButtonsView
         TurnUpButtonsPanel.Children.Add(_tuStage);
 
         _tuBar = BuildTuCommandBar();
-        _tuBar.LayoutTransform = _tuUiScale;
         _tuBar.MouseLeftButtonUp += (_, e) => e.Handled = true; // not the page's background
         Grid.SetRow(_tuBar, 1);
         TurnUpButtonsPanel.Children.Add(_tuBar);
@@ -164,22 +163,16 @@ public partial class ButtonsView
         }
     }
 
-    /// <summary>Fill the window with the stage and bar, and scale them with its size.</summary>
+    /// <summary>Fill the window with the stage and bar.</summary>
     private void UpdateTuSize()
     {
         if (_tuStage == null || _tuBar == null || TurnUpButtonsPanel.ActualWidth < 1) return;
         ScrollViewer? page = null;
         for (DependencyObject? d = TurnUpButtonsPanel; d != null && page == null; d = VisualTreeHelper.GetParent(d)) page = d as ScrollViewer;
         if (page is not { ActualHeight: > 0 }) return;
-        double ui = Math.Clamp(Math.Min(page.ActualHeight / 940, TurnUpButtonsPanel.ActualWidth / 1500), 1, 1.35);
-        if (Math.Abs(_tuUiScale.ScaleX - ui) > 0.005)
-        {
-            _tuUiScale.ScaleX = _tuUiScale.ScaleY = ui;
-            _tuPanelScale.ScaleX = _tuPanelScale.ScaleY = ui * 0.9;
-        }
         double height = page.ActualHeight - PageHeaderHost.ActualHeight - _tuBar.DesiredSize.Height - 12;
         // Room for the cards and a readable device; a very small window scrolls instead.
-        _tuStage.Height = Math.Max(384 * ui, height);
+        _tuStage.Height = Math.Max(384, height);
         LayoutTuStage(animate: false);
     }
 
@@ -187,17 +180,17 @@ public partial class ButtonsView
     private void LayoutTuStage(bool animate)
     {
         if (_tuStage == null || _tuHost == null || _tuArea == null || _tuCardGrid == null) return;
-        double full = TurnUpButtonsPanel.ActualWidth, ui = _tuUiScale.ScaleX;
+        double full = TurnUpButtonsPanel.ActualWidth;
         if (full < 1) return;
         double right = _tuPanelOpen && full >= V2ShrinkMinWidth ? TuPanelWidth * _tuPanelScale.ScaleX + 8 : 0;
         double room = full - right - 36;
         _tuCardGrid.Measure(new Size(room, double.PositiveInfinity));
         double byHeight = (_tuStage.Height - 36 - _tuCardGrid.DesiredSize.Height) * TurnUpDeviceDrawing.DrawingWidth / TurnUpDeviceDrawing.DrawingHeight;
-        double width = Math.Max(200, Math.Min(room, Math.Min(byHeight, 1560 * ui)));
+        double width = Math.Max(200, Math.Min(room, Math.Min(byHeight, 1300)));
         // Icons go first when the cards get narrow, so the text stays readable.
         foreach (var column in _tuColumns)
             foreach (var row in column.Rows)
-                row.Icon.Visibility = width / 5 / ui < 158 ? Visibility.Collapsed : Visibility.Visible;
+                row.Icon.Visibility = width / 5 < 158 ? Visibility.Collapsed : Visibility.Visible;
 
         var margin = new Thickness(0, 0, right, 0);
         double from = _tuHost.ActualWidth;
