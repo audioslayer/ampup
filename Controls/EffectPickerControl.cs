@@ -631,8 +631,7 @@ namespace AmpUp.Controls
             container.MouseEnter += (_, _) =>
             {
                 info.IsHovered = true;
-                int idx = _tiles.IndexOf(info);
-                if (idx != _selectedIndex)
+                if (!IsSelected(info))
                     ApplyHoverVisual(info);
                 EffectHovered?.Invoke(this, info.Effect);
             };
@@ -640,8 +639,7 @@ namespace AmpUp.Controls
             container.MouseLeave += (_, _) =>
             {
                 info.IsHovered = false;
-                int idx = _tiles.IndexOf(info);
-                if (idx != _selectedIndex)
+                if (!IsSelected(info))
                     ApplyNormalVisual(info);
                 EffectHoverEnd?.Invoke(this, EventArgs.Empty);
             };
@@ -651,6 +649,15 @@ namespace AmpUp.Controls
         }
 
         // ── Visual state helpers ─────────────────────────────────────────
+
+        /// <summary>Favorites are copies that aren't in _tiles, so those are matched by effect.</summary>
+        private bool IsSelected(EffectTile info)
+        {
+            if (_selectedIndex < 0 || _selectedIndex >= _tiles.Count) return false;
+            int idx = _tiles.IndexOf(info);
+            return idx >= 0 ? idx == _selectedIndex : _tiles[_selectedIndex].Effect == info.Effect;
+        }
+
         private void UpdateAllVisuals()
         {
             for (int i = 0; i < _tiles.Count; i++)
