@@ -37,7 +37,7 @@ public partial class ButtonsView
         _v2MapHost.Children.Add(new Viewbox { Child = _v2MapCanvas, Stretch = Stretch.Uniform, StretchDirection = StretchDirection.DownOnly, Margin = new Thickness(18) });
         _v2MapCard = NewBlueprintCard(_v2MapHost);
         _v2MapCard.Visibility = Visibility.Collapsed;
-        _v2MapCard.MouseLeftButtonUp += (_, _) => OnV2SheetBackgroundClick();
+        _v2MapCard.MouseLeftButtonUp += (_, e) => { e.Handled = true; OnV2SheetBackgroundClick(); };
         return _v2MapCard;
     }
 
@@ -275,6 +275,7 @@ public partial class ButtonsView
             NavigateToFolderInEditor(space);
             if (_scCurrentPage != 0) NavigateStreamControllerPage(-_scCurrentPage);
             OnV2KeyTileClick(slot);
+            if (_v2OpenPanelTimer?.IsEnabled == true) OpenV2SidePanel();
         };
         return cell;
     }

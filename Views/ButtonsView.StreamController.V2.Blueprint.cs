@@ -122,7 +122,7 @@ public partial class ButtonsView
         _v2SheetBox = new Viewbox { Child = canvas, Stretch = Stretch.Uniform };
         _v2SheetHost.Children.Add(_v2SheetBox);
         var card = NewBlueprintCard(_v2SheetHost);
-        card.MouseLeftButtonUp += (_, _) => OnV2SheetBackgroundClick();
+        card.MouseLeftButtonUp += (_, e) => { e.Handled = true; OnV2SheetBackgroundClick(); };
 
         _v2SnapShapes.Clear();
         DrawBlueprintBody(canvas);
@@ -414,6 +414,7 @@ public partial class ButtonsView
     {
         // A side button that opens a Space takes the editor (and the N3) into that Space,
         // like pressing it on the device. The button stays selected so it's still editable.
+        Keyboard.ClearFocus(); // saves a name still being typed for the previous control
         if (ctl.EncoderIdx < 0)
         {
             var press = _config?.N3.Buttons.FirstOrDefault(b => b.Idx == ctl.ButtonIdx);
@@ -422,6 +423,7 @@ public partial class ButtonsView
         }
         SelectStreamControllerItem(new StreamControllerSelection(ctl.ButtonIdx, ctl.Name, null));
         if (ctl.EncoderIdx >= 0) UseV2EffectiveEncoderScope();
+        OpenV2PanelForSelection();
     }
 
     private bool IsV2ControlSelected(V2HwControl ctl) =>
@@ -497,7 +499,11 @@ public partial class ButtonsView
             e.Handled = true;
             CloseV2Catalog();
             if (callout.Ctl != null) SelectV2Control(callout.Ctl);
-            else OnV2KeyTileClick(callout.Slot);
+            else
+            {
+                OnV2KeyTileClick(callout.Slot);
+                if (_v2OpenPanelTimer?.IsEnabled == true) OpenV2SidePanel(); // a label has no double-click to wait for
+            }
         };
         if (callout.Slot >= 0)
             callout.Card.MouseRightButtonUp += (_, e) => OnV2KeyTileRightClick(_v2KeyTiles[callout.Slot], callout.Slot, e);
@@ -734,7 +740,7 @@ public partial class ButtonsView
             {
                 var rotation = GetEffectiveEditorEncoderBinding(ctl.EncoderIdx);
                 string rotateLabel = FormatN3EncoderTarget(rotation?.Target);
-                var kind = BlueprintTargetIcon(rotation?.Target);
+                var kind = V2TargetLook(rotation?.Target).Kind; // same icon as its label
                 ctl.Color = V2StageColor;
                 if (ctl.PointerBar != null) ctl.PointerBar.Background = new SolidColorBrush(ctl.Color);
                 SetBlueprintIcon(ctl.Icon, kind);

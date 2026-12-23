@@ -101,6 +101,9 @@ public partial class ButtonsView
         rightStack.Children.Add(_v2ActionTabContent);
 
         _v2ActionTabContent.Children.Add(_v2ActionPanel);
+        _v2NoOptions = new TextBlock { FontSize = 12.5, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(4, 0, 4, 12) };
+        _v2NoOptions.SetResourceReference(TextBlock.ForegroundProperty, "TextSecBrush");
+        _v2ActionTabContent.Children.Add(_v2NoOptions);
         // _v2ActionFieldsPanel is parented INSIDE the picker's OptionsHost
         // after the picker is built (see below), so action-specific option
         // controls (device dropdown, macro textbox, etc.) attach directly
@@ -199,7 +202,8 @@ public partial class ButtonsView
         SetV2RightTabActive(_v2DesignTab, _v2RightTabIndex == 0);
         SetV2RightTabActive(_v2SpotifyTab, _v2RightTabIndex == 1);
         if (_v2PreviewPanel != null)
-            _v2PreviewPanel.Visibility = _v2RightTabIndex == 2 ? Visibility.Collapsed : Visibility.Visible;
+            // Side buttons have no picture, but they do have a name.
+            _v2PreviewPanel.Visibility = _v2RightTabIndex != 2 || _v2SelectionKind == V2SelectionKind.SideButton ? Visibility.Visible : Visibility.Collapsed;
         if (_v2RightTabBar != null)
             _v2RightTabBar.Visibility = _v2RightTabIndex != 2 && _v2SpotifyTab?.Visibility == Visibility.Visible
                 ? Visibility.Visible : Visibility.Collapsed;

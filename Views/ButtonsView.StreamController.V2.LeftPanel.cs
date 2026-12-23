@@ -362,6 +362,7 @@ public partial class ButtonsView
     {
         // In folder context, slot 0 is the reserved (auto) Back key — read-only.
         if (IsBackKeyShown && localIdx == 0) return;
+        Keyboard.ClearFocus(); // saves a name still being typed for the previous control
 
         int folderSlotOffset = IsBackKeyShown ? -1 : 0;
         int globalIdx = _scCurrentPage * StreamControllerKeysPerPage + localIdx + folderSlotOffset;
@@ -372,11 +373,13 @@ public partial class ButtonsView
             buttonIdx,
             $"Key {localIdx + 1}",
             globalIdx));
+        OpenV2PanelForSelection(waitForDoubleClick: GetKeySpaceTarget(V2SelectedButton()) != null);
     }
 
     /// <summary>Double-click goes where the key goes: into its Space, or Home for Back and Open Space > Home keys.</summary>
     private void OnV2KeyTileDoubleClick(int localIdx)
     {
+        _v2OpenPanelTimer?.Stop();
         if (IsBackKeyShown && localIdx == 0)
         {
             NavigateToFolderInEditor("");

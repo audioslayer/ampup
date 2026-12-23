@@ -110,8 +110,12 @@ public partial class ButtonsView
             Cursor = System.Windows.Input.Cursors.IBeam,
             ToolTip = "Click to rename",
         };
+        string nameBefore = "";
+        _v2HeaderBox.MouseEnter += (_, _) => { if (!_v2HeaderBox.IsKeyboardFocused) _v2HeaderBox.Background = FindBrush("InputBgBrush"); };
+        _v2HeaderBox.MouseLeave += (_, _) => { if (!_v2HeaderBox.IsKeyboardFocused) _v2HeaderBox.Background = System.Windows.Media.Brushes.Transparent; };
         _v2HeaderBox.GotFocus += (_, _) =>
         {
+            nameBefore = _v2HeaderBox.Text;
             _v2HeaderBox.Background = FindBrush("InputBgBrush");
             _v2HeaderBox.BorderThickness = new Thickness(0, 0, 0, 1);
             _v2HeaderBox.BorderBrush = FindBrush("AccentBrush");
@@ -121,7 +125,8 @@ public partial class ButtonsView
         {
             _v2HeaderBox.Background = System.Windows.Media.Brushes.Transparent;
             _v2HeaderBox.BorderThickness = new Thickness(0);
-            if (!_loading) CommitV2HeaderRename();
+            // Unchanged text may be the "Key 2" stand-in, which must not become the name.
+            if (!_loading && _v2HeaderBox.Text != nameBefore) CommitV2HeaderRename();
         };
         _v2HeaderBox.KeyDown += (_, e) =>
         {
@@ -131,7 +136,15 @@ public partial class ButtonsView
                 e.Handled = true;
             }
         };
-        _v2PreviewPanel.Children.Add(_v2HeaderBox);
+        var pencil = UiKit.Icon(Material.Icons.MaterialIconKind.PencilOutline, 14, "TextDimBrush");
+        pencil.HorizontalAlignment = HorizontalAlignment.Right;
+        pencil.VerticalAlignment = VerticalAlignment.Top;
+        pencil.Margin = new Thickness(0, 7, 8, 0);
+        pencil.IsHitTestVisible = false;
+        var nameRow = new Grid();
+        nameRow.Children.Add(_v2HeaderBox);
+        nameRow.Children.Add(pencil);
+        _v2PreviewPanel.Children.Add(nameRow);
 
         // ── 2. Preview + Choose Icon row ─────────────────────────────────
         _v2PreviewCard = new Border

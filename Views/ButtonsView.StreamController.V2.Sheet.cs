@@ -19,7 +19,7 @@ namespace AmpUp.Views;
 ///   - the device (every control labelled with what it does) or the Space map,
 ///   - a command bar below, with a search box and the full action list,
 ///   - a dock with every Space as a miniature of its keys, and "New Space",
-///   - the settings panel, which slides in over the right side from the bar's buttons.
+///   - the settings panel, which slides in over the right side when a control is clicked.
 /// </summary>
 public partial class ButtonsView
 {
@@ -39,6 +39,9 @@ public partial class ButtonsView
     private Border? _v2SidePanel;
     private TextBlock? _v2SidePanelTag;
     private bool _v2SidePanelOpen;
+    private DispatcherTimer? _v2OpenPanelTimer;
+    private ScrollViewer? _v2PanelScroll;
+    private TextBlock? _v2NoOptions;
     private CatalogPanel? _v2Catalog;
     private V2CatalogMode _v2CatalogMode;
     private StackPanel? _v2SpaceDock;
@@ -52,7 +55,7 @@ public partial class ButtonsView
     private TextBlock? _v2BarLead, _v2BarCurrent, _v2BarPlaceholder, _v2BarAllText;
     private TextBox? _v2BarSearch;
     private StackPanel? _v2BarGestures;
-    private Border? _v2BarLook, _v2BarRename, _v2BarSetup, _v2BarChange;
+    private Border? _v2BarLook, _v2BarSetup, _v2BarChange;
     private TextBlock? _v2BarSetupText, _v2BarChangeText;
     private SegmentedControl? _v2ViewSwitch;
     private bool _v2MapView;
@@ -104,6 +107,7 @@ public partial class ButtonsView
 
         _v2CommandBar = BuildV2CommandBar();
         _v2CommandBar.LayoutTransform = _v2UiScale;
+        _v2CommandBar.MouseLeftButtonUp += (_, e) => e.Handled = true; // not the page's background
         Grid.SetRow(_v2CommandBar, 2);
         _v2Root.Children.Add(_v2CommandBar);
 
@@ -123,26 +127,49 @@ public partial class ButtonsView
         _v2Root.Children.Add(_v2Dock);
 
         _v2Root.SizeChanged += (_, _) => UpdateV2StageSize();
-        _v2Root.PreviewKeyDown += (_, e) =>
+        ScrollViewer? page = null;
+        Window? window = null;
+        // Labels and keys don't take keyboard focus, so Escape is caught at the window.
+        KeyEventHandler onKey = (_, e) =>
         {
-            if (e.Key != Key.Escape || _v2Catalog.Visibility != Visibility.Visible) return;
-            CloseV2Catalog();
+            if (e.Key != Key.Escape || !_v2Root.IsVisible || (!_v2SidePanelOpen && _v2Catalog.Visibility != Visibility.Visible)) return;
+            OnV2SheetBackgroundClick();
             e.Handled = true;
         };
-        ScrollViewer? page = null;
+        // Any empty spot on the page closes the panel, not just the area around the device.
+        MouseButtonEventHandler onPageClick = (_, _) => { if (_v2Root.IsVisible) OnV2SheetBackgroundClick(); };
         SizeChangedEventHandler onPageSize = (_, _) => UpdateV2StageSize();
         _v2Root.Loaded += (_, _) =>
         {
-            if (page != null) page.SizeChanged -= onPageSize;
+            Unhook();
             page = FindV2PageScroller();
-            if (page != null) page.SizeChanged += onPageSize;
+            if (page != null)
+            {
+                page.SizeChanged += onPageSize;
+                page.Background ??= Brushes.Transparent; // so empty areas get clicks
+                page.MouseLeftButtonUp += onPageClick;
+            }
+            window = Window.GetWindow(_v2Root);
+            if (window != null) window.PreviewKeyDown += onKey;
             UpdateV2StageSize();
         };
         _v2Root.Unloaded += (_, _) =>
         {
-            if (page != null) page.SizeChanged -= onPageSize;
-            page = null;
+            _v2OpenPanelTimer?.Stop();
+            Unhook();
         };
+
+        void Unhook()
+        {
+            if (page != null)
+            {
+                page.SizeChanged -= onPageSize;
+                page.MouseLeftButtonUp -= onPageClick;
+            }
+            if (window != null) window.PreviewKeyDown -= onKey;
+            page = null;
+            window = null;
+        }
     }
 
     private ScrollViewer? FindV2PageScroller()
@@ -419,6 +446,7 @@ public partial class ButtonsView
 
         var scroll = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false, Content = editor, Margin = new Thickness(0, 0, 4, 8) };
         editor.Margin = new Thickness(16, 4, 12, 8);
+        _v2PanelScroll = scroll;
         var body = new Grid();
         body.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         body.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
@@ -447,26 +475,84 @@ public partial class ButtonsView
             CloseV2SidePanel();
             return;
         }
-        _v2RightTabIndex = tab;
-        ApplyV2RightTabSelection();
-        RefreshV2CommandBar(); // the panel's title
+        ShowV2PanelFace(tab);
         OpenV2SidePanel();
     }
 
-    private void RenameV2SideButton()
+    private void ShowV2PanelFace(int tab)
     {
-        CloseV2Catalog();
-        if (GetOrCreateSelectedV2Button() is not { } button) return;
-        var name = TextEditDialog.Prompt(Window.GetWindow(this), "Rename " + V2SelectionName(), "Leave it empty to show what the button does.", button.Label, maxLength: 30);
-        if (name == null) return;
-        button.Label = name;
-        QueueSave();
-        RefreshV2LeftPanel();
+        _v2RightTabIndex = tab;
+        ApplyV2RightTabSelection();
+        RefreshV2CommandBar(); // the panel's title
     }
 
-    /// <summary>Slide the settings of the selected control in. Only the bar buttons do this; selecting a control doesn't.</summary>
+    /// <summary>A clicked key shows its icon and text, or what its action still needs. Buttons and knobs only have options.</summary>
+    private int V2PanelFaceForSelection() =>
+        _v2SelectionKind != V2SelectionKind.LcdKey || V2MissingSetup(V2SelectedButton(), _v2Gesture) != null ? 2 : 0;
+
+    /// <summary>
+    /// A control was clicked: show its settings. Opening moves the device over, so a key that
+    /// reacts to a double-click waits until the second click can no longer come.
+    /// </summary>
+    private void OpenV2PanelForSelection(bool waitForDoubleClick = false)
+    {
+        _v2OpenPanelTimer?.Stop();
+        ShowV2PanelFace(V2PanelFaceForSelection());
+        if (_v2SidePanelOpen)
+        {
+            // Another control's settings: start at the top, with a short fade so the change is noticed.
+            _v2PanelScroll?.ScrollToTop();
+            _v2PanelScroll?.BeginAnimation(OpacityProperty, new DoubleAnimation(0.25, 1, TimeSpan.FromMilliseconds(160)));
+            return;
+        }
+        if (!waitForDoubleClick)
+        {
+            OpenV2SidePanel();
+            return;
+        }
+        if (_v2OpenPanelTimer == null)
+        {
+            _v2OpenPanelTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(System.Windows.Forms.SystemInformation.DoubleClickTime) };
+            _v2OpenPanelTimer.Tick += (_, _) =>
+            {
+                _v2OpenPanelTimer.Stop();
+                OpenV2SidePanel();
+            };
+        }
+        _v2OpenPanelTimer.Start();
+    }
+
+    /// <summary>Lay the stage out for the panel's new state and let the device glide to its new place.</summary>
+    private void SlideV2Stage()
+    {
+        if (_v2SheetBox == null || _v2SheetCard == null || _v2KeyTiles.Count == 0 || !_v2SheetBox.IsVisible)
+        {
+            LayoutV2Stage();
+            return;
+        }
+        double X() => _v2KeyTiles[0].TranslatePoint(new Point(), _v2SheetCard).X;
+        double before = X();
+        _v2SheetBox.RenderTransform = Transform.Identity;
+        LayoutV2Stage();
+        _v2SheetCard.UpdateLayout();
+        double shift = before - X();
+        if (Math.Abs(shift) < 1) return;
+        var move = new TranslateTransform();
+        var glide = new DoubleAnimation(shift, 0, TimeSpan.FromMilliseconds(200)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } };
+        glide.Completed += (_, _) =>
+        {
+            if (_v2SheetBox.RenderTransform != move) return; // a newer glide took over
+            _v2SheetBox.RenderTransform = Transform.Identity;
+            _v2SheetCanvas?.InvalidateArrange(); // line the outlines up with the pixels again
+        };
+        _v2SheetBox.RenderTransform = move;
+        move.BeginAnimation(TranslateTransform.XProperty, glide);
+    }
+
+    /// <summary>Slide the settings of the selected control in.</summary>
     private void OpenV2SidePanel()
     {
+        _v2OpenPanelTimer?.Stop();
         if (_v2SidePanelOpen || _v2SidePanel == null) return;
         _v2SidePanelOpen = true;
         _v2SidePanel.Visibility = Visibility.Visible;
@@ -474,18 +560,30 @@ public partial class ButtonsView
         var time = TimeSpan.FromMilliseconds(180);
         ((TranslateTransform)_v2SidePanel.RenderTransform).BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(70, 0, time) { EasingFunction = ease });
         _v2SidePanel.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, time) { EasingFunction = ease });
-        LayoutV2Stage();
+        _v2SidePanel.IsHitTestVisible = true;
+        _v2PanelScroll?.ScrollToTop();
+        SlideV2Stage();
+        RefreshV2CommandBar();
     }
 
     private void CloseV2SidePanel()
     {
+        _v2OpenPanelTimer?.Stop();
         if (!_v2SidePanelOpen || _v2SidePanel == null) return;
         Keyboard.ClearFocus(); // commits a text box that saves on LostFocus
         _v2SidePanelOpen = false;
-        _v2SidePanel.Visibility = Visibility.Collapsed;
-        LayoutV2Stage();
+        _v2SidePanel.IsHitTestVisible = false;
+        var ease = new CubicEase { EasingMode = EasingMode.EaseIn };
+        var time = TimeSpan.FromMilliseconds(130);
+        var fade = new DoubleAnimation(0, time) { EasingFunction = ease };
+        fade.Completed += (_, _) => { if (!_v2SidePanelOpen) _v2SidePanel.Visibility = Visibility.Collapsed; };
+        ((TranslateTransform)_v2SidePanel.RenderTransform).BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(50, time) { EasingFunction = ease });
+        _v2SidePanel.BeginAnimation(OpacityProperty, fade);
+        SlideV2Stage();
+        RefreshV2CommandBar();
     }
 
+    /// <summary>An empty spot or Escape: close the list if it's open, otherwise the panel.</summary>
     private void OnV2SheetBackgroundClick()
     {
         if (_v2Catalog?.Visibility == Visibility.Visible) CloseV2Catalog();
@@ -588,11 +686,6 @@ public partial class ButtonsView
         Grid.SetColumn(_v2BarLook, 5);
         row.Children.Add(_v2BarLook);
 
-        _v2BarRename = BuildV2BarButton(MaterialIconKind.RenameOutline, "Rename", filled: false, RenameV2SideButton, out _);
-        _v2BarRename.Margin = new Thickness(8, 0, 0, 0);
-        _v2BarRename.ToolTip = "The name on this button's label";
-        Grid.SetColumn(_v2BarRename, 6);
-        row.Children.Add(_v2BarRename);
 
         var all = BuildV2BarButton(MaterialIconKind.ViewGridOutline, "All actions", filled: true, () =>
         {
@@ -611,6 +704,12 @@ public partial class ButtonsView
         bar.SetResourceReference(Border.BackgroundProperty, "CardBgBrush");
         bar.SetResourceReference(Border.BorderBrushProperty, "CardBorderBrush");
         return bar;
+    }
+
+    private static void SetV2BarButtonOn(Border? button, bool on)
+    {
+        if (on && button != null) button.Background = new SolidColorBrush(ThemeManager.WithAlpha(ThemeManager.Accent, 0x2A));
+        else button?.SetResourceReference(Border.BackgroundProperty, "InputBgBrush");
     }
 
     private static Border BuildV2BarButton(MaterialIconKind kind, string label, bool filled, Action onClick, out TextBlock text)
@@ -712,7 +811,6 @@ public partial class ButtonsView
         var selected = turn ? null : V2SelectedButton();
         var missing = V2MissingSetup(selected, _v2Gesture);
         string? change = turn ? "Knob options" : missing != null || selected == null ? null : V2SetupLabels(GetGestureAction(selected))?.Change;
-        if (_v2BarRename != null) _v2BarRename.Visibility = _v2SelectionKind == V2SelectionKind.SideButton ? Visibility.Visible : Visibility.Collapsed;
         if (_v2BarSetup != null) _v2BarSetup.Visibility = missing != null ? Visibility.Visible : Visibility.Collapsed;
         if (_v2BarSetupText != null) _v2BarSetupText.Text = missing?.Do ?? "";
         if (_v2BarChangeText != null) _v2BarChangeText.Text = change ?? "";
@@ -721,8 +819,24 @@ public partial class ButtonsView
             _v2BarChange.Visibility = change != null ? Visibility.Visible : Visibility.Collapsed;
             _v2BarChange.ToolTip = turn ? "Name, sensitivity and range, and whether this Space has its own" : null;
         }
-        // Options left open for an action that has none would be an empty panel.
-        if (_v2SidePanelOpen && _v2RightTabIndex == 2 && change == null && missing == null) CloseV2SidePanel();
+        bool noOptions = change == null && missing == null;
+        // A key whose action has no options goes back to its icon and text.
+        if (noOptions && _v2RightTabIndex == 2 && _v2SelectionKind == V2SelectionKind.LcdKey)
+        {
+            _v2RightTabIndex = 0;
+            ApplyV2RightTabSelection();
+        }
+        if (_v2NoOptions != null)
+        {
+            string action = selected == null ? "none" : GetGestureAction(selected);
+            bool nothing = action is "" or "none";
+            _v2NoOptions.Text = nothing ? "Nothing is set yet. Pick an action in the bar below." : "This action has nothing else to set.";
+            // These two show a card of their own.
+            _v2NoOptions.Visibility = noOptions && action is not ("open_folder" or "screenshot") ? Visibility.Visible : Visibility.Collapsed;
+        }
+        // The button whose settings are showing stays lit.
+        SetV2BarButtonOn(_v2BarLook, _v2SidePanelOpen && _v2RightTabIndex != 2);
+        SetV2BarButtonOn(_v2BarChange, _v2SidePanelOpen && _v2RightTabIndex == 2);
 
         _v2BarGestures.Children.Clear();
         if (SelectionSupportsGestures())
@@ -742,7 +856,7 @@ public partial class ButtonsView
         // Knobs: what turning does and what pressing does are separate; show the one being edited.
         if (_v2EncoderRotationCard != null) _v2EncoderRotationCard.Visibility = turn ? Visibility.Visible : Visibility.Collapsed;
         if (turn && !_v2EncoderRotationExpanded) SetV2EncoderRotationExpanded(true);
-        if (_v2ActionPicker != null) _v2ActionPicker.Visibility = turn ? Visibility.Collapsed : Visibility.Visible;
+        if (_v2ActionPicker != null) _v2ActionPicker.Visibility = turn || _v2NoOptions?.Visibility == Visibility.Visible ? Visibility.Collapsed : Visibility.Visible;
     }
 
     private void AddV2BarGesture(string label, bool on, Action onClick)
@@ -858,7 +972,8 @@ public partial class ButtonsView
         }
         if (button == null || _v2CommandBar == null || GetGestureAction(button) is not ("macro" or "macro_hold"))
         {
-            ToggleV2SidePanel(2);
+            // The orange next step only ever opens: the panel may already be showing it.
+            if (!_v2SidePanelOpen || _v2RightTabIndex != 2 || V2MissingSetup(button, _v2Gesture) == null) ToggleV2SidePanel(2);
             return;
         }
         if (KeyCaptureDialog.Capture(_v2CommandBar, GetGestureMacroKeys(button)) is { } keys) SaveV2Keys(button, keys);
@@ -912,6 +1027,11 @@ public partial class ButtonsView
         {
             if (string.IsNullOrEmpty(space) && gesture != V2Gesture.Tap) space = button.FolderName;
             return $"Open {(string.IsNullOrEmpty(space) ? "Home" : space)}";
+        }
+        if (action == "group_toggle")
+        {
+            string? group = gesture switch { V2Gesture.Double => button.DoublePressPath, V2Gesture.Hold => button.HoldPath, _ => button.Path };
+            if (!string.IsNullOrWhiteSpace(group)) return $"{group} on / off";
         }
         string text = gesture == V2Gesture.Tap ? GetStreamActionDisplay(button) : GetStreamActionDisplay(action);
         return text.StartsWith("SC: ", StringComparison.Ordinal) ? text[4..] : text;
@@ -1072,6 +1192,7 @@ public partial class ButtonsView
                 ChooseV2Action(item.Value);
                 break;
         }
+        if (_v2SidePanelOpen) ShowV2PanelFace(V2PanelFaceForSelection()); // follow the new action
     }
 
     private void ChooseV2KnobTarget(string target)
