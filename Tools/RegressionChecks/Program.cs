@@ -651,6 +651,12 @@ using (var obsRgb = new RgbController())
           && (string)derive.Invoke(null, new object?[] { "govee_toggle", "cloud:AA:BB" })! == "govee_on:cloud:AA:BB"
           && (string)derive.Invoke(null, new object?[] { "corsair_toggle", null })! == "corsair_on",
         "Effect, Govee light and Corsair keys get a live state for what they control");
+    var help = (string)provider.GetMethod("BuildTrackableActionsHelp")!.Invoke(null, new object?[]
+    {
+        new[] { ("Mute Volume", "mute_master"), ("Mute Mic", "mute_mic"), ("Mute App", "mute_program"),
+                ("Discord: Toggle Mute", "discord_toggle_mute"), ("Discord: Leave Voice", "discord_leave_voice") }
+    })!;
+    Check(help == "Mute Volume, Mute Mic\nDiscord: Toggle Mute", "The Dynamic help lists only actions with an on/off state");
     var fxKey = new StreamControllerDisplayKeyConfig { DisplayType = DisplayKeyType.DynamicState, DynamicStateSource = "room_effect:Ocean" };
     sync.Invoke(null, new object?[] { fxKey, new ButtonConfig { Action = "room_effect", Path = "Aurora" } });
     Check(fxKey.DynamicStateSource == "room_effect:Aurora", "Changing a key's effect moves its glow to the new effect");

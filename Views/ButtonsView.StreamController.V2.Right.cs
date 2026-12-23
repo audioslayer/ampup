@@ -833,13 +833,7 @@ public partial class ButtonsView
                     var derived = DynamicKeyStateProvider.DeriveSourceFromAction(value);
                     if (key.DynamicStateSource != derived)
                         key.DynamicStateSource = derived;
-                    if (_scDynamicSourceLabel != null)
-                    {
-                        string lbl = DynamicKeyStateProvider.GetSourceLabel(derived);
-                        _scDynamicSourceLabel.Text = string.IsNullOrEmpty(lbl)
-                            ? "No source — pick an action with a trackable state"
-                            : $"Auto: {lbl}";
-                    }
+                    UpdateDynamicSourceLabel(derived);
                 }
             }
 

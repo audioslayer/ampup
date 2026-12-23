@@ -22,9 +22,10 @@ namespace AmpUp.Views;
 /// </summary>
 public partial class ButtonsView
 {
-    // Which encoder index is the large knob. N3Controller reports encoders 0-2 by HID code;
-    // encoder 0 (codes 0x90/0x91) is treated as the big top-right knob.
-    private const int V2BigKnobEncoder = 0;
+    // Which encoder index is the large knob. N3Controller numbers encoders left to right:
+    // 0 = bottom-left (0x90/0x91), 1 = large top knob (0x50/0x51), 2 = bottom-right (0x60/0x61).
+    // Same on every N3 variant (see opendeck-akp03 inputs.rs).
+    private const int V2BigKnobEncoder = 1;
 
     // Canvas geometry. The body keeps the real 129 x 78 mm proportions (≈1.65 : 1).
     private const double BpCanvasW = 860, BpCanvasH = 610;

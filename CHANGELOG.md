@@ -10,7 +10,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Added
 - Discord: Join Voice Channel button action (tester preview). Enter the voice channel ID in the action path (Discord Developer Mode > right-click the channel > Copy Channel ID).
-- Support for the Mirabox / VSDinside N3E Stream Dock (VID 0x6603, PID 0x1003); it uses the same layout and protocol as the N3. Untested on real hardware, reported in #34.
+- Support for the Mirabox / VSDinside N3E Stream Dock (VID 0x6603, PID 0x1003); it uses the same layout and protocol as the N3. Confirmed working on real hardware by the reporter of #34.
 
 ### Changed
 - Room **Music Reactive** is rebuilt. It now detects kicks, snares and hats separately and makes the selected room effect dance, instead of only raising and lowering brightness. Pick a style: **Bass Flash** (the whole room flashes on each bass hit and ignores everything else), **Groove** (kicks punch the room, snares ripple outward, hats sparkle) or **Waves** (a dark room with kicks rolling outward). **Multicolor** fills the room with a moving spread of colors, or keep the effect's own colors. Sensitivity sets how hard beats hit and Speed sets how fast everything moves and fades. It adjusts itself to quiet and loud music, lets vocals lead in Groove when there is no kick drum, and relaxes to a calm version of the effect when the music stops.
@@ -21,6 +21,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Fixed
 - iCUE: changing a fan type or count in iCUE is picked up within a few seconds. Before, the new lights stayed dark until AmpUp was restarted.
+- N3: the device drawing had the large knob and the bottom-left knob swapped. Existing knob assignments still work the same; they now show on the right knob (#34).
+- N3 Multi-Action: steps that target a device (Mute Device, Mute Input Device, Mute Mic, Set Output, Set Input) have a device dropdown (#34).
+- N3 Multi-Action: editing steps on a key inside a Space works; before, it looked for the key on Home.
+- N3 Dynamic keys: a "?" next to State Source lists the actions that have an on/off state (#34).
 - N3: a keep-alive message could land in the middle of a key image and freeze the N3 until it was unplugged.
 - N3: a frozen N3 no longer flips between connected and disconnected; it stays disconnected, and the log says to replug it.
 - Govee lights that only work through the cloud (such as the DreamView G1S Pro) are no longer treated as off at startup. Settings reloads were cutting off the status request, which logged "Cannot access a disposed object".

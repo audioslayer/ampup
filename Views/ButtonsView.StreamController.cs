@@ -678,7 +678,14 @@ public partial class ButtonsView
 
         // Dynamic-type editors
         _scDynamicPanel = new StackPanel { Visibility = Visibility.Collapsed };
-        _scDynamicPanel.Children.Add(MakeEditorLabel("STATE SOURCE"));
+        var stateSourceHeader = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 4) };
+        var stateSourceLabel = MakeEditorLabel("STATE SOURCE");
+        stateSourceLabel.Margin = new Thickness(0, 0, 4, 0);
+        stateSourceLabel.VerticalAlignment = VerticalAlignment.Center;
+        stateSourceHeader.Children.Add(stateSourceLabel);
+        stateSourceHeader.Children.Add(UiKit.HelpTip(
+            DynamicKeyStateProvider.BuildTrackableActionsHelp(Actions), "Actions with an on/off state"));
+        _scDynamicPanel.Children.Add(stateSourceHeader);
         _scDynamicSourceLabel = new TextBlock
         {
             Text = "No source — pick an action",
@@ -1016,13 +1023,7 @@ public partial class ButtonsView
                 var derived = DynamicKeyStateProvider.DeriveSourceFromAction(_scActionPicker?.SelectedValue);
                 if (key.DynamicStateSource != derived)
                     key.DynamicStateSource = derived;
-                if (_scDynamicSourceLabel != null)
-                {
-                    string lbl = DynamicKeyStateProvider.GetSourceLabel(derived);
-                    _scDynamicSourceLabel.Text = string.IsNullOrEmpty(lbl)
-                        ? "No source — pick an action with a trackable state"
-                        : $"Auto: {lbl}";
-                }
+                UpdateDynamicSourceLabel(derived);
             }
             UpdateStreamControllerActionVisibility();
             QueueSave();
@@ -1406,6 +1407,15 @@ public partial class ButtonsView
             Foreground = FindBrush("TextDimBrush")
         });
         return stack;
+    }
+
+    private void UpdateDynamicSourceLabel(string source)
+    {
+        if (_scDynamicSourceLabel == null) return;
+        string label = DynamicKeyStateProvider.GetSourceLabel(source);
+        _scDynamicSourceLabel.Text = string.IsNullOrEmpty(label)
+            ? "No source: this key's action has no on/off state. Hover the ? for actions that do."
+            : $"Auto: {label}";
     }
 
     private TextBlock MakeEditorLabel(string text)
@@ -2663,14 +2673,7 @@ public partial class ButtonsView
             BuildHardwareLabelColorSwatches();
             if (_scClockFormatBox != null)
                 _scClockFormatBox.Text = string.IsNullOrWhiteSpace(key.ClockFormat) ? "HH:mm" : key.ClockFormat;
-            if (_scDynamicSourceLabel != null)
-            {
-                string src = key.DynamicStateSource ?? "";
-                string label = DynamicKeyStateProvider.GetSourceLabel(src);
-                _scDynamicSourceLabel.Text = string.IsNullOrEmpty(label)
-                    ? "No source — pick an action with a trackable state"
-                    : $"Auto: {label}";
-            }
+            UpdateDynamicSourceLabel(key.DynamicStateSource ?? "");
             if (_scDynamicActiveIconBox != null)
                 _scDynamicActiveIconBox.Text = string.IsNullOrWhiteSpace(key.DynamicStateActiveIcon) ? "No active icon" : key.DynamicStateActiveIcon;
             if (_scDynamicActiveTitleBox != null)
@@ -4309,11 +4312,17 @@ public partial class ButtonsView
         return panel;
     }
 
+    // Keys inside a Space live in that Space's own list, not in N3.Buttons.
     private ButtonConfig? GetSelectedStreamButton()
+        => GetOwningButtonList().FirstOrDefault(b => b.Idx == _scSelectedButtonIdx);
+
+    /// <summary>Which devices a multi-action step can target: true = outputs, false = inputs, null = no device.</summary>
+    private static bool? GetStepDeviceDirection(string? action) => action switch
     {
-        if (_config == null) return null;
-        return _config.N3.Buttons.FirstOrDefault(b => b.Idx == _scSelectedButtonIdx);
-    }
+        "mute_device" or "select_output" => true,
+        "mute_input_device" or "select_input" or "mute_mic" => false,
+        _ => null,
+    };
 
     private void AddMultiActionStep()
     {
@@ -4554,9 +4563,33 @@ public partial class ButtonsView
         };
         macroPanel.Children.Add(KeyCaptureDialog.MakeRecorder(macroBox));
 
+        var devicePanel = new StackPanel { Margin = new Thickness(0, 6, 0, 0) };
+        devicePanel.Children.Add(MakeEditorLabel("DEVICE"));
+        var devicePicker = new ListPicker();
+        devicePicker.SelectionChanged += (_, _) =>
+        {
+            if (_loading) return;
+            var btn = GetSelectedStreamButton();
+            if (btn == null || idx >= btn.ActionSequence.Count) return;
+            btn.ActionSequence[idx].DeviceId = GetSelectedDeviceId(devicePicker);
+            QueueSave();
+        };
+        devicePanel.Children.Add(devicePicker);
+
         void RefreshOptionalRows()
         {
             var currentAction = actionPicker.SelectedValue;
+            var deviceDirection = GetStepDeviceDirection(currentAction);
+            devicePanel.Visibility = deviceDirection.HasValue ? Visibility.Visible : Visibility.Collapsed;
+            if (deviceDirection.HasValue)
+            {
+                PopulateDevicePicker(devicePicker, deviceDirection);
+                bool isMuteMic = currentAction == "mute_mic";
+                if (isMuteMic) devicePicker.AddItem("Default microphone", "default");
+                // Look the step up again: a config reload replaces the step objects.
+                string deviceId = GetSelectedStreamButton()?.ActionSequence.ElementAtOrDefault(idx)?.DeviceId ?? "";
+                SelectDevicePicker(devicePicker, isMuteMic && deviceId.Length == 0 ? "default" : deviceId);
+            }
             pathPanel.Visibility = MultiActionStepPathActions.Contains(currentAction) ? Visibility.Visible : Visibility.Collapsed;
             pathLabel.Text = currentAction switch
             {
@@ -4585,7 +4618,13 @@ public partial class ButtonsView
             if (_loading) return;
             var btn = GetSelectedStreamButton();
             if (btn == null || idx >= btn.ActionSequence.Count) return;
-            btn.ActionSequence[idx].Action = actionPicker.SelectedValue;
+            var newAction = actionPicker.SelectedValue;
+            // Don't carry an output device over to an input action (or the other way round).
+            var liveStep = btn.ActionSequence[idx];
+            if (GetStepDeviceDirection(newAction) != GetStepDeviceDirection(liveStep.Action)
+                || (liveStep.DeviceId == "default" && newAction != "mute_mic"))
+                liveStep.DeviceId = "";
+            liveStep.Action = newAction;
             RefreshOptionalRows();
             QueueSave();
         };
@@ -4593,6 +4632,7 @@ public partial class ButtonsView
         actionStack.Children.Add(actionPicker);
         actionStack.Children.Add(pathPanel);
         actionStack.Children.Add(macroPanel);
+        actionStack.Children.Add(devicePanel);
 
         Grid.SetColumn(actionStack, 1);
         delayActionGrid.Children.Add(actionStack);

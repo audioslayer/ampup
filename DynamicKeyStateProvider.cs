@@ -301,6 +301,20 @@ internal static class DynamicKeyStateProvider
         }
     }
 
+    /// <summary>
+    /// Help text listing the actions a Dynamic key can follow, one line per group
+    /// ("Discord: Toggle Mute, ..."). Built from <see cref="DeriveSourceFromAction"/> so it stays right.
+    /// </summary>
+    public static string BuildTrackableActionsHelp(IEnumerable<(string Display, string Value)> actions)
+    {
+        var lines = actions
+            .Where(a => DeriveSourceFromAction(a.Value).Length > 0)
+            .Select(a => a.Display.Split(": ", 2))
+            .GroupBy(p => p.Length == 2 ? p[0] : "", p => p[^1])
+            .Select(g => (g.Key.Length > 0 ? g.Key + ": " : "") + string.Join(", ", g));
+        return string.Join("\n", lines);
+    }
+
     /// <summary>Human label for a source key, or empty string if unknown.</summary>
     public static string GetSourceLabel(string source)
     {
