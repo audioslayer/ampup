@@ -933,12 +933,12 @@ public partial class RoomView : UserControl
         {
             var accent = Color.FromRgb(0xFF, 0x40, 0x81);
             var modes = new[] {
-                (VuFillMode.Classic,  "Voice Glow", "Vocal flashes ripple through the selected room colors"),
-                (VuFillMode.Split,    "Mirror EQ",  "A mirrored full-spectrum equalizer with peak sparkle"),
-                (VuFillMode.Rainfall, "Beat Rain",  "Transient-triggered color rain with layered trails"),
-                (VuFillMode.Pulse,    "Bass Bloom", "Bass hits bloom outward from the center of the room"),
-                (VuFillMode.Spectrum, "Prism EQ",   "Fifteen independent frequency bands paint the room"),
-                (VuFillMode.Drip,     "Gravimeter", "A gravity-driven volume column with a falling peak dot"),
+                (VuFillMode.Classic,  "Voice Glow", "The whole room glows when someone sings or talks"),
+                (VuFillMode.Split,    "Mirror EQ",  "Music bars: bass in the middle, high notes at both ends"),
+                (VuFillMode.Rainfall, "Beat Rain",  "Every beat drops a color that falls through the room"),
+                (VuFillMode.Pulse,    "Bass Bloom", "Every beat sends a wave out from the middle of the room"),
+                (VuFillMode.Spectrum, "Prism EQ",   "Music bars: bass at one end, high notes at the other"),
+                (VuFillMode.Drip,     "Gravimeter", "The room fills up with the beat, and a dot falls from the top"),
             };
             var tileWrap = new WrapPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 4) };
             foreach (var (mode, label, tip) in modes)
@@ -963,15 +963,20 @@ public partial class RoomView : UserControl
                 });
                 tileWrap.Children.Add(tile);
             }
-            container.Children.Add(MakeSectionCard("VU FILL MODE", tileWrap));
-            container.Children.Add(BuildMusicColorCard("VU FILL COLORS", accent,
-                _config.Ambience.VuMultiColor, multi => _config!.Ambience.VuMultiColor = multi));
-            container.Children.Add(MakeSectionCard("VU VISUALIZER TUNING", BuildVuTuningPanel(accent)));
+            // One card: what it looks like on top, how it reacts below
+            var looks = new WrapPanel();
+            looks.Children.Add(MakeVuCell("MODE", string.Join("\n", modes.Select(m => $"{m.Item2}: {m.Item3}.")), tileWrap));
+            looks.Children.Add(MakeVuCell("COLORS", null, BuildMusicColorTiles(accent,
+                _config.Ambience.VuMultiColor, multi => _config!.Ambience.VuMultiColor = multi)));
+            container.Children.Add(MakeSectionCard("VU FILL", looks, BuildVuOptionsPanel(accent)));
         }
     }
 
     /// <summary>Multicolor / Effect colors choice for Music Reactive and VU Fill.</summary>
     private Border BuildMusicColorCard(string title, Color accent, bool multiColor, Action<bool> set)
+        => MakeSectionCard(title, BuildMusicColorTiles(accent, multiColor, set));
+
+    private WrapPanel BuildMusicColorTiles(Color accent, bool multiColor, Action<bool> set)
     {
         var wrap = new WrapPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 4) };
         foreach (var (multi, label, effect, tip) in new[] {
@@ -986,7 +991,7 @@ public partial class RoomView : UserControl
                 QueueSave(); RefreshToggleRow();
             }));
         }
-        return MakeSectionCard(title, wrap);
+        return wrap;
     }
 
     /// <summary>Small preview tile for picking a VU Fill mode or Music Reactive style.</summary>
@@ -1042,142 +1047,56 @@ public partial class RoomView : UserControl
         return tile;
     }
 
-    private UIElement BuildVuTuningPanel(Color accent)
+    /// <summary>Label (with an optional "?") above a control in the VU Fill card.</summary>
+    private StackPanel MakeVuCell(string title, string? help, UIElement content)
     {
-        if (_config == null) return new Border();
-
-        var root = new StackPanel();
-        var rangeLabel = new TextBlock
+        var header = new StackPanel { Orientation = Orientation.Horizontal, Height = 20, Margin = new Thickness(2, 0, 0, 3) };
+        header.Children.Add(new TextBlock
         {
+            Text = title,
             FontSize = 12,
+            FontWeight = FontWeights.SemiBold,
             Foreground = FindBrush("TextSecBrush"),
-            Margin = new Thickness(2, 0, 0, 7),
-        };
-        VuFillMode mode = _config.Ambience.VuFillMode;
-        bool classicVoiceMode = mode == VuFillMode.Classic;
-        bool fullSpectrumMode = mode is VuFillMode.Split or VuFillMode.Spectrum;
-        bool usesBeatBand = mode is VuFillMode.Rainfall or VuFillMode.Pulse or VuFillMode.Drip;
-        void UpdateRangeLabel()
-        {
-            if (_config == null) return;
-            if (classicVoiceMode)
-            {
-                rangeLabel.Text = "Voice Glow follows vocals from 250–6,000 Hz and flashes across the whole room";
-                return;
-            }
-            if (fullSpectrumMode)
-            {
-                rangeLabel.Text = "Live 15-band spectrum from 40 Hz–16 kHz  •  each frequency moves independently";
-                return;
-            }
-            int half = _config.Ambience.VuBeatWidthHz / 2;
-            int low = Math.Max(20, _config.Ambience.VuBeatFrequencyHz - half);
-            int high = _config.Ambience.VuBeatFrequencyHz + half;
-            rangeLabel.Text = $"Listening for beats from {low:N0}–{high:N0} Hz  •  drag vertically or use the mouse wheel";
-        }
-        UpdateRangeLabel();
-        root.Children.Add(rangeLabel);
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(0, 0, 4, 0),
+        });
+        if (help != null) header.Children.Add(UiKit.HelpTip(help));
 
-        var dials = new WrapPanel { Orientation = Orientation.Horizontal };
-        root.Children.Add(dials);
+        var cell = new StackPanel { Margin = new Thickness(0, 0, 28, 10) };
+        cell.Children.Add(header);
+        cell.Children.Add(content);
+        return cell;
+    }
 
-        void AddDial(
-            string label, double minimum, double maximum, double value, double step,
-            string suffix, string tip, Action<int> changed)
+    /// <summary>How the current VU Fill mode reacts, as named choices (see <see cref="AmpUp.Core.Engine.VuFillOptions"/>).</summary>
+    private WrapPanel BuildVuOptionsPanel(Color accent)
+    {
+        var panel = new WrapPanel();
+        if (_config == null) return panel;
+
+        foreach (var option in AmpUp.Core.Engine.VuFillOptions.For(_config.Ambience.VuFillMode))
         {
-            var dial = new Controls.TuningDialControl
+            var picker = new SegmentedControl { AccentColor = accent, HorizontalAlignment = HorizontalAlignment.Left };
+            foreach (var (name, values) in option.Choices) picker.AddSegment(name, values);
+            int selected = option.IndexOf(_config.Ambience);
+            string help = option.Help;
+            if (selected < 0)
             {
-                Minimum = minimum,
-                Maximum = maximum,
-                Value = Math.Clamp(value, minimum, maximum),
-                Step = step,
-                Suffix = suffix,
-                AccentColor = accent,
-                Width = 68,
-                Height = 68,
-                HorizontalAlignment = HorizontalAlignment.Center,
-                ToolTip = tip,
-            };
-            dial.ValueChanged += (_, _) =>
+                // Tuned with the old dials: keep those values until the user picks something else
+                selected = option.Choices.Length;
+                picker.AddSegment("Custom", option.Get(_config.Ambience));
+                help += "\nCustom: the values you set before.";
+            }
+            picker.SelectedIndex = selected;
+            picker.SelectionChanged += (_, _) =>
             {
-                if (_loading || _config == null) return;
-                changed((int)Math.Round(dial.Value));
-                UpdateRangeLabel();
+                if (_loading || _config == null || picker.SelectedTag is not int[] values) return;
+                option.Set(_config.Ambience, values);
                 QueueSave();
             };
-
-            var cell = new StackPanel
-            {
-                Width = 96,
-                Margin = new Thickness(2, 0, 4, 7),
-                ToolTip = tip,
-            };
-            cell.Children.Add(new TextBlock
-            {
-                Text = label,
-                FontSize = 12,
-                FontWeight = FontWeights.SemiBold,
-                Foreground = FindBrush("TextSecBrush"),
-                HorizontalAlignment = HorizontalAlignment.Center,
-                Margin = new Thickness(0, 0, 0, 2),
-            });
-            cell.Children.Add(dial);
-            dials.Children.Add(cell);
+            panel.Children.Add(MakeVuCell(option.Title, help, picker));
         }
-
-        var ambience = _config.Ambience;
-        if (usesBeatBand)
-        {
-            AddDial("BEAT FREQ", 30, 500, ambience.VuBeatFrequencyHz, 5, "Hz",
-                "Center frequency that drives transient peaks and bass movement",
-                value => ambience.VuBeatFrequencyHz = value);
-            AddDial("BAND WIDTH", 20, 500, ambience.VuBeatWidthHz, 10, "Hz",
-                "Width of the frequency window around Beat Freq",
-                value => ambience.VuBeatWidthHz = value);
-        }
-        AddDial(classicVoiceMode ? "VOICE GATE" : "NOISE GATE", 0, 60, ambience.VuBeatGate, 1, "%",
-            classicVoiceMode
-                ? "Ignore quiet vocal-range energy below this level"
-                : "Ignore background energy below this level",
-            value => ambience.VuBeatGate = value);
-        AddDial("ATTACK", 0, 200, ambience.VuAttackMs, 5, "ms",
-            "How quickly lights jump up when a beat arrives; lower is snappier",
-            value => ambience.VuAttackMs = value);
-        AddDial("RELEASE", 40, 800, ambience.VuReleaseMs, 10, "ms",
-            "How long the room takes to fade after a beat",
-            value => ambience.VuReleaseMs = value);
-        if (ambience.VuFillMode == VuFillMode.Rainfall)
-        {
-            AddDial("RAIN DENSITY", 1, 5, ambience.VuDropDensity, 1, "",
-                "How many layered droplets strong transients launch",
-                value => ambience.VuDropDensity = value);
-            AddDial("TRAIL", 10, 100, ambience.VuTrailLength, 1, "%",
-                "How long each colored droplet glows while falling",
-                value => ambience.VuTrailLength = value);
-            AddDial("BEAT FLASH", 0, 100, ambience.VuBeatFlash, 1, "%",
-                "Strength of the full-room multicolor flash on each detected beat",
-                value => ambience.VuBeatFlash = value);
-        }
-        else if (ambience.VuFillMode == VuFillMode.Drip)
-        {
-            AddDial("GRAVITY", 1, 5, ambience.VuDropDensity, 1, "",
-                "How quickly the floating peak dot falls after a hit",
-                value => ambience.VuDropDensity = value);
-            AddDial("PEAK HOLD", 10, 100, ambience.VuTrailLength, 1, "%",
-                "How long the peak dot hangs before gravity pulls it down",
-                value => ambience.VuTrailLength = value);
-            AddDial("SPARK", 0, 100, ambience.VuBeatFlash, 1, "%",
-                "White-hot sparkle added to transient peaks",
-                value => ambience.VuBeatFlash = value);
-        }
-        else if (ambience.VuFillMode == VuFillMode.Pulse)
-        {
-            AddDial("BLOOM", 0, 100, ambience.VuBeatFlash, 1, "%",
-                "Strength of the center-out wave launched by each hit",
-                value => ambience.VuBeatFlash = value);
-        }
-
-        return root;
+        return panel;
     }
 
     // Tab index: 0=Favorites, 1=Static, 2=Animated, 3=Reactive, 4=Scenes, 5=Temperature

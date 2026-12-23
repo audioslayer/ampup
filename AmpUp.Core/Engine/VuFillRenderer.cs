@@ -189,7 +189,8 @@ public sealed class VuFillRenderer
         else
         {
             float hold = cfg.VuTrailLength / 100f;
-            _peakVelocity += (6f + cfg.VuDropDensity * 3.75f) * (1.15f - hold * 0.75f) * tempo * dt;
+            float gravity = 17.25f * MathF.Pow(Math.Clamp(cfg.VuDropDensity, 1, 5) / 3f, 1.6f);
+            _peakVelocity += gravity * (1.15f - hold * 0.75f) * tempo * dt;
             _peakDot = Math.Max(column, _peakDot - _peakVelocity * dt);
         }
 

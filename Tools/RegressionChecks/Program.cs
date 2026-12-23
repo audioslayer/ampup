@@ -241,7 +241,7 @@ foreach (var style in new[] { MusicReactiveStyle.Groove, MusicReactiveStyle.Bass
 }
 
 // VU Fill: same 120 BPM track, real-time order, every mode
-static (float Dark, float Bright, float Average, float After) Fill(VuFillMode mode, Action<AmbienceConfig>? tune = null,
+static (float Dark, float Bright, float Average, float After, float Top) Fill(VuFillMode mode, Action<AmbienceConfig>? tune = null,
     int speed = 50, int frameMs = 30)
 {
     var ambience = new AmbienceConfig { VuFillMode = mode };
@@ -254,7 +254,7 @@ static (float Dark, float Bright, float Average, float After) Fill(VuFillMode mo
     var track = BeatTrack(48000, 0.25f, kicks: true);
     var bars = new float[15];
     int block = 48 * frameMs;
-    float dark = 255, bright = 0, sum = 0;
+    float dark = 255, bright = 0, sum = 0, top = 0;
     int frames = 0;
     byte[] Draw(BeatSnapshot beat) => fill.Render(source, beat, bars, ambience, speed, _ => (255, 0, 0), frameMs / 1000f);
     for (int pos = 0; pos + block <= track.Length; pos += block)
@@ -262,8 +262,10 @@ static (float Dark, float Bright, float Average, float After) Fill(VuFillMode mo
         tracker.Process(track.AsSpan(pos, block));
         // Stand-in for the FFT: every band jumps on the kick and dies away
         for (int i = 0; i < 15; i++) bars[i] = 0.05f + 0.5f * MathF.Exp(-(pos / 48000f % 0.5f) / 0.1f);
-        float level = (float)Draw(tracker.Read()).Average(x => x);
+        var drawn = Draw(tracker.Read());
+        float level = (float)drawn.Average(x => x);
         if (pos < 48000 * 2) continue;
+        top += Array.FindLastIndex(drawn, x => x > 100) / 3f; // highest lit LED
         dark = Math.Min(dark, level);
         bright = Math.Max(bright, level);
         sum += level;
@@ -272,7 +274,7 @@ static (float Dark, float Bright, float Average, float After) Fill(VuFillMode mo
     byte[] after = Array.Empty<byte>();
     // Audio stopped: the spectrum keeps its last values, as the real capture does
     for (int i = 0; i < 5000 / frameMs; i++) after = Draw(default);
-    return (dark, bright, sum / frames, (float)after.Average(x => x));
+    return (dark, bright, sum / frames, (float)after.Average(x => x), top / frames);
 }
 foreach (var mode in Enum.GetValues<VuFillMode>().Where(m => m != VuFillMode.Classic))
 {
@@ -287,10 +289,30 @@ foreach (var mode in Enum.GetValues<VuFillMode>().Where(m => m != VuFillMode.Cla
 }
 var quickRelease = Fill(VuFillMode.Drip, a => a.VuReleaseMs = 60);
 var longRelease = Fill(VuFillMode.Drip, a => a.VuReleaseMs = 600);
-Check(longRelease.Average > quickRelease.Average * 1.3f, $"Gravimeter uses the Release dial (60 ms: {quickRelease.Average:F0}, 600 ms: {longRelease.Average:F0})");
+Check(longRelease.Average > quickRelease.Average * 1.3f, $"Gravimeter uses the release time (60 ms: {quickRelease.Average:F0}, 600 ms: {longRelease.Average:F0})");
 var quickAttack = Fill(VuFillMode.Drip, a => a.VuAttackMs = 0);
 var slowAttack = Fill(VuFillMode.Drip, a => a.VuAttackMs = 200);
-Check(quickAttack.Bright > slowAttack.Bright * 1.2f, $"Gravimeter uses the Attack dial (0 ms: {quickAttack.Bright:F0}, 200 ms: {slowAttack.Bright:F0})");
+Check(quickAttack.Bright > slowAttack.Bright * 1.2f, $"Gravimeter uses the attack time (0 ms: {quickAttack.Bright:F0}, 200 ms: {slowAttack.Bright:F0})");
+
+// The named choices on the Room page
+var sameLook = new List<string>();
+foreach (var mode in Enum.GetValues<VuFillMode>())
+    foreach (var option in VuFillOptions.For(mode))
+    {
+        var cfg = new AmbienceConfig { VuFillMode = mode };
+        Check(option.IndexOf(cfg) >= 0, $"VU Fill {mode} {option.Title}: the default is one of the choices");
+        Check(option.Choices.Select((c, i) => { option.Set(cfg, c.Values); return option.IndexOf(cfg) == i; }).All(x => x),
+            $"VU Fill {mode} {option.Title}: every choice is remembered");
+        if (mode == VuFillMode.Classic || option.Title == "REACTS TO") continue; // the test track is only a kick drum
+        var looks = option.Choices.Select(c => Fill(mode, a => option.Set(a, c.Values))).ToArray();
+        for (int i = 1; i < looks.Length; i++)
+            if (MathF.Abs(looks[i].Average - looks[i - 1].Average) + MathF.Abs(looks[i].Bright - looks[i - 1].Bright) < 4f
+                && MathF.Abs(looks[i].Top - looks[i - 1].Top) < 0.3f)
+                sameLook.Add($"{mode} {option.Title}: {option.Choices[i - 1].Name} = {option.Choices[i].Name}");
+        Console.WriteLine($"     {mode} {option.Title}: " + string.Join(", ",
+            option.Choices.Zip(looks, (c, l) => $"{c.Name} avg {l.Average:F1} peak {l.Bright:F0} top {l.Top:F1}")));
+    }
+Check(sameLook.Count == 0, "Every VU Fill choice looks different from its neighbor" + string.Concat(sameLook.Select(s => $"\n     {s}")));
 
 // Voice Glow follows vocals, which the kick track above doesn't have
 {
