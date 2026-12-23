@@ -76,6 +76,7 @@ public partial class ButtonsView
                 DragPayload = localIdx,
             };
             tile.OnClick += () => OnV2KeyTileClick(localIdx);
+            tile.OnDoubleClick += () => OnV2KeyTileDoubleClick(localIdx);
             tile.OnRightClick += e => OnV2KeyTileRightClick(tile, localIdx, e);
             tile.OnTileDropped += source => OnV2KeyTileDrop(source, tile);
 
@@ -671,6 +672,28 @@ public partial class ButtonsView
             globalIdx));
     }
 
+    /// <summary>Double-click goes where the key goes: into its Space, or Home for Back and Open Space > Home keys.</summary>
+    private void OnV2KeyTileDoubleClick(int localIdx)
+    {
+        if (IsBackKeyShown && localIdx == 0)
+        {
+            NavigateToFolderInEditor("");
+            return;
+        }
+        int globalIdx = _scCurrentPage * StreamControllerKeysPerPage + localIdx + (IsBackKeyShown ? -1 : 0);
+        var button = GetActiveN3ButtonList().FirstOrDefault(b => b.Idx == StreamControllerDisplayKeyBase + globalIdx);
+        if (GetKeySpaceTarget(button) is string space) NavigateToFolderInEditor(space);
+    }
+
+    /// <summary>The Space a key opens ("" = Home), or null when it opens none, is already there, or the Space no longer exists.</summary>
+    private string? GetKeySpaceTarget(ButtonConfig? button)
+    {
+        if (button?.Action != "open_folder") return null;
+        string target = button.FolderName ?? "";
+        if (target == _scActiveFolder) return null;
+        return target.Length == 0 || _config?.N3.Folders.Any(f => f.Name == target) == true ? target : null;
+    }
+
     private void OnV2KeyTileRightClick(StreamControllerTile tile, int localIdx, MouseButtonEventArgs e)
     {
         if (IsBackKeyShown && localIdx == 0)
@@ -854,7 +877,7 @@ public partial class ButtonsView
                     tile.IsSelected = false;
                     tile.Opacity = 0.85;
                     tile.Cursor = Cursors.Hand;
-                    tile.ToolTip = "Automatic Back key \u2014 right-click to remove.";
+                    tile.ToolTip = "Automatic Back key. Double-click to go Home, right-click to remove.";
                     tile.Refresh();
                     _v2KeyTileStateHash[i] = backHash;
                 }
@@ -901,15 +924,18 @@ public partial class ButtonsView
                 hardwareStateHash = $"{visualKey.HardwareMetricSource}|{visualKey.HardwareMetricLabel}|{visualKey.HardwareMetricLabelSize}|{visualKey.HardwareMetricLabelColor}|{visualKey.HardwareMetricLayout}|{visualKey.HardwareGaugeMax}|{visualKey.HardwareGaugeColorByValue}|{metricInfo?.Label}|{metricInfo?.ValueText}|{metricInfo?.IsAvailable}|{(int)((metricInfo?.GaugeFraction ?? 0f) * 100)}";
             }
 
+            string? spaceTarget = GetKeySpaceTarget(button);
+
             // Compose a hash from fields the tile actually renders — skip
             // CreateHardwarePreview + tile.Refresh() when nothing changed.
-            string hash = $"{key.Title}|{key.ImagePath}|{key.PresetIconKind}|{key.TextPosition}|{key.TextSize}|{key.TextColor}|{key.IconColor}|{key.FontFamily}|{key.Brightness}|{key.BackgroundColor}|{key.AccentColor}|{key.DisplayType}|{key.ClockFormat}|{key.DynamicStateSource}|{key.DynamicStateActiveIcon}|{key.DynamicStateActiveTitle}|{key.DynamicStateInactiveBrightness}|{key.DynamicStateDimWhenActive}|{key.DynamicStateGlowColor}|{key.SpotifyAlbumArtLayout}|{key.HardwareMetricSource}|{key.HardwareMetricLabel}|{key.HardwareMetricLabelSize}|{key.HardwareMetricLabelColor}|{key.HardwareMetricLayout}|{spotifyStateHash}|{hardwareStateHash}|{dynamicActive}|{button?.Action}|{isSelected}";
+            string hash = $"{key.Title}|{key.ImagePath}|{key.PresetIconKind}|{key.TextPosition}|{key.TextSize}|{key.TextColor}|{key.IconColor}|{key.FontFamily}|{key.Brightness}|{key.BackgroundColor}|{key.AccentColor}|{key.DisplayType}|{key.ClockFormat}|{key.DynamicStateSource}|{key.DynamicStateActiveIcon}|{key.DynamicStateActiveTitle}|{key.DynamicStateInactiveBrightness}|{key.DynamicStateDimWhenActive}|{key.DynamicStateGlowColor}|{key.SpotifyAlbumArtLayout}|{key.HardwareMetricSource}|{key.HardwareMetricLabel}|{key.HardwareMetricLabelSize}|{key.HardwareMetricLabelColor}|{key.HardwareMetricLayout}|{spotifyStateHash}|{hardwareStateHash}|{dynamicActive}|{button?.Action}|{spaceTarget}|{isSelected}";
             if (_v2KeyTileStateHash.TryGetValue(i, out var lastHash) && lastHash == hash)
                 continue;
 
             tile.Opacity = 1.0;
             tile.Cursor = Cursors.Hand;
-            tile.ToolTip = null;
+            tile.ToolTip = spaceTarget == null ? null
+                : $"Double-click to open {(spaceTarget.Length > 0 ? spaceTarget : "Home")}";
             if (spotifySpanMaster != null)
             {
                 tile.PreviewImage = StreamControllerDisplayRenderer.CreateSpotifyAlbumArtTilePreview(

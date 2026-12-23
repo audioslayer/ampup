@@ -77,6 +77,9 @@ public class StreamControllerTile : Border
     /// </summary>
     public object? DragPayload { get; set; }
 
+    /// <summary>Raised on the second click of a double-click, after OnClick for the first.</summary>
+    public event Action? OnDoubleClick;
+
     /// <summary>
     /// Gate to disable drag-and-drop per-instance — the folder "Back"
     /// slot, side buttons, and encoders opt out.
@@ -87,6 +90,7 @@ public class StreamControllerTile : Border
     private bool _isHovered;
     private Point _dragStart;
     private bool _dragArmed;
+    private bool _isDoubleClick;
     private bool _dragHover;
     private Image? _animatedPreviewImage;
     private bool _themeEventsSubscribed;
@@ -129,6 +133,7 @@ public class StreamControllerTile : Border
 
         MouseLeftButtonDown += (_, e) =>
         {
+            _isDoubleClick = e.ClickCount == 2;
             if (!AllowDragDrop) return;
             _dragStart = e.GetPosition(this);
             _dragArmed = true;
@@ -149,7 +154,10 @@ public class StreamControllerTile : Border
         MouseLeftButtonUp += (_, e) =>
         {
             _dragArmed = false;
-            OnClick?.Invoke();
+            // The first click of a double-click has already raised OnClick
+            if (_isDoubleClick && OnDoubleClick != null) OnDoubleClick();
+            else OnClick?.Invoke();
+            _isDoubleClick = false;
             e.Handled = true;
         };
         MouseRightButtonUp += (_, e) =>
