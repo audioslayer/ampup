@@ -308,6 +308,20 @@ public class GridPicker : System.Windows.Controls.Border
 
     public int ItemCount => _items.Count;
 
+    /// <summary>The fixed, selectable items with their category, for hosts that show them in a <see cref="CatalogPanel"/>.</summary>
+    public List<CatalogItem> GetCatalog()
+    {
+        var list = new List<CatalogItem>();
+        for (int i = 0; i < _items.Count; i++)
+        {
+            var e = _items[i];
+            if (e.Tag is not string tag) continue;
+            string category = _categories.LastOrDefault(c => c.ItemIndex <= i).CategoryName ?? "";
+            list.Add(new CatalogItem(tag, e.Display, e.Subtitle, e.Kind ?? ParseKind(e.Icon), e.IconColor ?? AccentColor, category, e.Icon));
+        }
+        return list;
+    }
+
     public object? GetTagAt(int index) => index >= 0 && index < _items.Count ? _items[index].Tag : null;
 
     /// <summary>Select by tag, with optional sub-tag; the trigger shows displayOverride if provided.</summary>

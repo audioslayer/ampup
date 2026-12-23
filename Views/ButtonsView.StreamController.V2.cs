@@ -38,10 +38,10 @@ public partial class ButtonsView
     private StackPanel? _v2DesignTabContent;
     private StackPanel? _v2SpotifyTabContent;
     private StackPanel? _v2ActionTabContent;
+    private Border? _v2RightTabBar;
     private Border? _v2DesignTab;
     private Border? _v2SpotifyTab;
     private Border? _v2ActionTab;
-    private StackPanel? _v2LeftPanel;
     private StackPanel? _v2PreviewPanel;
     private StackPanel? _v2ActionPanel;
     private StackPanel? _v2ActionFieldsPanel;
@@ -77,20 +77,11 @@ public partial class ButtonsView
     /// </summary>
     public void BuildStreamControllerDesignerV2()
     {
-        // Two-column layout: left = device canvas, right = editor.
         _v2Root = new Grid();
-        _v2Root.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(2, GridUnitType.Star) });
-        _v2Root.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MinWidth = 360 });
 
-        _v2LeftPanel = new StackPanel { Margin = new Thickness(0, 0, 12, 0) };
-        Grid.SetColumn(_v2LeftPanel, 0);
-        _v2Root.Children.Add(_v2LeftPanel);
-
-        // No inner ScrollViewer — the outer page ScrollViewer in
-        // ButtonsView.xaml handles vertical scrolling. A nested ScrollViewer
-        // here grows unbounded inside the outer one and never actually
-        // scrolls, leaving a dead zone over the right pane.
-        var rightStack = new StackPanel { Margin = new Thickness(12, 0, 0, 0) };
+        // The settings of the selected control. Shown in the slide-in side panel,
+        // which scrolls it (see ButtonsView.StreamController.V2.Sheet.cs).
+        var rightStack = new StackPanel();
 
         // _v2PreviewPanel holds the always-visible "Play" header + preview
         // + Choose Icon row. The DESIGN content (display type, title, text
@@ -104,7 +95,7 @@ public partial class ButtonsView
         rightStack.Children.Add(_v2PreviewPanel);
 
         // Tab bar — Material-style underline, matches RoomView tabs.
-        rightStack.Children.Add(BuildV2RightTabBar());
+        rightStack.Children.Add(_v2RightTabBar = BuildV2RightTabBar());
 
         _v2DesignTabContent = new StackPanel();
         _v2SpotifyTabContent = new StackPanel();
@@ -119,14 +110,12 @@ public partial class ButtonsView
         // controls (device dropdown, macro textbox, etc.) attach directly
         // below the SELECTED row instead of floating in a separate card.
 
-        Grid.SetColumn(rightStack, 1);
-        _v2Root.Children.Add(rightStack);
-
-        // Agents fill each region:
         FillV2LeftPanel();
         FillV2PreviewPanel();
         FillV2ActionPanel();
         FillV2ActionFieldsPanel();
+        ComposeV2Page(rightStack);
+        _v2ActionPicker?.UseExternalCatalog(OpenV2SelectionCatalog);
         ApplyV2Styling();
 
         // FillV2PreviewPanel builds _v2CommonFieldsPanel but doesn't parent
@@ -140,6 +129,7 @@ public partial class ButtonsView
             _v2ActionPicker.OptionsHost.Children.Add(_v2ActionFieldsPanel);
 
         ApplyV2RightTabSelection();
+        RefreshV2LeftPanel();
     }
 
     /// <summary>
@@ -169,7 +159,7 @@ public partial class ButtonsView
         row.Children.Add(_v2ActionTab);
 
         // Slim search icon sits inline with the tabs, immediately after
-        // ACTION. Click switches to ACTION and pops the picker's search box.
+        // ACTION. Click opens the action list with the search box focused.
         row.Children.Add(BuildV2RightTabSearchIcon());
 
         host.Child = row;
@@ -215,12 +205,8 @@ public partial class ButtonsView
         };
         btn.MouseLeftButtonUp += (_, e) =>
         {
-            if (_v2RightTabIndex != 2)
-            {
-                _v2RightTabIndex = 2;
-                ApplyV2RightTabSelection();
-            }
-            _v2ActionPicker?.ShowSearch();
+            OpenV2SelectionCatalog();
+            _v2BarSearch?.Focus();
             e.Handled = true;
         };
         return btn;
@@ -230,7 +216,7 @@ public partial class ButtonsView
     {
         var tab = new Border
         {
-            Padding = new Thickness(26, 10, 26, 10),
+            Padding = new Thickness(18, 10, 18, 10),
             Cursor = Cursors.Hand,
             BorderBrush = new SolidColorBrush(Colors.Transparent),
             BorderThickness = new Thickness(0, 0, 0, 2),

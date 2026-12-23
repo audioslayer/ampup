@@ -14,6 +14,13 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - N3 editor: double-click a key that opens a Space to go into that Space. Double-click the Back key, or a key set to open Home, to return.
 
 ### Changed
+- **N3 Buttons page redesigned.** Every key, button and knob on the device drawing now has a label wired to it that says what it does. Click any of them and its settings slide in from the right; Done puts them away.
+  - **All actions** opens the full list as icon tiles, sorted into categories. Or type what you want in the bar at the bottom, like "mute discord", and press Enter. Knobs get their own list of things to control.
+  - **Map** shows all your Spaces at once with colored wires from each key, button and knob press to the Space it opens. A Space nothing opens is marked "No way in".
+  - Spaces are tabs across the top. **New Space** offers a blank one and the ready-made ones. Right-click a tab to rename or delete it.
+  - An empty key takes the icon and name of the action you give it. Keys you styled yourself are left alone.
+  - Picking what a knob controls changes the setting that is in effect in the current Space, so it no longer needs an override first.
+  - Discord actions have their own icons.
 - Room **Music Reactive** is rebuilt. It now detects kicks, snares and hats separately and makes the selected room effect dance, instead of only raising and lowering brightness. Pick a style: **Bass Flash** (the whole room flashes on each bass hit and ignores everything else), **Groove** (kicks punch the room, snares ripple outward, hats sparkle) or **Waves** (a dark room with kicks rolling outward). **Multicolor** fills the room with a moving spread of colors, or keep the effect's own colors. Sensitivity sets how hard beats hit and Speed sets how fast everything moves and fades. It adjusts itself to quiet and loud music, lets vocals lead in Groove when there is no kick drum, and relaxes to a calm version of the effect when the music stops.
 - **VU Fill** runs on the same beat detection as Music Reactive, so all six modes hit on the beat and adjust to quiet or loud music. The settings now work in every mode (Gravimeter, Beat Rain and Bass Bloom ignored some of them), Sensitivity has a wider range, and Speed also moves Gravimeter's peak dot. New **Multicolor** option.
 - **VU Fill settings** are redone. The dials are gone; each mode now has a few plain choices such as Movement (Snappy, Balanced, Smooth, Slow), Reacts To (Sub bass, Kick drum, Bass + drums, Snare) and Quiet Sounds, each with a "?" that explains it. Mode, colors and settings share one compact card. Values you tuned before are kept as "Custom" until you pick something else.

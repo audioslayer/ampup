@@ -15,8 +15,8 @@ namespace AmpUp.Views;
 /// N3 "blueprint" device drawing for the Buttons tab. Follows the real TreasLin / MiraBox N3
 /// layout — 3x2 LCD block top-left, one large knob top-right, three round buttons and two
 /// small knobs along the bottom — drawn as accent line art on a drafting grid.
-/// No leader lines or labels: hovering a control shows a blueprint-style tooltip card that
-/// spells out its Twist / Press / Tap / Double / Hold actions. Knobs show their
+/// A labelled callout is wired to every control. Knobs also have a tooltip card with their
+/// Twist / Press / Double / Hold actions, for when the side panel covers their callouts. Knobs show their
 /// live level as an arc + pointer; side buttons show where they go (Spotify, Home, …).
 /// Clicking a control selects it in the editor.
 /// </summary>
@@ -28,8 +28,10 @@ public partial class ButtonsView
     private const int V2BigKnobEncoder = 1;
 
     // Canvas geometry. The body keeps the real 129 x 78 mm proportions (≈1.65 : 1).
-    private const double BpCanvasW = 860, BpCanvasH = 610;
-    private const double BpBodyX = 62, BpBodyY = 40, BpBodyW = 760, BpBodyH = 460;
+    private const double BpCanvasW = 1376, BpCanvasH = 734;
+    private const double BpCanvasCompactW = 1086; // without the knob callouts
+    private const double BpCalloutW = 212, BpCalloutH = 78;
+    private const double BpBodyX = 310, BpBodyY = 128, BpBodyW = 760, BpBodyH = 460;
     private const double BpKeySize = 120, BpKeyGap = 12, BpKeyInset = 44;
     private const double BpBigKnobD = 220, BpSmallKnobD = 112, BpButtonD = 72;
     private static readonly FontFamily BpMono = new("Cascadia Mono, Consolas, Courier New");
@@ -58,15 +60,31 @@ public partial class ButtonsView
         public WrapPanel? RowChips;
         public FrameworkElement? Hit;   // the clickable control on the drawing (carries the tooltip)
         public bool Hover;
+        public bool ShowsLevel;
         public double LastLevel = -1;
     }
+
+    /// <summary>Label card wired to one control: LCD slot 0-5, or a side button / knob.</summary>
+    private sealed class V2Callout
+    {
+        public int Slot = -1;
+        public V2HwControl? Ctl;
+        public Border Card = null!;
+        public Path Line = null!;
+        public TextBlock Tag = null!, Title = null!, Detail = null!;
+        public ContentControl Art = null!;
+        public string Extra = "";       // knobs: what pressing does, shown after the live level
+        public bool Hover;
+    }
+
+    private readonly List<V2Callout> _v2Callouts = new();
 
     private readonly List<V2HwControl> _v2HwControls = new();
     private DispatcherTimer? _bpLevelTimer;
 
     private static Color BpLine(byte alpha) => ThemeManager.WithAlpha(ThemeManager.Accent, alpha);
 
-    private Border BuildV2HardwareDeviceBody()
+    private static Border NewBlueprintCard(UIElement content)
     {
         var card = new Border
         {
@@ -74,36 +92,23 @@ public partial class ButtonsView
             BorderThickness = new Thickness(1),
             ClipToBounds = true,
             Background = new LinearGradientBrush(Color.FromRgb(0x0C, 0x16, 0x22), Color.FromRgb(0x07, 0x0D, 0x15), 90),
+            // Drafting grid behind everything
+            Child = new Border { CornerRadius = new CornerRadius(15), Background = BuildBlueprintGridBrush(), Child = content },
         };
         card.SetResourceReference(Border.BorderBrushProperty, "CardBorderBrush");
+        return card;
+    }
 
-        // Drafting grid behind everything
-        var gridLayer = new Border { Background = BuildBlueprintGridBrush(), Padding = new Thickness(14, 12, 14, 10) };
-        card.Child = gridLayer;
-
-        var root = new StackPanel();
-        gridLayer.Child = root;
-
-        // Pages: add / remove on the left, navigation on the right
-        var top = new Grid();
-        top.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        top.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        var addRemove = BuildV2PageAddRemoveRow();
-        addRemove.HorizontalAlignment = HorizontalAlignment.Left;
-        addRemove.Margin = new Thickness(0);
-        top.Children.Add(addRemove);
-        var nav = BuildV2PageToolbar();
-        nav.HorizontalAlignment = HorizontalAlignment.Right;
-        nav.Margin = new Thickness(0);
-        Grid.SetColumn(nav, 1);
-        top.Children.Add(nav);
-        root.Children.Add(top);
-
-        var canvas = new Canvas { Width = BpCanvasW, Height = BpCanvasH };
-        root.Children.Add(new Viewbox { Child = canvas, Stretch = Stretch.Uniform, Margin = new Thickness(0, 4, 0, 0) });
+    private Border BuildV2HardwareDeviceBody()
+    {
+        var canvas = new Canvas { Width = BpCanvasW, Height = BpCanvasH, ClipToBounds = true };
+        _v2SheetCanvas = canvas;
+        _v2SheetHost = new Grid();
+        _v2SheetHost.Children.Add(new Viewbox { Child = canvas, Stretch = Stretch.Uniform });
+        var card = NewBlueprintCard(_v2SheetHost);
+        card.MouseLeftButtonUp += (_, _) => OnV2SheetBackgroundClick();
 
         DrawBlueprintBody(canvas);
-        DrawBlueprintDimensions(canvas);
         PlaceBlueprintKeys(canvas);
 
         _v2HwControls.Clear();
@@ -120,7 +125,7 @@ public partial class ButtonsView
         // under the big knob. Centred in the band between the key block and the body edge.
         double keysX = BpBodyX + BpKeyInset;
         double bandTop = BpBodyY + BpKeyInset + keyBlockH + 10;
-        double rowCy = (bandTop + BpBodyY + BpBodyH - 12) / 2;
+        double rowCy = (bandTop + BpBodyY + BpBodyH - 12) / 2 + 9; // room for the key wires above
         for (int i = 0; i < 3; i++)
         {
             double cx = keysX + BpKeySize / 2 + i * (BpKeySize + BpKeyGap);
@@ -132,9 +137,10 @@ public partial class ButtonsView
         for (int s = 0; s < small.Count; s++)
             AddBlueprintKnob(canvas, small[s], smallCx[s], rowCy, BpSmallKnobD, number: 5 + s);
 
-        // Hover a control for a blueprint-style card with what it does (no permanent legend).
         foreach (var ctl in _v2HwControls)
-            if (ctl.Hit != null) ctl.Hit.ToolTip = BuildBlueprintToolTip(ctl);
+            if (ctl.Hit != null && ctl.EncoderIdx >= 0) ctl.Hit.ToolTip = BuildBlueprintToolTip(ctl);
+
+        AddBlueprintCallouts(canvas);
 
         // Knob arcs follow the live encoder positions while the drawing is on screen.
         canvas.Loaded += (_, _) =>
@@ -217,44 +223,9 @@ public partial class ButtonsView
         At(bezel, kx - 10, ky - 10);
         c.Children.Add(bezel);
 
-        var lcdTag = BpText("LCD 3 × 2", 10, BpLine(0x88));
-        At(lcdTag, kx - 8, ky + 2 * BpKeySize + BpKeyGap + 14);
-        c.Children.Add(lcdTag);
-
-        // Corner registration marks
-        foreach (var (x, y, sx, sy) in new[] { (12.0, 12.0, 1, 1), (BpCanvasW - 12, 12.0, -1, 1), (12.0, BpCanvasH - 12, 1, -1), (BpCanvasW - 12, BpCanvasH - 12, -1, -1) })
-        {
-            c.Children.Add(BpLineShape(x, y, x + 14 * sx, y, BpLine(0x66)));
-            c.Children.Add(BpLineShape(x, y, x, y + 14 * sy, BpLine(0x66)));
-        }
         var tag = BpText("AMPUP · N3 STREAM CONTROLLER", 10, BpLine(0x77));
-        At(tag, 32, BpCanvasH - 26);
+        At(tag, 24, BpCanvasH - 26);
         c.Children.Add(tag);
-    }
-
-    private static void DrawBlueprintDimensions(Canvas c)
-    {
-        var col = BpLine(0x99);
-        // Width — along the bottom edge of the drawing
-        double y = BpBodyY + BpBodyH + 46;
-        c.Children.Add(BpLineShape(BpBodyX, BpBodyY + BpBodyH + 6, BpBodyX, y + 6, BpLine(0x44)));
-        c.Children.Add(BpLineShape(BpBodyX + BpBodyW, BpBodyY + BpBodyH + 6, BpBodyX + BpBodyW, y + 6, BpLine(0x44)));
-        c.Children.Add(BpArrowLine(BpBodyX, y, BpBodyX + BpBodyW, y, col));
-        var w = BpDimLabel("129 mm");
-        w.Loaded += (_, _) => At(w, BpBodyX + BpBodyW / 2 - w.ActualWidth / 2, y - w.ActualHeight / 2);
-        At(w, BpBodyX + BpBodyW / 2 - 30, y - 9);
-        c.Children.Add(w);
-
-        // Depth — down the left side
-        double x = BpBodyX - 32;
-        c.Children.Add(BpLineShape(BpBodyX - 6, BpBodyY, x - 6, BpBodyY, BpLine(0x44)));
-        c.Children.Add(BpLineShape(BpBodyX - 6, BpBodyY + BpBodyH, x - 6, BpBodyY + BpBodyH, BpLine(0x44)));
-        c.Children.Add(BpArrowLine(x, BpBodyY, x, BpBodyY + BpBodyH, col));
-        var h = BpDimLabel("78 mm");
-        h.LayoutTransform = new RotateTransform(-90);
-        h.Loaded += (_, _) => At(h, x - h.ActualHeight / 2, BpBodyY + BpBodyH / 2 - h.ActualWidth / 2);
-        At(h, x - 9, BpBodyY + BpBodyH / 2 - 26);
-        c.Children.Add(h);
     }
 
     private void PlaceBlueprintKeys(Canvas c)
@@ -279,7 +250,7 @@ public partial class ButtonsView
             ButtonIdx = StreamControllerEncoderPressBase + encoderIdx,
             EncoderIdx = encoderIdx,
             Number = number,
-            Name = $"Knob {encoderIdx + 1}",
+            Name = V2KnobName(encoderIdx),
             Diameter = d,
             Color = ThemeManager.Accent,
         };
@@ -447,19 +418,206 @@ public partial class ButtonsView
         ctl.Hit ??= hit;
         hit.MouseEnter += (_, _) => { ctl.Hover = true; ApplyBlueprintState(ctl); };
         hit.MouseLeave += (_, _) => { ctl.Hover = false; ApplyBlueprintState(ctl); };
-        hit.MouseLeftButtonUp += (_, _) =>
+        hit.MouseLeftButtonUp += (_, e) =>
         {
-            string name = ctl.EncoderIdx >= 0 ? $"Encoder Press {ctl.EncoderIdx + 1}" : ctl.Name;
-            // A side button that opens a Space takes the editor (and the N3) into that Space,
-            // like pressing it on the device. The button stays selected so it's still editable.
-            if (ctl.EncoderIdx < 0)
-            {
-                var press = _config?.N3.Buttons.FirstOrDefault(b => b.Idx == ctl.ButtonIdx);
-                if (press?.Action == "open_folder")
-                    NavigateToFolderInEditor(press.FolderName ?? "");
-            }
-            SelectStreamControllerItem(new StreamControllerSelection(ctl.ButtonIdx, name, null));
+            e.Handled = true;
+            SelectV2Control(ctl);
         };
+    }
+
+    /// <summary>Click on a side button or knob: select it and show its settings.</summary>
+    private void SelectV2Control(V2HwControl ctl)
+    {
+        // A side button that opens a Space takes the editor (and the N3) into that Space,
+        // like pressing it on the device. The button stays selected so it's still editable.
+        if (ctl.EncoderIdx < 0)
+        {
+            var press = _config?.N3.Buttons.FirstOrDefault(b => b.Idx == ctl.ButtonIdx);
+            if (press?.Action == "open_folder")
+                NavigateToFolderInEditor(press.FolderName ?? "");
+        }
+        SelectStreamControllerItem(new StreamControllerSelection(ctl.ButtonIdx, ctl.Name, null));
+        if (ctl.EncoderIdx >= 0) UseV2EffectiveEncoderScope();
+        OpenV2SidePanel();
+    }
+
+    private bool IsV2ControlSelected(V2HwControl ctl) =>
+        _scSelectedButtonIdx == ctl.ButtonIdx
+        && _v2SelectionKind == (ctl.EncoderIdx >= 0 ? V2SelectionKind.EncoderPress : V2SelectionKind.SideButton);
+
+    // ── Callouts ──────────────────────────────────────────────────────
+
+    private void AddBlueprintCallouts(Canvas c)
+    {
+        _v2Callouts.Clear();
+        // Keys 1-3 from above, keys 4-6 from the left through the gutter under the LCDs,
+        // side buttons from below, knobs from the right.
+        (double X, double Y, string Wire)[] keys =
+        {
+            (228, 14, "M334,92 V110 H414 V172"), (450, 14, "M556,92 V110 H546 V172"), (672, 14, "M778,92 V110 H678 V172"),
+            (24, 256, "M236,295 H296 V445 H414 V424"), (24, 356, "M236,395 H282 V455 H546 V424"), (24, 456, "M236,495 H268 V465 H678 V424"),
+        };
+        for (int i = 0; i < keys.Length; i++)
+            AddBlueprintCallout(c, keys[i].X, keys[i].Y, keys[i].Wire, new V2Callout { Slot = i });
+
+        foreach (var ctl in _v2HwControls)
+        {
+            var (x, y, wire) = ctl.EncoderIdx switch
+            {
+                V2BigKnobEncoder => (1140.0, 259.0, "M1140,298 H1026"),
+                0 => (1140.0, 612.0, "M1140,651 H1104 V604 H824 V570"),
+                2 => (1140.0, 475.0, "M1140,514 H1030"),
+                _ => (228.0 + 222 * (ctl.ButtonIdx - StreamControllerSideButtonBase), 640.0, (ctl.ButtonIdx - StreamControllerSideButtonBase) switch
+                {
+                    0 => "M334,640 V614 H414 V550",
+                    1 => "M556,640 V614 H546 V550",
+                    _ => "M778,640 V614 H678 V550",
+                }),
+            };
+            AddBlueprintCallout(c, x, y, wire, new V2Callout { Ctl = ctl });
+        }
+    }
+
+    private void AddBlueprintCallout(Canvas canvas, double x, double y, string wire, V2Callout callout)
+    {
+        callout.Line = new Path { Data = Geometry.Parse(wire), StrokeThickness = 1.6, StrokeLineJoin = PenLineJoin.Round, IsHitTestVisible = false };
+        canvas.Children.Add(callout.Line);
+
+        callout.Tag = BpText("", 10.5, BpLine(0xCC));
+        callout.Tag.FontWeight = FontWeights.Bold;
+        callout.Title = new TextBlock { FontSize = 15, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 2, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis };
+        callout.Title.SetResourceReference(TextBlock.ForegroundProperty, "TextPrimaryBrush");
+        callout.Detail = new TextBlock { FontSize = 12, Margin = new Thickness(0, 1, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis };
+        callout.Detail.SetResourceReference(TextBlock.ForegroundProperty, "TextSecBrush");
+        var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+        text.Children.Add(callout.Tag);
+        text.Children.Add(callout.Title);
+        text.Children.Add(callout.Detail);
+        callout.Art = new ContentControl { Focusable = false, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 0, 0) };
+
+        var row = new Grid();
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        row.Children.Add(text);
+        Grid.SetColumn(callout.Art, 1);
+        row.Children.Add(callout.Art);
+        callout.Card = new Border
+        {
+            Width = BpCalloutW, Height = BpCalloutH, CornerRadius = new CornerRadius(12), BorderThickness = new Thickness(1.4),
+            Padding = new Thickness(13, 0, 11, 0), Cursor = Cursors.Hand, Child = row,
+            Background = new LinearGradientBrush(Color.FromRgb(0x11, 0x1C, 0x29), Color.FromRgb(0x0B, 0x13, 0x1D), 90),
+        };
+        callout.Card.MouseEnter += (_, _) => { callout.Hover = true; PaintBlueprintCallout(callout); };
+        callout.Card.MouseLeave += (_, _) => { callout.Hover = false; PaintBlueprintCallout(callout); };
+        callout.Card.MouseLeftButtonUp += (_, e) =>
+        {
+            e.Handled = true;
+            CloseV2Catalog();
+            if (callout.Ctl != null) SelectV2Control(callout.Ctl);
+            else OnV2KeyTileClick(callout.Slot);
+        };
+        if (callout.Slot >= 0)
+            callout.Card.MouseRightButtonUp += (_, e) => OnV2KeyTileRightClick(_v2KeyTiles[callout.Slot], callout.Slot, e);
+        At(callout.Card, x, y);
+        canvas.Children.Add(callout.Card);
+        _v2Callouts.Add(callout);
+    }
+
+    private void PaintBlueprintCallout(V2Callout callout)
+    {
+        bool selected = callout.Ctl != null ? IsV2ControlSelected(callout.Ctl) : _v2KeyTiles[callout.Slot].IsSelected;
+        var color = selected ? V2SelectColor : BpLine(callout.Hover ? (byte)0xDD : (byte)0x55);
+        callout.Card.BorderBrush = callout.Line.Stroke = new SolidColorBrush(color);
+        callout.Line.StrokeThickness = selected ? 2.4 : 1.6;
+        callout.Tag.Foreground = new SolidColorBrush(selected ? V2SelectColor : BpLine(0xCC));
+        Panel.SetZIndex(callout.Line, selected ? 1 : 0);
+    }
+
+    private void RefreshV2Callouts()
+    {
+        if (_config == null) return;
+        foreach (var callout in _v2Callouts)
+        {
+            if (callout.Ctl is { } ctl)
+            {
+                var button = _config.N3.Buttons.FirstOrDefault(b => b.Idx == ctl.ButtonIdx);
+                callout.Tag.Text = ctl.Name.ToUpperInvariant();
+                var extras = new List<string>();
+                if (button != null && !string.IsNullOrWhiteSpace(button.DoublePressAction) && button.DoublePressAction != "none")
+                    extras.Add("Double: " + V2ActionText(button, V2Gesture.Double));
+                if (button != null && !string.IsNullOrWhiteSpace(button.HoldAction) && button.HoldAction != "none")
+                    extras.Add("Hold: " + V2ActionText(button, V2Gesture.Hold));
+                MaterialIconKind? kind;
+                Color color;
+                if (ctl.EncoderIdx >= 0)
+                {
+                    string? target = GetEffectiveEditorEncoderBinding(ctl.EncoderIdx)?.Target;
+                    (kind, color) = V2TargetLook(target);
+                    callout.Title.Text = kind == null ? "Not set" : V2TargetTitle(target);
+                    if (button != null && !string.IsNullOrWhiteSpace(button.Action) && button.Action != "none")
+                        extras.Insert(0, "Press: " + V2ActionText(button, V2Gesture.Tap));
+                    // Stepping through Spaces or pages has no level to show.
+                    ctl.ShowsLevel = kind != null && target is not ("sc_space_cycle" or "sc_page_cycle");
+                    callout.Extra = string.Join(" \u00B7 ", extras);
+                    UpdateBlueprintCalloutLevel(callout);
+                }
+                else
+                {
+                    (kind, color) = V2ActionLook(button?.Action, button?.FolderName ?? "");
+                    string does = V2ActionText(button, V2Gesture.Tap);
+                    bool named = !string.IsNullOrWhiteSpace(button?.Label);
+                    callout.Title.Text = named ? button!.Label : kind == null ? "Not set" : does;
+                    if (named) extras.Insert(0, does);
+                    callout.Detail.Text = extras.Count > 0 ? string.Join(" \u00B7 ", extras) : kind == null ? "Click to choose" : "When tapped";
+                }
+                callout.Art.Content = GridPicker.BuildTile(kind ?? MaterialIconKind.Plus, null, null, kind == null ? BpLine(0xFF) : color, 38);
+                callout.Art.Opacity = kind == null ? 0.5 : 1;
+            }
+            else
+            {
+                int slot = callout.Slot;
+                callout.Tag.Text = $"KEY {slot + 1}";
+                if (IsBackKeyShown && slot == 0)
+                {
+                    callout.Title.Text = "Back";
+                    callout.Detail.Text = "Goes Home";
+                    callout.Art.Content = GridPicker.BuildTile(MaterialIconKind.ArrowLeft, null, null, ThemeManager.Accent, 38);
+                    callout.Art.Opacity = 1;
+                    PaintBlueprintCallout(callout);
+                    continue;
+                }
+                int idx = _scCurrentPage * StreamControllerKeysPerPage + slot + (IsBackKeyShown ? -1 : 0);
+                var key = GetActiveN3DisplayKeys().FirstOrDefault(k => k.Idx == idx);
+                var button = GetActiveN3ButtonList().FirstOrDefault(b => b.Idx == StreamControllerDisplayKeyBase + idx);
+                var (kind, color) = V2ActionLook(button?.Action, button?.FolderName ?? "");
+                string shows = key?.DisplayType switch
+                {
+                    DisplayKeyType.Clock => "Clock",
+                    DisplayKeyType.SpotifyNowPlaying => "Now playing",
+                    DisplayKeyType.HardwareMonitor => string.IsNullOrWhiteSpace(key.HardwareMetricLabel) ? "Hardware" : key.HardwareMetricLabel,
+                    _ => "",
+                };
+                string title = key?.Title?.Replace("\r", "").Replace('\n', ' ').Trim() ?? "";
+                if (title.Length == 0) title = shows;
+                string does = V2ActionText(button, V2Gesture.Tap);
+                callout.Title.Text = title.Length > 0 ? title : kind != null ? does : "Empty";
+                callout.Detail.Text = kind != null ? (callout.Title.Text == does ? "When pressed" : does) : title.Length > 0 ? "Nothing when pressed" : "Click to choose";
+                callout.Art.Content = GridPicker.BuildTile(kind ?? MaterialIconKind.Plus, null, null, kind == null ? BpLine(0xFF) : color, 38);
+                callout.Art.Opacity = kind == null ? 0.5 : 1;
+            }
+            callout.Card.ToolTip = $"{callout.Title.Text}\n{callout.Detail.Text}";
+            PaintBlueprintCallout(callout);
+        }
+    }
+
+    private static void UpdateBlueprintCalloutLevel(V2Callout callout)
+    {
+        if (callout.Ctl is not { EncoderIdx: >= 0 } ctl) return;
+        var positions = App.StreamControllerKnobPositions;
+        string level = ctl.ShowsLevel && ctl.EncoderIdx < positions.Length ? $"Now at {Math.Round(Math.Clamp(positions[ctl.EncoderIdx], 0f, 1f) * 100)}%" : "";
+        string text = level.Length > 0 && callout.Extra.Length > 0 ? $"{level}\n{callout.Extra}" : level + callout.Extra;
+        if (text.Length == 0) text = ctl.ShowsLevel ? "" : "Turn or press";
+        if (callout.Detail.Text != text) callout.Detail.Text = text;
     }
 
     // ── Refresh ───────────────────────────────────────────────────────
@@ -490,14 +648,9 @@ public partial class ButtonsView
             }
             else
             {
-                var (kind, dest) = BlueprintButtonLook(press);
-                ctl.Color = IsSpotifyish(dest) || IsSpotifyish(press?.Action) ? BpSpotifyGreen : ThemeManager.Accent;
-                SetBlueprintIcon(ctl.Icon, kind, ctl.Color);
-                if (ctl.RowName != null && chips != null)
-                {
-                    ctl.RowName.Text = dest;
-                    AddGestureChips(chips, press, "Tap");
-                }
+                var (kind, color) = V2ActionLook(press?.Action, press?.FolderName ?? "");
+                ctl.Color = color;
+                SetBlueprintIcon(ctl.Icon, kind, color);
             }
             ApplyBlueprintState(ctl);
         }
@@ -515,32 +668,13 @@ public partial class ButtonsView
             chips.Children.Add(BpChip("Hold", GetStreamActionDisplay(btn.HoldAction)));
     }
 
-    /// <summary>What a side button shows: where it goes for Spaces, else the action's icon.</summary>
-    private (MaterialIconKind? Kind, string Dest) BlueprintButtonLook(ButtonConfig? btn)
-    {
-        if (btn == null || string.IsNullOrWhiteSpace(btn.Action) || btn.Action == "none") return (null, "Not set");
-        if (btn.Action == "open_folder")
-        {
-            var space = string.IsNullOrWhiteSpace(btn.FolderName) ? "Home" : btn.FolderName;
-            var s = space.ToLowerInvariant();
-            MaterialIconKind kind =
-                s == "home" ? MaterialIconKind.HomeOutline
-                : s.Contains("spotify") ? MaterialIconKind.Spotify
-                : s.Contains("light") ? MaterialIconKind.LightbulbOutline
-                : s.Contains("effect") || s.Contains("fx") ? MaterialIconKind.CreationOutline
-                : s.Contains("music") || s.Contains("podcast") || s.Contains("pocket") ? MaterialIconKind.PlaylistMusic
-                : MaterialIconKind.FolderOutline;
-            return (kind, space);
-        }
-        return (BlueprintActionIcon(btn.Action), GetStreamActionDisplay(btn));
-    }
-
     private static bool IsSpotifyish(string? s) => !string.IsNullOrEmpty(s) && s.Contains("spotify", StringComparison.OrdinalIgnoreCase);
 
     private void BpLevelTick(object? sender, EventArgs e)
     {
         foreach (var ctl in _v2HwControls)
             if (ctl.EncoderIdx >= 0) UpdateBlueprintLevel(ctl);
+        foreach (var callout in _v2Callouts) UpdateBlueprintCalloutLevel(callout);
     }
 
     /// <summary>Arc + pointer follow the encoder's live position (0-1).</summary>
@@ -574,11 +708,11 @@ public partial class ButtonsView
 
     private void ApplyBlueprintState(V2HwControl ctl)
     {
-        bool selected = _scSelectedButtonIdx == ctl.ButtonIdx;
+        bool selected = IsV2ControlSelected(ctl);
         var a = ThemeManager.Accent;
-        ctl.Outline.Stroke = new SolidColorBrush(selected ? a : BpLine(ctl.Hover ? (byte)0xDD : (byte)0x99));
+        ctl.Outline.Stroke = new SolidColorBrush(selected ? V2SelectColor : BpLine(ctl.Hover ? (byte)0xDD : (byte)0x99));
         ctl.Outline.StrokeThickness = selected ? 2.6 : 1.6;
-        ctl.Glow.Color = a;
+        ctl.Glow.Color = selected ? V2SelectColor : a;
         ctl.Glow.Opacity = selected ? 0.95 : ctl.Hover ? 0.5 : 0;
 
         foreach (var (badge, txt) in new[] { (ctl.Badge, ctl.BadgeText), (ctl.RowBadge, ctl.RowBadgeText) })
@@ -629,13 +763,6 @@ public partial class ButtonsView
         Text = text, FontFamily = BpMono, FontSize = size, Foreground = new SolidColorBrush(color),
     };
 
-    private static Border BpDimLabel(string text) => new()
-    {
-        Background = new SolidColorBrush(Color.FromRgb(0x0A, 0x13, 0x1E)),
-        Padding = new Thickness(6, 1, 6, 1),
-        Child = BpText(text, 12, BpLine(0xCC)),
-    };
-
     private static Line BpLineShape(double x1, double y1, double x2, double y2, Color color, bool dashed = false)
     {
         var l = new Line { X1 = x1, Y1 = y1, X2 = x2, Y2 = y2, Stroke = new SolidColorBrush(color), StrokeThickness = 1, IsHitTestVisible = false };
@@ -648,29 +775,5 @@ public partial class ButtonsView
         var l = BpLineShape(x1, y1, x2, y2, BpLine(0x30));
         l.StrokeDashArray = new DoubleCollection { 10, 4, 2, 4 }; // centre-line pattern
         return l;
-    }
-
-    /// <summary>Dimension line with arrowheads at both ends.</summary>
-    private static UIElement BpArrowLine(double x1, double y1, double x2, double y2, Color color)
-    {
-        var geo = new PathGeometry();
-        var fig = new PathFigure { StartPoint = new Point(x1, y1) };
-        fig.Segments.Add(new LineSegment(new Point(x2, y2), true));
-        geo.Figures.Add(fig);
-        var v = new Vector(x2 - x1, y2 - y1);
-        v.Normalize();
-        var n = new Vector(-v.Y, v.X);
-        foreach (var (tip, dir) in new[] { (new Point(x1, y1), v), (new Point(x2, y2), -v) })
-        {
-            var head = new PathFigure { StartPoint = tip + dir * 9 + n * 4, IsClosed = true, IsFilled = true };
-            head.Segments.Add(new LineSegment(tip, true));
-            head.Segments.Add(new LineSegment(tip + dir * 9 - n * 4, true));
-            geo.Figures.Add(head);
-        }
-        return new System.Windows.Shapes.Path
-        {
-            Data = geo, Stroke = new SolidColorBrush(color), Fill = new SolidColorBrush(color),
-            StrokeThickness = 1, IsHitTestVisible = false,
-        };
     }
 }

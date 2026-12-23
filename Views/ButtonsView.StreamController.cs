@@ -1171,11 +1171,18 @@ public partial class ButtonsView
         _scCurrentPage = newPage;
         _config.N3.CurrentPage = newPage;
 
-        // Auto-select first key on the new page
-        _scSelectedButtonIdx = PagedDisplayKeyBase;
+        SelectFirstV2Key();
         RefreshStreamControllerPageUI();
         LoadStreamControllerConfig();
         QueueSave();
+    }
+
+    /// <summary>Select the first key of the current page. The kind is set too: a side button may have been selected.</summary>
+    private void SelectFirstV2Key()
+    {
+        _scSelectedButtonIdx = PagedDisplayKeyBase;
+        _v2SelectionKind = V2SelectionKind.LcdKey;
+        SyncV2GestureBarForSelection();
     }
 
     public void SetStreamControllerPage(int page)
@@ -1185,7 +1192,7 @@ public partial class ButtonsView
         if (newPage == _scCurrentPage) return;
         _scCurrentPage = newPage;
         _config.N3.CurrentPage = newPage;
-        _scSelectedButtonIdx = PagedDisplayKeyBase;
+        SelectFirstV2Key();
         RefreshStreamControllerPageUI();
         LoadStreamControllerConfig();
         QueueSave();
@@ -2031,8 +2038,8 @@ public partial class ButtonsView
         panel.Children.Add(picker);
 
         var buttonRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 8, 0, 0) };
-        var newBtn = MakeEditorButton("+ New Folder", (_, _) => CreateNewFolderForCurrentKey());
-        var editBtn = MakeEditorButton("Edit Folder", (_, _) =>
+        var newBtn = MakeEditorButton("+ New Space", (_, _) => CreateNewFolderForCurrentKey());
+        var editBtn = MakeEditorButton("Edit Space", (_, _) =>
         {
             if (picker.SelectedTag is string name && !string.IsNullOrEmpty(name))
                 NavigateToFolderInEditor(name);
@@ -2065,8 +2072,8 @@ public partial class ButtonsView
         if (_config == null) return;
 
         string? name = GlassDialog.Prompt(
-            "Enter a name for the new folder:",
-            "New Folder",
+            "Enter a name for the new Space:",
+            "New Space",
             Window.GetWindow(this));
         if (string.IsNullOrWhiteSpace(name)) return;
         name = name.Trim();
@@ -2215,7 +2222,7 @@ public partial class ButtonsView
         _scActiveFolder = folderName;
         _scCurrentPage = 0;
         if (_config != null) _config.N3.CurrentPage = 0;
-        _scSelectedButtonIdx = StreamControllerDisplayKeyBase;
+        SelectFirstV2Key();
         UpdateFolderBanner();
 
         // Ensure the active folder has slot configs for the first page so the
@@ -3407,6 +3414,8 @@ public partial class ButtonsView
         TurnUpButtonsPanel.Visibility = surface is DeviceSurface.TurnUp or DeviceSurface.Both
             ? Visibility.Visible
             : Visibility.Collapsed;
+        if (_v2ViewSwitch != null)
+            _v2ViewSwitch.Visibility = surface is DeviceSurface.StreamController or DeviceSurface.Both ? Visibility.Visible : Visibility.Collapsed;
         StreamControllerPanel.Visibility = surface is DeviceSurface.StreamController or DeviceSurface.Both
             ? Visibility.Visible
             : Visibility.Collapsed;

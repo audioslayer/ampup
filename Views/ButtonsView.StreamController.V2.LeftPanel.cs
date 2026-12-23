@@ -25,15 +25,8 @@ namespace AmpUp.Views;
 public partial class ButtonsView
 {
     // ── Navigation / container refs (owned by this file) ────────────────────
-    private Border? _v2FolderBanner;
-    private TextBlock? _v2FolderBannerLabel;
     private Grid? _v2KeyGrid;
     private StackPanel? _v2PageDotsPanel;
-
-    // ── Folders management panel (collapsible, styled like Audio Sessions) ──
-    private TextBlock? _v2FolderSectionCount;
-    private StackPanel? _v2SpaceListHost;
-    private TextBlock? _v2SpaceHint;
 
     // Cache of tile-level state so we can skip the expensive
     // CreateHardwarePreview + tile.Refresh() rebuild when nothing a tile
@@ -48,15 +41,7 @@ public partial class ButtonsView
 
     partial void FillV2LeftPanel()
     {
-        if (_v2LeftPanel == null) return;
-
-        _v2LeftPanel.Children.Clear();
-
-        // ── Folder banner (hidden unless _scActiveFolder is non-empty) ──────
-        _v2FolderBanner = BuildV2FolderBanner();
-        _v2LeftPanel.Children.Add(_v2FolderBanner);
-
-        // ── Build the 6 LCD tiles (hosted inside the chassis) ──────────────
+        // The 6 LCD tiles; the blueprint drawing places them on its canvas.
         _v2KeyGrid = new Grid();
         for (int c = 0; c < 3; c++)
             _v2KeyGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -86,79 +71,6 @@ public partial class ButtonsView
             _v2KeyTiles.Add(tile);
         }
 
-        // ── HARDWARE device chassis — holds LCDs, page toolbar, buttons, encoders ──
-        _v2LeftPanel.Children.Add(BuildV2HardwareDeviceBody());
-
-        // ── FOLDERS (collapsible) — styled like the Mixer's Audio Sessions card ──
-        _v2LeftPanel.Children.Add(BuildV2FoldersSection());
-
-        // ── TEMPLATES (collapsible) — pre-built Space layouts the user can add ──
-        _v2LeftPanel.Children.Add(BuildV2TemplatesSection());
-
-        // Initial population of visuals.
-        RefreshV2LeftPanel();
-    }
-
-    /// <summary>
-    /// SPACES card in the same list style as TEMPLATES: icon-tile rows with name and
-    /// "pages · keys" detail. The Space being edited shows ACTIVE; the others show Open.
-    /// Each row's hover "…" menu renames / deletes; "+ New Space" sits at the bottom.
-    /// </summary>
-    private Border BuildV2FoldersSection()
-    {
-        var section = new Border
-        {
-            Margin = new Thickness(0, 14, 0, 0),
-            Padding = new Thickness(16, 14, 16, 14),
-            CornerRadius = new CornerRadius(10),
-            BorderThickness = new Thickness(1),
-        };
-        section.SetResourceReference(Border.BackgroundProperty, "CardBgBrush");
-        section.SetResourceReference(Border.BorderBrushProperty, "CardBorderBrush");
-
-        var stack = new StackPanel();
-        var header = UiKit.SectionHeader("SPACES", null, out var count);
-        _v2FolderSectionCount = count;
-        stack.Children.Add(header);
-
-        _v2SpaceListHost = new StackPanel();
-        stack.Children.Add(_v2SpaceListHost);
-
-        _v2SpaceHint = UiKit.MutedText("No extra Spaces yet. Create one, add a template below, or right-click any key and choose Open as Space.");
-        _v2SpaceHint.TextWrapping = TextWrapping.Wrap;
-        _v2SpaceHint.FontSize = 12;
-        _v2SpaceHint.Margin = new Thickness(2, 8, 2, 0);
-        stack.Children.Add(_v2SpaceHint);
-
-        section.Child = stack;
-        RefreshV2FoldersList();
-        return section;
-    }
-
-    /// <summary>
-    /// Collapsible section header in the shared UiKit language: accent bar, bold accent
-    /// label, muted count, then a chevron. The whole row toggles.
-    /// </summary>
-    private static Border BuildV2CollapsibleHeader(string title, Action toggle,
-        out MaterialIcon chevron, out TextBlock countText)
-    {
-        var header = UiKit.SectionHeader(title, null, out countText);
-        header.Margin = new Thickness(0);
-        var grid = new Grid();
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        grid.Children.Add(header);
-        chevron = UiKit.Icon(MaterialIconKind.ChevronDown, 18);
-        Grid.SetColumn(chevron, 1);
-        grid.Children.Add(chevron);
-        var row = new Border
-        {
-            Cursor = Cursors.Hand,
-            Background = System.Windows.Media.Brushes.Transparent,
-            Child = grid,
-        };
-        row.MouseLeftButtonDown += (_, _) => toggle();
-        return row;
     }
 
     // Tile colours for user Spaces, cycled in list order. Home uses the accent.
@@ -168,74 +80,6 @@ public partial class ButtonsView
         Color.FromRgb(0x26, 0xC6, 0xDA), Color.FromRgb(0xEC, 0x40, 0x7A), Color.FromRgb(0xFF, 0xCA, 0x28),
         Color.FromRgb(0x66, 0xBB, 0x6A), Color.FromRgb(0x7E, 0x57, 0xC2),
     };
-
-    /// <summary>Rebuild the Spaces list — called on load, navigation and after create/rename/delete.</summary>
-    private void RefreshV2FoldersList()
-    {
-        if (_v2SpaceListHost == null || _config == null) return;
-        if (_v2FolderSectionCount != null)
-            _v2FolderSectionCount.Text = (1 + _config.N3.Folders.Count).ToString();
-
-        _v2SpaceListHost.Children.Clear();
-        var list = UiKit.ListContainer(out var rows);
-        list.BorderThickness = new Thickness(0); // fill only inside the SPACES card
-        _v2SpaceListHost.Children.Add(list);
-
-        rows.Children.Add(BuildV2SpaceListRow(null, MaterialIconKind.Home, ThemeManager.Accent,
-            "Home", V2SpaceDetail(Math.Max(1, _config.N3.PageCount), CountV2HomeKeys())));
-        for (int i = 0; i < _config.N3.Folders.Count; i++)
-        {
-            var folder = _config.N3.Folders[i];
-            rows.Children.Add(BuildV2SpaceListRow(folder, MaterialIconKind.ViewDashboardOutline,
-                V2SpacePalette[i % V2SpacePalette.Length], folder.Name,
-                V2SpaceDetail(Math.Max(1, folder.PageCount), CountV2FolderKeys(folder))));
-        }
-        rows.Children.Add(UiKit.LinkRow(MaterialIconKind.Plus, "New Space", accent: true, CreateV2Space,
-            "Create an empty Space with its own pages of keys"));
-
-        if (_v2SpaceHint != null)
-            _v2SpaceHint.Visibility = _config.N3.Folders.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-    }
-
-    /// <summary>One Templates-style row. folder == null is Home (can't be renamed or deleted).</summary>
-    private Border BuildV2SpaceListRow(ButtonFolderConfig? folder, MaterialIconKind icon, Color color, string name, string detail)
-    {
-        string folderName = folder?.Name ?? "";
-        bool isActive = string.Equals(_scActiveFolder ?? "", folderName, StringComparison.Ordinal);
-
-        var tile = UiKit.IconTile(color, icon, 30);
-        FrameworkElement right;
-        if (isActive)
-        {
-            var badge = UiKit.StatusBadge(out var setBadge);
-            setBadge("ACTIVE", true);
-            badge.Margin = new Thickness(0, 0, 6, 0);
-            right = badge;
-        }
-        else
-        {
-            right = UiKit.LinkRow(MaterialIconKind.ArrowRight, "Open", accent: true,
-                () => NavigateToFolderInEditor(folderName), $"Edit {name}");
-        }
-
-        FrameworkElement? more = folder == null ? null : UiKit.MoreButton(() => new[]
-        {
-            new GlassMenuItem("Rename", MaterialIconKind.PencilOutline, () => RenameV2Space(folder)),
-            GlassMenuItem.Sep,
-            new GlassMenuItem("Delete", MaterialIconKind.TrashCanOutline, () => DeleteV2Space(folder), IsDanger: true),
-        }, $"{name} options");
-
-        var row = UiKit.ListRow(tile, name, detail, right, more);
-        if (isActive)
-            row.Background = new SolidColorBrush(ThemeManager.WithAlpha(ThemeManager.Accent, 0x14));
-        else
-        {
-            row.Cursor = Cursors.Hand;
-            row.ToolTip = $"Edit {name}";
-            row.MouseLeftButtonUp += (_, e) => { if (!e.Handled) NavigateToFolderInEditor(folderName); };
-        }
-        return row;
-    }
 
     private void RenameV2Space(ButtonFolderConfig folder)
     {
@@ -380,150 +224,6 @@ public partial class ButtonsView
     // ────────────────────────────────────────────────────────────────────────
     // Builders
     // ────────────────────────────────────────────────────────────────────────
-
-    private Border BuildV2FolderBanner()
-    {
-        // Breadcrumb-style banner — matches the app's Material underline
-        // tab pattern. Reads as: [← ROOT]  ›  📂 <folder name>
-        // with a hairline underline below. No card chrome, no coloured
-        // fill — just typography + a subtle accent line, same feel as
-        // the DESIGN / ACTION tab bar in the right pane.
-        var banner = new Border
-        {
-            Visibility = Visibility.Collapsed,
-            Margin = new Thickness(0, 0, 0, 12),
-            Padding = new Thickness(0),
-            BorderThickness = new Thickness(0, 0, 0, 1),
-        };
-        banner.SetResourceReference(Border.BorderBrushProperty, "InputBgBrush");
-
-        var stack = new StackPanel();
-
-        var row = new StackPanel
-        {
-            Orientation = Orientation.Horizontal,
-            VerticalAlignment = VerticalAlignment.Center,
-            Margin = new Thickness(0, 0, 0, 8),
-        };
-
-        // Left breadcrumb crumb: "← ROOT" — clickable, hover brightens.
-        var rootChevron = new MaterialIcon
-        {
-            Kind = MaterialIconKind.ChevronLeft,
-            Width = 14,
-            Height = 14,
-            VerticalAlignment = VerticalAlignment.Center,
-        };
-        rootChevron.SetResourceReference(Control.ForegroundProperty, "TextDimBrush");
-
-        var rootLabel = new TextBlock
-        {
-            Text = "HOME",
-            FontSize = 11,
-            FontWeight = FontWeights.SemiBold,
-            Margin = new Thickness(4, 0, 0, 0),
-            VerticalAlignment = VerticalAlignment.Center,
-        };
-        rootLabel.SetResourceReference(TextBlock.ForegroundProperty, "TextDimBrush");
-
-        var rootContent = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-        rootContent.Children.Add(rootChevron);
-        rootContent.Children.Add(rootLabel);
-
-        var rootBtn = new Border
-        {
-            Padding = new Thickness(8, 6, 10, 6),
-            CornerRadius = new CornerRadius(6),
-            Cursor = Cursors.Hand,
-            Background = System.Windows.Media.Brushes.Transparent,
-            Child = rootContent,
-            ToolTip = "Back to Home",
-        };
-        rootBtn.MouseEnter += (_, _) =>
-        {
-            rootBtn.SetResourceReference(Border.BackgroundProperty, "InputBgBrush");
-            rootLabel.SetResourceReference(TextBlock.ForegroundProperty, "TextPrimaryBrush");
-            rootChevron.SetResourceReference(Control.ForegroundProperty, "TextPrimaryBrush");
-        };
-        rootBtn.MouseLeave += (_, _) =>
-        {
-            rootBtn.Background = System.Windows.Media.Brushes.Transparent;
-            rootLabel.SetResourceReference(TextBlock.ForegroundProperty, "TextDimBrush");
-            rootChevron.SetResourceReference(Control.ForegroundProperty, "TextDimBrush");
-        };
-        rootBtn.MouseLeftButtonUp += (_, e) =>
-        {
-            NavigateToFolderInEditor("");
-            e.Handled = true;
-        };
-        row.Children.Add(rootBtn);
-
-        // Separator chevron.
-        var sep = new MaterialIcon
-        {
-            Kind = MaterialIconKind.ChevronRight,
-            Width = 14,
-            Height = 14,
-            VerticalAlignment = VerticalAlignment.Center,
-            Margin = new Thickness(2, 0, 2, 0),
-        };
-        sep.SetResourceReference(Control.ForegroundProperty, "TextDimBrush");
-        row.Children.Add(sep);
-
-        // Current Space: accent dashboard icon + accent name (bold).
-        var folderIcon = new MaterialIcon
-        {
-            Kind = MaterialIconKind.ViewDashboardOutline,
-            Width = 16,
-            Height = 16,
-            VerticalAlignment = VerticalAlignment.Center,
-            Foreground = new SolidColorBrush(ThemeManager.Accent),
-            Margin = new Thickness(4, 0, 0, 0),
-        };
-        row.Children.Add(folderIcon);
-
-        _v2FolderBannerLabel = new TextBlock
-        {
-            Text = "",
-            FontSize = 13,
-            FontWeight = FontWeights.Bold,
-            Foreground = new SolidColorBrush(ThemeManager.Accent),
-            Margin = new Thickness(8, 0, 0, 0),
-            VerticalAlignment = VerticalAlignment.Center,
-            TextTrimming = TextTrimming.CharacterEllipsis,
-        };
-        row.Children.Add(_v2FolderBannerLabel);
-
-        stack.Children.Add(row);
-        banner.Child = stack;
-        return banner;
-    }
-
-    /// <summary>Slim accent bar + uppercase label (matches Room tab style).</summary>
-    private StackPanel BuildV2SectionHeader(string title)
-    {
-        var row = new StackPanel
-        {
-            Orientation = Orientation.Horizontal,
-            Margin = new Thickness(0, 0, 0, 10),
-        };
-        row.Children.Add(new Border
-        {
-            Width = 3,
-            CornerRadius = new CornerRadius(2),
-            Background = new SolidColorBrush(ThemeManager.Accent),
-            Margin = new Thickness(0, 0, 10, 0),
-        });
-        row.Children.Add(new TextBlock
-        {
-            Text = title,
-            FontSize = 12,
-            FontWeight = FontWeights.SemiBold,
-            Foreground = new SolidColorBrush(ThemeManager.Accent),
-            VerticalAlignment = VerticalAlignment.Center,
-        });
-        return row;
-    }
 
     private StackPanel BuildV2PageToolbar()
     {
@@ -670,11 +370,14 @@ public partial class ButtonsView
             buttonIdx,
             $"Key {localIdx + 1}",
             globalIdx));
+        var button = GetActiveN3ButtonList().FirstOrDefault(b => b.Idx == buttonIdx);
+        OpenV2SidePanel(waitForDoubleClick: GetKeySpaceTarget(button) != null);
     }
 
     /// <summary>Double-click goes where the key goes: into its Space, or Home for Back and Open Space > Home keys.</summary>
     private void OnV2KeyTileDoubleClick(int localIdx)
     {
+        _v2OpenPanelTimer?.Stop();
         if (IsBackKeyShown && localIdx == 0)
         {
             NavigateToFolderInEditor("");
@@ -807,34 +510,20 @@ public partial class ButtonsView
     /// <summary>
     /// Re-reads config and updates every tile's Title / Subtitle / PreviewImage /
     /// IsSelected, then calls <see cref="StreamControllerTile.Refresh"/> on each.
-    /// Also refreshes the folder banner + paging toolbar.
+    /// Also refreshes the callouts, Space tabs, paging toolbar, command bar and map.
     /// </summary>
     public void RefreshV2LeftPanel()
     {
-        if (_v2LeftPanel == null) return;
+        if (_v2Root == null) return;
 
-        RefreshV2FolderBanner();
         RefreshV2KeyTiles();
         RefreshV2PageToolbar();
         RefreshV2HardwareTiles();
-        // Rebuild the Spaces list so the ACTIVE pill / accent border
-        // follow _scActiveFolder as the user navigates between Spaces.
+        RefreshV2Callouts();
         RefreshV2FoldersList();
+        RefreshV2CommandBar();
+        QueueV2MapRefresh();
         RefreshV2MiniMap();
-    }
-
-    private void RefreshV2FolderBanner()
-    {
-        if (_v2FolderBanner == null || _v2FolderBannerLabel == null) return;
-        if (InFolderContext)
-        {
-            _v2FolderBanner.Visibility = Visibility.Visible;
-            _v2FolderBannerLabel.Text = _scActiveFolder ?? "";
-        }
-        else
-        {
-            _v2FolderBanner.Visibility = Visibility.Collapsed;
-        }
     }
 
     private void RefreshV2KeyTiles()
@@ -891,7 +580,7 @@ public partial class ButtonsView
                       ?? new StreamControllerDisplayKeyConfig { Idx = globalIdx };
             var button = activeButtons.FirstOrDefault(b => b.Idx == buttonIdx);
             spotifySpanMasters.TryGetValue(i, out var spotifySpanMaster);
-            bool isSelected = _scSelectedButtonIdx == buttonIdx;
+            bool isSelected = _v2SelectionKind == V2SelectionKind.LcdKey && _scSelectedButtonIdx == buttonIdx;
             DynamicKeyStateProvider.SyncBoundSource(key, button);
             bool dynamicActive = false;
             if (key.DisplayType == DisplayKeyType.DynamicState

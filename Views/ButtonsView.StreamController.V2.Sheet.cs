@@ -1,0 +1,920 @@
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Media.Animation;
+using System.Windows.Media.Effects;
+using System.Windows.Shapes;
+using System.Windows.Threading;
+using AmpUp.Controls;
+using AmpUp.Services;
+using Material.Icons;
+using Material.Icons.WPF;
+
+namespace AmpUp.Views;
+
+/// <summary>
+/// The N3 Buttons page around the blueprint drawing:
+///   - Space tabs, "New Space" and page controls on top,
+///   - the wiring sheet (every control labelled with what it does) or the Space map,
+///   - a command bar below, with a search box and the full action list,
+///   - the settings panel, which slides in over the right side when a control is clicked.
+/// </summary>
+public partial class ButtonsView
+{
+    private const double V2SidePanelWidth = 404;
+    private const double V2ShrinkMinWidth = 1000; // below this the panel covers the sheet instead of shrinking it
+    private static readonly Color V2SelectColor = Color.FromRgb(0xFF, 0xC9, 0x4D);
+
+    private enum V2CatalogMode { Action, Target, NewSpace }
+
+    private Grid? _v2Stage;
+    private Border? _v2SheetCard;
+    private Grid? _v2SheetHost;
+    private Canvas? _v2SheetCanvas;
+    private Border? _v2SidePanel;
+    private TextBlock? _v2SidePanelTag;
+    private bool _v2SidePanelOpen;
+    private DispatcherTimer? _v2OpenPanelTimer;
+    private CatalogPanel? _v2Catalog;
+    private V2CatalogMode _v2CatalogMode;
+    private WrapPanel? _v2SpaceTabs;
+    private Grid? _v2TopRow;
+    private Border? _v2CommandBar;
+    private ContentControl? _v2BarIcon;
+    private TextBlock? _v2BarLead, _v2BarCurrent, _v2BarPlaceholder, _v2BarAllText;
+    private TextBox? _v2BarSearch;
+    private StackPanel? _v2BarGestures;
+    private Border? _v2BarLook;
+    private SegmentedControl? _v2ViewSwitch;
+    private bool _v2MapView;
+
+    // Knobs: true while the panel and bar edit what turning does, false for its press gestures.
+    private bool _v2KnobTurn;
+
+    private bool V2EditsKnobTurn => _v2SelectionKind == V2SelectionKind.EncoderPress && _v2KnobTurn;
+
+    // ── Layout ────────────────────────────────────────────────────────
+
+    private FrameworkElement BuildV2ViewSwitch()
+    {
+        _v2ViewSwitch = new SegmentedControl { AccentColor = ThemeManager.Accent, MinWidth = 190 };
+        _v2ViewSwitch.AddSegment("Sheet", false);
+        _v2ViewSwitch.AddSegment("Map", true);
+        _v2ViewSwitch.SelectedIndex = 0;
+        _v2ViewSwitch.ToolTip = "Sheet shows one Space. Map shows every Space and which keys open it.";
+        _v2ViewSwitch.SelectionChanged += (_, _) => SetV2MapView(_v2ViewSwitch.SelectedTag is true);
+        return _v2ViewSwitch;
+    }
+
+    /// <summary>Assemble the page. <paramref name="editor"/> is the settings stack shown in the side panel.</summary>
+    private void ComposeV2Page(FrameworkElement editor)
+    {
+        if (_v2Root == null) return;
+        _v2Root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        _v2Root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        _v2Root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+
+        _v2TopRow = BuildV2TopRow();
+        _v2Root.Children.Add(_v2TopRow);
+
+        // The stage has an explicit height (UpdateV2StageSize), so the panel and list can scroll inside it.
+        _v2Stage = new Grid { Height = 640 };
+        Grid.SetRow(_v2Stage, 1);
+        _v2Root.Children.Add(_v2Stage);
+        _v2SheetCard = BuildV2HardwareDeviceBody();
+        _v2Stage.Children.Add(_v2SheetCard);
+        _v2Stage.Children.Add(BuildV2MapCard());
+        _v2SidePanel = BuildV2SidePanel(editor);
+        _v2Stage.Children.Add(_v2SidePanel);
+        _v2Catalog = new CatalogPanel { Visibility = Visibility.Collapsed };
+        _v2Catalog.Chosen += OnV2CatalogChosen;
+        _v2Catalog.CloseRequested += CloseV2Catalog;
+        _v2Stage.Children.Add(_v2Catalog);
+
+        _v2CommandBar = BuildV2CommandBar();
+        Grid.SetRow(_v2CommandBar, 2);
+        _v2Root.Children.Add(_v2CommandBar);
+
+        _v2Root.SizeChanged += (_, _) => UpdateV2StageSize();
+        _v2Root.PreviewKeyDown += (_, e) =>
+        {
+            if (e.Key != Key.Escape || _v2Catalog.Visibility != Visibility.Visible) return;
+            CloseV2Catalog();
+            e.Handled = true;
+        };
+        ScrollViewer? page = null;
+        SizeChangedEventHandler onPageSize = (_, _) => UpdateV2StageSize();
+        _v2Root.Loaded += (_, _) =>
+        {
+            if (page != null) page.SizeChanged -= onPageSize;
+            page = FindV2PageScroller();
+            if (page != null) page.SizeChanged += onPageSize;
+            UpdateV2StageSize();
+        };
+        _v2Root.Unloaded += (_, _) =>
+        {
+            _v2OpenPanelTimer?.Stop();
+            if (page != null) page.SizeChanged -= onPageSize;
+            page = null;
+        };
+    }
+
+    private ScrollViewer? FindV2PageScroller()
+    {
+        for (DependencyObject? d = _v2Root; d != null; d = VisualTreeHelper.GetParent(d))
+            if (d is ScrollViewer s) return s;
+        return null;
+    }
+
+    /// <summary>Size the stage so the tabs, sheet and command bar fit the window without scrolling.</summary>
+    private void UpdateV2StageSize()
+    {
+        if (_v2Stage == null || _v2Root == null || _v2Root.ActualWidth < 1) return;
+        double natural = _v2Root.ActualWidth * BpCanvasH / BpCanvasW;
+        double room = double.PositiveInfinity;
+        if (FindV2PageScroller() is { ActualHeight: > 0 } page)
+            room = page.ActualHeight - PageHeaderHost.ActualHeight - StreamControllerPanel.Margin.Top
+                   - (_v2TopRow?.ActualHeight ?? 0) - (_v2CommandBar?.ActualHeight ?? 0) - 26;
+        double height = Math.Max(340, Math.Min(natural, room));
+        if (Math.Abs(_v2Stage.Height - height) > 0.5) _v2Stage.Height = height;
+        LayoutV2Stage();
+    }
+
+    /// <summary>
+    /// With the panel open, the sheet moves over: the knob labels (which would be covered) are
+    /// hidden and the device keeps the rest of the width.
+    /// </summary>
+    private void LayoutV2Stage()
+    {
+        if (_v2Root == null || _v2SheetHost == null || _v2SheetCanvas == null || _v2Catalog == null) return;
+        bool shrink = _v2SidePanelOpen && _v2Root.ActualWidth >= V2ShrinkMinWidth;
+        double right = shrink ? V2SidePanelWidth + 8 : 0;
+        _v2SheetHost.Margin = new Thickness(0, 0, right, 0);
+        _v2SheetCanvas.Width = shrink ? BpCanvasCompactW : BpCanvasW;
+        foreach (var c in _v2Callouts.Where(c => c.Ctl?.EncoderIdx >= 0))
+            c.Card.Visibility = c.Line.Visibility = shrink ? Visibility.Collapsed : Visibility.Visible;
+        if (_v2MapHost != null) _v2MapHost.Margin = new Thickness(0, 0, right, 0);
+        _v2Catalog.Margin = new Thickness(0, 0, right, 0);
+    }
+
+    // ── Top row: Spaces and pages ─────────────────────────────────────
+
+    private Grid BuildV2TopRow()
+    {
+        var row = new Grid { Margin = new Thickness(0, 0, 0, 10) };
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        _v2SpaceTabs = new WrapPanel { VerticalAlignment = VerticalAlignment.Center };
+        row.Children.Add(_v2SpaceTabs);
+
+        var pages = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(16, 3, 0, 0) };
+        var nav = BuildV2PageToolbar();
+        nav.Margin = new Thickness(0, 0, 10, 0);
+        pages.Children.Add(nav);
+        var addRemove = BuildV2PageAddRemoveRow();
+        addRemove.Margin = new Thickness(0);
+        pages.Children.Add(addRemove);
+        Grid.SetColumn(pages, 1);
+        row.Children.Add(pages);
+        return row;
+    }
+
+    /// <summary>Rebuild the Space tabs. Called on load, navigation and after create / rename / delete.</summary>
+    private void RefreshV2FoldersList()
+    {
+        if (_v2SpaceTabs == null || _config == null) return;
+        _v2SpaceTabs.Children.Clear();
+        _v2SpaceTabs.Children.Add(BuildV2SpaceTab(null));
+        foreach (var folder in _config.N3.Folders)
+            _v2SpaceTabs.Children.Add(BuildV2SpaceTab(folder));
+
+        var plus = UiKit.Icon(MaterialIconKind.Plus, 15, "AccentBrush");
+        var text = new TextBlock { Text = "New Space", FontSize = 12.5, Margin = new Thickness(6, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+        text.SetResourceReference(TextBlock.ForegroundProperty, "AccentBrush");
+        var content = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(11, 6, 13, 6) };
+        content.Children.Add(plus);
+        content.Children.Add(text);
+        var outline = new Rectangle
+        {
+            RadiusX = 9, RadiusY = 9, StrokeThickness = 1, StrokeDashArray = new DoubleCollection { 4, 3 },
+            Stroke = new SolidColorBrush(ThemeManager.WithAlpha(ThemeManager.Accent, 0x88)), Fill = Brushes.Transparent,
+        };
+        var add = new Grid { Cursor = Cursors.Hand, Margin = new Thickness(0, 0, 0, 4), ToolTip = "Start with an empty Space or a ready-made one" };
+        add.Children.Add(outline);
+        add.Children.Add(content);
+        add.MouseEnter += (_, _) => outline.Fill = new SolidColorBrush(ThemeManager.WithAlpha(ThemeManager.Accent, 0x18));
+        add.MouseLeave += (_, _) => outline.Fill = Brushes.Transparent;
+        add.MouseLeftButtonUp += (_, e) => { e.Handled = true; OpenV2Catalog(V2CatalogMode.NewSpace); };
+        _v2SpaceTabs.Children.Add(add);
+    }
+
+    /// <summary>folder == null is Home, which can't be renamed or deleted.</summary>
+    private Border BuildV2SpaceTab(ButtonFolderConfig? folder)
+    {
+        string space = folder?.Name ?? "";
+        bool on = (_scActiveFolder ?? "") == space;
+        var color = V2SpaceColor(space);
+
+        var content = new StackPanel { Orientation = Orientation.Horizontal };
+        content.Children.Add(new MaterialIcon
+        {
+            Kind = V2SpaceIcon(space), Width = 15, Height = 15, VerticalAlignment = VerticalAlignment.Center,
+            Foreground = new SolidColorBrush(color),
+        });
+        var name = new TextBlock
+        {
+            Text = folder?.Name ?? "Home", FontSize = 12.5, FontWeight = on ? FontWeights.SemiBold : FontWeights.Normal,
+            Margin = new Thickness(7, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, MaxWidth = 170, TextTrimming = TextTrimming.CharacterEllipsis,
+        };
+        name.SetResourceReference(TextBlock.ForegroundProperty, on ? "TextPrimaryBrush" : "TextSecBrush");
+        content.Children.Add(name);
+
+        var tab = new Border
+        {
+            Padding = new Thickness(11, 6, 13, 6), Margin = new Thickness(0, 0, 6, 4), CornerRadius = new CornerRadius(9),
+            BorderThickness = new Thickness(1), Cursor = Cursors.Hand, Child = content,
+        };
+        if (folder != null)
+        {
+            IReadOnlyList<GlassMenuItem> Menu() => new[]
+            {
+                new GlassMenuItem("Rename", MaterialIconKind.PencilOutline, () => RenameV2Space(folder)),
+                GlassMenuItem.Sep,
+                new GlassMenuItem("Delete", MaterialIconKind.TrashCanOutline, () => DeleteV2Space(folder), IsDanger: true),
+            };
+            tab.MouseRightButtonUp += (_, e) => { e.Handled = true; GlassContextMenuHost.Show(tab, Menu()); };
+            if (on)
+            {
+                var more = UiKit.MoreButton(Menu, "Rename or delete this Space");
+                more.Width = more.Height = 20;
+                more.Margin = new Thickness(6, -2, -6, -2);
+                content.Children.Add(more);
+            }
+        }
+
+        void Paint(bool hover)
+        {
+            if (on)
+            {
+                tab.Background = new SolidColorBrush(ThemeManager.WithAlpha(color, 0x26));
+                tab.BorderBrush = new SolidColorBrush(ThemeManager.WithAlpha(color, 0xAA));
+                return;
+            }
+            tab.SetResourceReference(Border.BackgroundProperty, hover ? "InputBgBrush" : "CardBgBrush");
+            tab.SetResourceReference(Border.BorderBrushProperty, "CardBorderBrush");
+        }
+        Paint(false);
+        tab.MouseEnter += (_, _) => Paint(true);
+        tab.MouseLeave += (_, _) => Paint(false);
+        tab.MouseLeftButtonUp += (_, e) =>
+        {
+            if (e.Handled) return;
+            CloseV2Catalog();
+            NavigateToFolderInEditor(space);
+        };
+        return tab;
+    }
+
+    private Color V2SpaceColor(string space)
+    {
+        if (space.Contains("spotify", StringComparison.OrdinalIgnoreCase)) return BpSpotifyGreen;
+        int i = _config?.N3.Folders.FindIndex(f => f.Name == space) ?? -1;
+        return i < 0 ? ThemeManager.Accent : V2SpacePalette[i % V2SpacePalette.Length];
+    }
+
+    private static MaterialIconKind V2SpaceIcon(string space)
+    {
+        var s = space.ToLowerInvariant();
+        return s is "" or "home" ? MaterialIconKind.HomeOutline
+            : s.Contains("spotify") ? MaterialIconKind.Spotify
+            : s.Contains("discord") ? MaterialIconKind.Headset
+            : s.Contains("effect") || s.Contains("fx") ? MaterialIconKind.CreationOutline
+            : s.Contains("light") || s.Contains("rgb") ? MaterialIconKind.LightbulbOutline
+            : s.Contains("music") || s.Contains("podcast") || s.Contains("pocket") || s.Contains("media") ? MaterialIconKind.PlaylistMusic
+            : s.Contains("audio") ? MaterialIconKind.TuneVertical
+            : s.Contains("app") ? MaterialIconKind.AppsBox
+            : s.Contains("system") ? MaterialIconKind.Cog
+            : s.Contains("game") ? MaterialIconKind.GamepadVariant
+            : MaterialIconKind.ViewDashboardOutline;
+    }
+
+    // ── Side panel ────────────────────────────────────────────────────
+
+    private Border BuildV2SidePanel(FrameworkElement editor)
+    {
+        var head = new Grid { Margin = new Thickness(16, 12, 12, 8) };
+        head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        _v2SidePanelTag = new TextBlock
+        {
+            FontFamily = BpMono, FontSize = 11.5, FontWeight = FontWeights.Bold, VerticalAlignment = VerticalAlignment.Center,
+            Foreground = new SolidColorBrush(V2SelectColor), TextTrimming = TextTrimming.CharacterEllipsis,
+        };
+        head.Children.Add(_v2SidePanelTag);
+        var done = BuildV2BarButton(MaterialIconKind.Check, "Done", filled: false, CloseV2SidePanel, out _);
+        done.ToolTip = "Close this panel. Changes are already saved.";
+        Grid.SetColumn(done, 1);
+        head.Children.Add(done);
+
+        var scroll = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false, Content = editor, Margin = new Thickness(0, 0, 4, 8) };
+        editor.Margin = new Thickness(16, 4, 12, 8);
+        var body = new Grid();
+        body.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        body.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+        body.Children.Add(head);
+        Grid.SetRow(scroll, 1);
+        body.Children.Add(scroll);
+
+        var panel = new Border
+        {
+            Width = V2SidePanelWidth, HorizontalAlignment = HorizontalAlignment.Right, CornerRadius = new CornerRadius(16),
+            BorderThickness = new Thickness(1), Child = body, Visibility = Visibility.Collapsed,
+            RenderTransform = new TranslateTransform(),
+        };
+        panel.SetResourceReference(Border.BackgroundProperty, "BgDarkBrush");
+        panel.SetResourceReference(Border.BorderBrushProperty, "CardBorderBrush");
+        panel.MouseLeftButtonUp += (_, e) => e.Handled = true;
+        return panel;
+    }
+
+    /// <summary>
+    /// Show the settings of the selected control. Opening moves the sheet, so a key that also
+    /// reacts to a double-click waits until the second click can no longer come.
+    /// </summary>
+    private void OpenV2SidePanel(bool waitForDoubleClick = false)
+    {
+        _v2OpenPanelTimer?.Stop();
+        if (_v2SidePanelOpen || _v2SidePanel == null) return;
+        if (waitForDoubleClick)
+        {
+            if (_v2OpenPanelTimer == null)
+            {
+                _v2OpenPanelTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(NativeMethods.GetDoubleClickTime()) };
+                _v2OpenPanelTimer.Tick += (_, _) => OpenV2SidePanel();
+            }
+            _v2OpenPanelTimer.Start();
+            return;
+        }
+
+        _v2SidePanelOpen = true;
+        _v2SidePanel.Visibility = Visibility.Visible;
+        var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
+        var time = TimeSpan.FromMilliseconds(180);
+        ((TranslateTransform)_v2SidePanel.RenderTransform).BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(70, 0, time) { EasingFunction = ease });
+        _v2SidePanel.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, time) { EasingFunction = ease });
+        LayoutV2Stage();
+    }
+
+    private void CloseV2SidePanel()
+    {
+        _v2OpenPanelTimer?.Stop();
+        if (!_v2SidePanelOpen || _v2SidePanel == null) return;
+        Keyboard.ClearFocus(); // commits a text box that saves on LostFocus
+        _v2SidePanelOpen = false;
+        _v2SidePanel.Visibility = Visibility.Collapsed;
+        LayoutV2Stage();
+    }
+
+    private void OnV2SheetBackgroundClick()
+    {
+        if (_v2Catalog?.Visibility == Visibility.Visible) CloseV2Catalog();
+        else CloseV2SidePanel();
+    }
+
+    // ── Command bar ───────────────────────────────────────────────────
+
+    private Border BuildV2CommandBar()
+    {
+        var row = new Grid();
+        foreach (var width in new[] { GridLength.Auto, GridLength.Auto, GridLength.Auto, new GridLength(1, GridUnitType.Star), GridLength.Auto, GridLength.Auto })
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = width });
+
+        _v2BarIcon = new ContentControl { Focusable = false, VerticalAlignment = VerticalAlignment.Center };
+        row.Children.Add(_v2BarIcon);
+
+        var names = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 16, 0), MaxWidth = 230 };
+        _v2BarLead = UiKit.MutedText("", 11.5);
+        _v2BarLead.Margin = new Thickness(0);
+        names.Children.Add(_v2BarLead);
+        _v2BarCurrent = new TextBlock { FontSize = 14, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis };
+        _v2BarCurrent.SetResourceReference(TextBlock.ForegroundProperty, "TextPrimaryBrush");
+        names.Children.Add(_v2BarCurrent);
+        Grid.SetColumn(names, 1);
+        row.Children.Add(names);
+
+        _v2BarGestures = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 14, 0) };
+        Grid.SetColumn(_v2BarGestures, 2);
+        row.Children.Add(_v2BarGestures);
+
+        // Search box: typing or clicking opens the list, so nobody has to know what to type.
+        _v2BarSearch = new TextBox
+        {
+            BorderThickness = new Thickness(0), Background = Brushes.Transparent, FontSize = 13, Padding = new Thickness(0),
+            VerticalContentAlignment = VerticalAlignment.Center,
+        };
+        _v2BarSearch.SetResourceReference(Control.ForegroundProperty, "TextPrimaryBrush");
+        _v2BarSearch.SetResourceReference(TextBox.CaretBrushProperty, "TextPrimaryBrush");
+        _v2BarPlaceholder = UiKit.MutedText("", 13);
+        _v2BarPlaceholder.VerticalAlignment = VerticalAlignment.Center;
+        _v2BarPlaceholder.Margin = new Thickness(2, 0, 0, 0);
+        _v2BarPlaceholder.IsHitTestVisible = false;
+        _v2BarPlaceholder.TextTrimming = TextTrimming.CharacterEllipsis;
+        var searchRow = new Grid();
+        searchRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        searchRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        var glass = UiKit.Icon(MaterialIconKind.Magnify, 17);
+        glass.Margin = new Thickness(0, 0, 8, 0);
+        searchRow.Children.Add(glass);
+        Grid.SetColumn(_v2BarSearch, 1);
+        Grid.SetColumn(_v2BarPlaceholder, 1);
+        searchRow.Children.Add(_v2BarPlaceholder);
+        searchRow.Children.Add(_v2BarSearch);
+        var searchHost = new Border
+        {
+            Height = 38, CornerRadius = new CornerRadius(10), BorderThickness = new Thickness(1), Padding = new Thickness(11, 0, 11, 0),
+            Child = searchRow, Cursor = Cursors.IBeam, Background = Brushes.Transparent,
+        };
+        searchHost.SetResourceReference(Border.BackgroundProperty, "InputBgBrush");
+        searchHost.SetResourceReference(Border.BorderBrushProperty, "InputBorderBrush");
+        searchHost.PreviewMouseLeftButtonUp += (_, _) =>
+        {
+            _v2BarSearch.Focus();
+            OpenV2SelectionCatalog();
+        };
+        _v2BarSearch.TextChanged += (_, _) =>
+        {
+            _v2BarPlaceholder.Visibility = _v2BarSearch.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+            if (_v2BarSearch.Text.Length > 0) OpenV2SelectionCatalog();
+            _v2Catalog?.Filter(_v2BarSearch.Text);
+        };
+        _v2BarSearch.PreviewKeyDown += (_, e) =>
+        {
+            if (e.Key != Key.Enter || _v2Catalog?.Visibility != Visibility.Visible) return;
+            e.Handled = true;
+            if (_v2Catalog.FirstMatch is { } first) OnV2CatalogChosen(first);
+        };
+        Grid.SetColumn(searchHost, 3);
+        row.Children.Add(searchHost);
+
+        _v2BarLook = BuildV2BarButton(MaterialIconKind.PaletteOutline, "Change look", filled: false, () =>
+        {
+            CloseV2Catalog();
+            _v2RightTabIndex = 0;
+            ApplyV2RightTabSelection();
+            OpenV2SidePanel();
+        }, out _);
+        _v2BarLook.Margin = new Thickness(10, 0, 0, 0);
+        _v2BarLook.ToolTip = "Icon, text, colors and what the key shows";
+        Grid.SetColumn(_v2BarLook, 4);
+        row.Children.Add(_v2BarLook);
+
+        var all = BuildV2BarButton(MaterialIconKind.ViewGridOutline, "All actions", filled: true, () =>
+        {
+            if (_v2Catalog?.Visibility == Visibility.Visible && _v2CatalogMode != V2CatalogMode.NewSpace) CloseV2Catalog();
+            else OpenV2SelectionCatalog();
+        }, out _v2BarAllText);
+        all.Margin = new Thickness(10, 0, 0, 0);
+        Grid.SetColumn(all, 5);
+        row.Children.Add(all);
+
+        var bar = new Border
+        {
+            Margin = new Thickness(0, 10, 0, 0), Padding = new Thickness(14, 10, 12, 10), CornerRadius = new CornerRadius(14),
+            BorderThickness = new Thickness(1), Child = row,
+        };
+        bar.SetResourceReference(Border.BackgroundProperty, "CardBgBrush");
+        bar.SetResourceReference(Border.BorderBrushProperty, "CardBorderBrush");
+        return bar;
+    }
+
+    private static Border BuildV2BarButton(MaterialIconKind kind, string label, bool filled, Action onClick, out TextBlock text)
+    {
+        var icon = new MaterialIcon { Kind = kind, Width = 17, Height = 17, VerticalAlignment = VerticalAlignment.Center };
+        text = new TextBlock { Text = label, FontSize = 13, FontWeight = FontWeights.SemiBold, Margin = new Thickness(7, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+        var button = new Border
+        {
+            Height = filled ? 38 : 34, Padding = new Thickness(13, 0, 15, 0), CornerRadius = new CornerRadius(10), BorderThickness = new Thickness(filled ? 0 : 1),
+            Cursor = Cursors.Hand, VerticalAlignment = VerticalAlignment.Center,
+        };
+        if (filled)
+        {
+            // Dark text on light accents, white on dark ones.
+            var a = ThemeManager.Accent;
+            bool light = 0.299 * a.R + 0.587 * a.G + 0.114 * a.B > 150;
+            var ink = new SolidColorBrush(light ? Color.FromRgb(0x0B, 0x12, 0x1A) : Colors.White);
+            icon.Foreground = text.Foreground = ink;
+            button.SetResourceReference(Border.BackgroundProperty, "AccentBrush");
+            button.MouseEnter += (_, _) => button.Opacity = 0.88;
+            button.MouseLeave += (_, _) => button.Opacity = 1;
+        }
+        else
+        {
+            icon.SetResourceReference(Control.ForegroundProperty, "AccentBrush");
+            text.SetResourceReference(TextBlock.ForegroundProperty, "TextPrimaryBrush");
+            button.SetResourceReference(Border.BackgroundProperty, "InputBgBrush");
+            button.SetResourceReference(Border.BorderBrushProperty, "InputBorderBrush");
+            button.MouseEnter += (_, _) => button.SetResourceReference(Border.BorderBrushProperty, "AccentBrush");
+            button.MouseLeave += (_, _) => button.SetResourceReference(Border.BorderBrushProperty, "InputBorderBrush");
+        }
+        var content = new StackPanel { Orientation = Orientation.Horizontal };
+        content.Children.Add(icon);
+        content.Children.Add(text);
+        button.Child = content;
+        button.MouseLeftButtonUp += (_, e) => { e.Handled = true; onClick(); };
+        return button;
+    }
+
+    /// <summary>"Key 1", "Button 2", "Big knob": the name used across the page for the selected control.</summary>
+    private string V2SelectionName()
+    {
+        if (_v2SelectionKind == V2SelectionKind.EncoderPress)
+            return V2KnobName(_scSelectedButtonIdx - StreamControllerEncoderPressBase);
+        if (_v2SelectionKind == V2SelectionKind.SideButton)
+            return $"Button {_scSelectedButtonIdx - StreamControllerSideButtonBase + 1}";
+        int slot = _scSelectedButtonIdx - PagedDisplayKeyBase + (IsBackKeyShown ? 1 : 0);
+        return $"Key {slot + 1}";
+    }
+
+    private static string V2KnobName(int encoderIdx) => encoderIdx switch
+    {
+        V2BigKnobEncoder => "Big knob",
+        0 => "Left knob",
+        _ => "Right knob",
+    };
+
+    private ButtonConfig? V2SelectedButton() =>
+        GetOwningButtonList().FirstOrDefault(b => b.Idx == _scSelectedButtonIdx);
+
+    /// <summary>Bring the command bar, panel title and knob sections in line with the selection.</summary>
+    private void RefreshV2CommandBar()
+    {
+        if (_config == null || _v2BarIcon == null || _v2BarLead == null || _v2BarCurrent == null || _v2BarGestures == null) return;
+
+        string name = V2SelectionName();
+        bool knob = _v2SelectionKind == V2SelectionKind.EncoderPress;
+        bool turn = V2EditsKnobTurn;
+        MaterialIconKind? kind;
+        Color color;
+        if (turn)
+        {
+            string? target = GetEffectiveEditorEncoderBinding(SelectedN3EncoderIndex)?.Target;
+            (kind, color) = V2TargetLook(target);
+            _v2BarLead.Text = $"{name} controls";
+            _v2BarCurrent.Text = kind == null ? "Nothing yet" : V2TargetTitle(target);
+        }
+        else
+        {
+            var button = V2SelectedButton();
+            string action = button == null ? "none" : GetGestureAction(button);
+            (kind, color) = V2ActionLook(action, button == null ? "" : GetGestureFolderName(button));
+            string gesture = !SelectionSupportsGestures() ? "" : _v2Gesture switch
+            {
+                V2Gesture.Double => ", pressed twice,",
+                V2Gesture.Hold => ", held down,",
+                _ => knob ? ", pressed," : "",
+            };
+            _v2BarLead.Text = $"{name}{gesture} should";
+            _v2BarCurrent.Text = kind == null ? "Do nothing yet" : V2ActionText(button, _v2Gesture);
+        }
+        _v2BarCurrent.ToolTip = _v2BarCurrent.Text;
+        _v2BarIcon.Content = GridPicker.BuildTile(kind ?? MaterialIconKind.Plus, null, null, kind == null ? Color.FromRgb(0x8A, 0x96, 0xA3) : color, 40);
+
+        if (_v2BarPlaceholder != null) _v2BarPlaceholder.Text = turn ? "Type what to control, like \u201Cdiscord\u201D" : "Type what you want, like \u201Cmute discord\u201D";
+        if (_v2BarAllText != null) _v2BarAllText.Text = turn ? "All controls" : "All actions";
+        if (_v2BarLook != null) _v2BarLook.Visibility = _v2SelectionKind == V2SelectionKind.LcdKey ? Visibility.Visible : Visibility.Collapsed;
+
+        _v2BarGestures.Children.Clear();
+        if (SelectionSupportsGestures())
+        {
+            if (knob) AddV2BarGesture("Turn", turn, () => SetV2KnobTurn(true));
+            foreach (var (gesture, label) in new[] { (V2Gesture.Tap, knob ? "Press" : "Tap"), (V2Gesture.Double, "Double"), (V2Gesture.Hold, "Hold") })
+                AddV2BarGesture(label, !turn && _v2Gesture == gesture, () => { SetV2KnobTurn(false); SwitchV2Gesture(gesture); });
+        }
+        _v2BarGestures.Visibility = _v2BarGestures.Children.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+
+        if (_v2SidePanelTag != null)
+        {
+            string where = _v2SelectionKind == V2SelectionKind.LcdKey
+                ? $"{(InFolderContext ? _scActiveFolder : "Home")}{(_scPageCount > 1 ? $", page {_scCurrentPage + 1}" : "")}" : "everywhere";
+            if (turn) where = "turn";
+            else if (knob) where = "press";
+            _v2SidePanelTag.Text = $"{name} \u00B7 {where}".ToUpperInvariant();
+        }
+
+        // Only keys have a look to design, so only they need tabs. A knob's name belongs to its press.
+        if (_v2RightTabBar != null) _v2RightTabBar.Visibility = _v2SelectionKind == V2SelectionKind.LcdKey ? Visibility.Visible : Visibility.Collapsed;
+        if (_v2HeaderBox != null) _v2HeaderBox.Visibility = turn ? Visibility.Collapsed : Visibility.Visible;
+
+        // Knobs: what turning does and what pressing does are separate; show the one being edited.
+        if (_v2EncoderRotationCard != null) _v2EncoderRotationCard.Visibility = turn ? Visibility.Visible : Visibility.Collapsed;
+        if (turn && !_v2EncoderRotationExpanded) SetV2EncoderRotationExpanded(true);
+        if (_v2ActionPicker != null) _v2ActionPicker.Visibility = turn ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    private void AddV2BarGesture(string label, bool on, Action onClick)
+    {
+        var text = new TextBlock { Text = label, FontSize = 12, FontWeight = on ? FontWeights.SemiBold : FontWeights.Normal };
+        if (on) text.SetResourceReference(TextBlock.ForegroundProperty, "AccentBrush");
+        else text.SetResourceReference(TextBlock.ForegroundProperty, "TextSecBrush");
+        var chip = new Border
+        {
+            Padding = new Thickness(11, 6, 11, 7), Margin = new Thickness(0, 0, 3, 0), CornerRadius = new CornerRadius(8), Cursor = Cursors.Hand, Child = text,
+            Background = on ? new SolidColorBrush(ThemeManager.WithAlpha(ThemeManager.Accent, 0x2A)) : Brushes.Transparent,
+        };
+        chip.MouseLeftButtonUp += (_, e) =>
+        {
+            e.Handled = true;
+            CloseV2Catalog();
+            onClick();
+            OpenV2SidePanel();
+        };
+        _v2BarGestures!.Children.Add(chip);
+    }
+
+    private void SetV2KnobTurn(bool turn)
+    {
+        if (_v2SelectionKind != V2SelectionKind.EncoderPress || _v2KnobTurn == turn) return;
+        _v2KnobTurn = turn;
+        RefreshV2CommandBar();
+        UpdateV2GestureBarVisibility();
+    }
+
+    /// <summary>Tap / Double / Hold inside the panel; for a knob only while its press is being edited.</summary>
+    private void UpdateV2GestureBarVisibility()
+    {
+        if (_v2GestureBar != null)
+            _v2GestureBar.Visibility = SelectionSupportsGestures() && !V2EditsKnobTurn ? Visibility.Visible : Visibility.Collapsed;
+        if (_v2GestureTabs.TryGetValue(V2Gesture.Tap, out var tap) && tap.Child is TextBlock label)
+            label.Text = _v2SelectionKind == V2SelectionKind.EncoderPress ? "PRESS" : "TAP";
+    }
+
+    // ── Names, icons and colors ───────────────────────────────────────
+
+    /// <summary>Icon and color of an action; no icon when nothing is assigned.</summary>
+    private (MaterialIconKind? Kind, Color Color) V2ActionLook(string? action, string space)
+    {
+        if (string.IsNullOrWhiteSpace(action) || action == "none") return (null, ThemeManager.Accent);
+        if (action == "open_folder") return (V2SpaceIcon(space), V2SpaceColor(space));
+        return (BlueprintActionIcon(action), ActionColors.GetValueOrDefault(action, ThemeManager.Accent));
+    }
+
+    private (MaterialIconKind? Kind, Color Color) V2TargetLook(string? target)
+    {
+        if (string.IsNullOrWhiteSpace(target) || target == "none") return (null, ThemeManager.Accent);
+        var item = V2TargetItem(target);
+        return item != null ? (item.Kind, item.Color) : (BlueprintTargetIcon(target), ThemeManager.Accent);
+    }
+
+    private string V2TargetTitle(string? target) => V2TargetItem(target)?.Title ?? FormatN3EncoderTarget(target);
+
+    private List<CatalogItem>? _v2TargetItems;
+    private CatalogItem? V2TargetItem(string? target)
+    {
+        _v2TargetItems ??= _v2EncoderTargetPicker?.GetCatalog();
+        return _v2TargetItems?.FirstOrDefault(i => string.Equals(i.Value, target, StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>Plain text for what a gesture does: "Open Lights", "Spotify: Next Track"…</summary>
+    private string V2ActionText(ButtonConfig? button, V2Gesture gesture)
+    {
+        if (button == null) return "Nothing yet";
+        var (action, space) = gesture switch
+        {
+            V2Gesture.Double => (button.DoublePressAction, button.DoublePressFolderName),
+            V2Gesture.Hold => (button.HoldAction, button.HoldFolderName),
+            _ => (button.Action, button.FolderName),
+        };
+        if (string.IsNullOrWhiteSpace(action) || action == "none") return "Nothing yet";
+        if (action == "open_folder")
+        {
+            if (string.IsNullOrEmpty(space) && gesture != V2Gesture.Tap) space = button.FolderName;
+            return $"Open {(string.IsNullOrEmpty(space) ? "Home" : space)}";
+        }
+        string text = gesture == V2Gesture.Tap ? GetStreamActionDisplay(button) : GetStreamActionDisplay(action);
+        return text.StartsWith("SC: ", StringComparison.Ordinal) ? text[4..] : text;
+    }
+
+    // ── The list ──────────────────────────────────────────────────────
+
+    private static readonly CatalogCategory[] V2ActionCatalogCategories =
+    {
+        new("Spaces", MaterialIconKind.ViewDashboardOutline, Color.FromRgb(0x42, 0xA5, 0xF5)),
+        new("Media", MaterialIconKind.MusicNote, Color.FromRgb(0x00, 0xE6, 0x76)),
+        new("Mute", MaterialIconKind.VolumeOff, Color.FromRgb(0xFF, 0x52, 0x52)),
+        new("Apps", MaterialIconKind.AppsBox, Color.FromRgb(0x44, 0x8A, 0xFF)),
+        new("Speakers and mics", MaterialIconKind.Speaker, Color.FromRgb(0xB3, 0x88, 0xFF)),
+        new("Keyboard", MaterialIconKind.Keyboard, Color.FromRgb(0xFF, 0xD5, 0x4F)),
+        new("Lights", MaterialIconKind.LightbulbOutline, Color.FromRgb(0xE8, 0x6F, 0xFF)),
+        new("Spotify", MaterialIconKind.Spotify, BpSpotifyGreen),
+        new("Pocket Casts", MaterialIconKind.Podcast, Color.FromRgb(0xF4, 0x3E, 0x37)),
+        new("OBS", MaterialIconKind.Broadcast, Color.FromRgb(0x7C, 0x4D, 0xFF)),
+        new("Discord", MaterialIconKind.Headset, Color.FromRgb(0x58, 0x65, 0xF2)),
+        new("Govee", MaterialIconKind.Lightbulb, Color.FromRgb(0x66, 0xBB, 0x6A)),
+        new("Home Assistant", MaterialIconKind.HomeAssistant, Color.FromRgb(0x26, 0xC6, 0xDA)),
+        new("SignalRGB", MaterialIconKind.AutoFix, Color.FromRgb(0xFF, 0x9E, 0x55)),
+        new("Chrome", MaterialIconKind.GoogleChrome, Color.FromRgb(0x42, 0x85, 0xF4)),
+        new("VoiceMeeter", MaterialIconKind.TuneVertical, Color.FromRgb(0x4D, 0xD0, 0xE1)),
+        new("Profiles and pages", MaterialIconKind.BookOpenPageVariantOutline, Color.FromRgb(0xFF, 0xA7, 0x26)),
+        new("Power", MaterialIconKind.Power, Color.FromRgb(0xFF, 0x70, 0x43)),
+        new("Combine actions", MaterialIconKind.Tune, Color.FromRgb(0x9C, 0x8C, 0xFF)),
+        new("Other", MaterialIconKind.DotsHorizontal, Color.FromRgb(0x8A, 0x96, 0xA3)),
+    };
+
+    private static string V2CatalogCategory(string action) => action switch
+    {
+        "open_folder" => "Spaces",
+        "launch_exe" or "close_program" or "open_url" or "screenshot" or "add_active_app_to_group" => "Apps",
+        "cycle_output" or "cycle_input" or "select_output" or "select_input" => "Speakers and mics",
+        "macro" or "macro_hold" or "type_text" => "Keyboard",
+        "group_toggle" or "corsair_toggle" or "cycle_brightness" => "Lights",
+        "switch_profile" or "cycle_profile" or "quick_wheel" => "Profiles and pages",
+        "multi_action" or "toggle_action" => "Combine actions",
+        _ => action[..Math.Max(0, action.IndexOf('_'))] switch
+        {
+            "media" => "Media",
+            "mute" => "Mute",
+            "room" => "Lights",
+            "spotify" => "Spotify",
+            "pocketcasts" => "Pocket Casts",
+            "obs" => "OBS",
+            "discord" => "Discord",
+            "govee" => "Govee",
+            "ha" => "Home Assistant",
+            "signalrgb" => "SignalRGB",
+            "chrome" => "Chrome",
+            "vm" => "VoiceMeeter",
+            "sc" => "Profiles and pages",
+            "power" => "Power",
+            _ => "Other",
+        },
+    };
+
+    private static readonly CatalogCategory[] V2TargetCatalogCategories =
+    {
+        new("Audio", MaterialIconKind.VolumeHigh, Color.FromRgb(0x66, 0xBB, 0x6A)),
+        new("Apps", MaterialIconKind.AppsBox, Color.FromRgb(0x44, 0x8A, 0xFF)),
+        new("Devices", MaterialIconKind.MonitorShimmer, Color.FromRgb(0xFF, 0xA7, 0x26)),
+        new("Lights & Integrations", MaterialIconKind.LightbulbOutline, Color.FromRgb(0xFF, 0xD5, 0x4F)),
+        new("Stream Controller", MaterialIconKind.ViewDashboardOutline, Color.FromRgb(0x26, 0xC6, 0xDA)),
+    };
+
+    private const string V2SpacePrefix = "space:";
+    private const string V2BlankSpace = "blank";
+
+    private List<CatalogItem> BuildV2ActionCatalog()
+    {
+        var items = new List<CatalogItem> { new(V2SpacePrefix, "Open Home", "Go back to your Home keys", MaterialIconKind.HomeOutline, ThemeManager.Accent, "Spaces") };
+        foreach (var f in _config!.N3.Folders.Where(f => !string.IsNullOrEmpty(f.Name)))
+            items.Add(new(V2SpacePrefix + f.Name, $"Open {f.Name}", V2SpaceDetail(Math.Max(1, f.PageCount), CountV2FolderKeys(f)), V2SpaceIcon(f.Name), V2SpaceColor(f.Name), "Spaces"));
+        foreach (var i in _v2ActionPicker!.GetCatalog())
+        {
+            if (i.Value == "open_folder") continue; // listed per Space above
+            items.Add(i with { Category = V2CatalogCategory(i.Value) });
+        }
+        return items;
+    }
+
+    private void OpenV2SelectionCatalog()
+        => OpenV2Catalog(V2EditsKnobTurn ? V2CatalogMode.Target : V2CatalogMode.Action);
+
+    private void OpenV2Catalog(V2CatalogMode mode)
+    {
+        if (_v2Catalog == null || _config == null || _v2ActionPicker == null || _v2EncoderTargetPicker == null) return;
+        if (_v2Catalog.Visibility == Visibility.Visible && _v2CatalogMode == mode) return;
+        _v2CatalogMode = mode;
+        switch (mode)
+        {
+            case V2CatalogMode.NewSpace:
+                if (_v2BarSearch != null) _v2BarSearch.Text = "";
+                var spaces = new List<CatalogItem> { new(V2BlankSpace, "Blank Space", "Six empty keys, ready to fill", MaterialIconKind.Plus, ThemeManager.Accent, "Start from scratch") };
+                foreach (var t in SpaceTemplates.All)
+                {
+                    var color = ThemeManager.Accent;
+                    try { color = (Color)ColorConverter.ConvertFromString(t.AccentHex); } catch (FormatException) { }
+                    spaces.Add(new(t.Name, t.Name, t.Description, V2SpaceIcon(t.Name), color, "Ready-made"));
+                }
+                _v2Catalog.Show("New Space", spaces, new[]
+                {
+                    new CatalogCategory("Start from scratch", MaterialIconKind.Plus, ThemeManager.Accent),
+                    new CatalogCategory("Ready-made", MaterialIconKind.ViewDashboardOutline, Color.FromRgb(0xAB, 0x47, 0xBC)),
+                }, "");
+                break;
+            case V2CatalogMode.Target:
+                string target = GetEffectiveEditorEncoderBinding(SelectedN3EncoderIndex)?.Target ?? "none";
+                if (V2TargetItem(target) == null) target = "__custom__";
+                _v2Catalog.Show($"What should the {V2SelectionName().ToLowerInvariant()} control?", _v2EncoderTargetPicker.GetCatalog(), V2TargetCatalogCategories, target);
+                break;
+            default:
+                var button = V2SelectedButton();
+                string action = button == null ? "none" : GetGestureAction(button);
+                if (action == "open_folder") action = V2SpacePrefix + GetGestureFolderName(button!);
+                _v2Catalog.Show($"What should {V2SelectionName().ToLowerInvariant()} do?", BuildV2ActionCatalog(), V2ActionCatalogCategories, action);
+                break;
+        }
+        _v2Catalog.Visibility = Visibility.Visible;
+        _v2Catalog.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(120)));
+    }
+
+    private void CloseV2Catalog()
+    {
+        if (_v2Catalog != null) _v2Catalog.Visibility = Visibility.Collapsed;
+        if (_v2BarSearch == null) return;
+        bool typing = _v2BarSearch.IsKeyboardFocusWithin;
+        _v2BarSearch.Text = "";
+        if (typing) Keyboard.ClearFocus();
+    }
+
+    private void OnV2CatalogChosen(CatalogItem item)
+    {
+        CloseV2Catalog();
+        if (_config == null) return;
+        switch (_v2CatalogMode)
+        {
+            case V2CatalogMode.NewSpace:
+                if (item.Value == V2BlankSpace) CreateV2Space();
+                else if (SpaceTemplates.All.FirstOrDefault(t => t.Name == item.Value) is { } template) AddTemplateToSpaces(template);
+                return;
+            case V2CatalogMode.Target:
+                ChooseV2KnobTarget(item.Value);
+                break;
+            default:
+                ChooseV2Action(item.Value);
+                break;
+        }
+        // The new action's own settings (which app, which device…) are in the panel.
+        _v2RightTabIndex = 2;
+        ApplyV2RightTabSelection();
+        OpenV2SidePanel();
+    }
+
+    private void ChooseV2KnobTarget(string target)
+    {
+        if (_v2EncoderTargetPicker == null) return;
+        int index = -1;
+        for (int i = 0; i < _v2EncoderTargetPicker.ItemCount; i++)
+            if (_v2EncoderTargetPicker.GetTagAt(i) as string == target) index = i;
+        if (index < 0) return;
+        UseV2EffectiveEncoderScope();
+        _v2EncoderTargetPicker.SelectedIndex = index;
+        SaveV2EncoderTarget();
+        RefreshV2CommandBar();
+        if (target == "__custom__") _v2EncoderCustomTargetBox?.Focus();
+    }
+
+    /// <summary>Edit the binding that is in effect here, so a change always shows up on the knob.</summary>
+    private void UseV2EffectiveEncoderScope()
+    {
+        int knob = SelectedN3EncoderIndex;
+        if (knob < 0) return;
+        _v2EncoderEditScope = GetExactEditorEncoderBinding(N3EncoderEditScope.Page, knob) != null ? N3EncoderEditScope.Page
+            : GetExactEditorEncoderBinding(N3EncoderEditScope.Space, knob) != null ? N3EncoderEditScope.Space
+            : N3EncoderEditScope.Global;
+        RefreshV2EncoderRotationEditor();
+    }
+
+    private void ChooseV2Action(string value)
+    {
+        if (_v2ActionPicker == null) return;
+        string? space = value.StartsWith(V2SpacePrefix, StringComparison.Ordinal) ? value[V2SpacePrefix.Length..] : null;
+        var before = V2SelectedButton();
+        var oldLook = before == null ? default : V2AutoLook(before.Action, before.FolderName);
+
+        _v2ActionPicker.Choose(space == null ? value : "open_folder");
+        var button = GetOrCreateSelectedV2Button();
+        if (button == null) return;
+        if (space != null) SetGestureFolderName(button, space);
+        if (_v2SelectionKind == V2SelectionKind.LcdKey) ApplyV2AutoLook(button, oldLook);
+
+        QueueSave();
+        LoadStreamControllerConfig();
+    }
+
+    /// <summary>The icon, color and title a key gets when it has no look of its own.</summary>
+    private (string Icon, string Color, string Title) V2AutoLook(string? action, string? space)
+    {
+        var (kind, color) = V2ActionLook(action, space ?? "");
+        if (kind == null) return ("", "", "");
+        string title = action == "open_folder" ? (string.IsNullOrEmpty(space) ? "Home" : space)
+            : ActionPicker.ActionMeta.TryGetValue(action!, out var m) ? m.Title : GetStreamActionDisplay(action);
+        int prefix = title.IndexOf(": ", StringComparison.Ordinal);
+        if (prefix > 0) title = char.ToUpperInvariant(title[prefix + 2]) + title[(prefix + 3)..];
+        return (kind.Value.ToString(), $"#{color.R:X2}{color.G:X2}{color.B:X2}", title);
+    }
+
+    /// <summary>Give an empty key (or one still wearing the previous automatic look) the new action's icon and name.</summary>
+    private void ApplyV2AutoLook(ButtonConfig button, (string Icon, string Color, string Title) previous)
+    {
+        var key = GetSelectedDisplayKeyConfig();
+        if (key == null || key.DisplayType != DisplayKeyType.Normal || !string.IsNullOrEmpty(key.ImagePath)) return;
+        bool empty = string.IsNullOrEmpty(key.PresetIconKind) && string.IsNullOrEmpty(key.Title) && string.IsNullOrEmpty(key.Subtitle);
+        bool automatic = !string.IsNullOrEmpty(previous.Icon) && key.PresetIconKind == previous.Icon && key.Title == previous.Title;
+        if (!empty && !automatic) return;
+        var look = V2AutoLook(button.Action, button.FolderName);
+        key.PresetIconKind = look.Icon;
+        key.Title = look.Title;
+        if (look.Icon.Length == 0) return;
+        key.IconColor = key.AccentColor = look.Color;
+        key.TextSize = look.Title.Length > 11 ? 10 : 12;
+    }
+}

@@ -33,6 +33,19 @@ public class ActionPicker : System.Windows.Controls.Border
     public static readonly Dictionary<string, (MaterialIconKind Kind, string Title, string Description)> ActionMeta = new()
     {
         ["none"]                    = (MaterialIconKind.Cancel, "Do nothing", "Leave this gesture unassigned"),
+        // Discord
+        ["discord_toggle_mute"] = (MaterialIconKind.MicrophoneOff, "Discord: toggle mute", "Mute or unmute yourself in Discord"),
+        ["discord_toggle_deafen"] = (MaterialIconKind.HeadphonesOff, "Discord: toggle deafen", "Deafen or undeafen yourself"),
+        ["discord_mute_on"] = (MaterialIconKind.MicrophoneOff, "Discord: mute", "Mute yourself, and stay muted"),
+        ["discord_mute_off"] = (MaterialIconKind.Microphone, "Discord: unmute", "Turn your Discord mic back on"),
+        ["discord_deafen_on"] = (MaterialIconKind.HeadphonesOff, "Discord: deafen", "Stop hearing the voice channel"),
+        ["discord_deafen_off"] = (MaterialIconKind.Headphones, "Discord: undeafen", "Hear the voice channel again"),
+        ["discord_join_voice"] = (MaterialIconKind.PhoneInTalk, "Discord: join voice", "Join the voice channel you choose"),
+        ["discord_leave_voice"] = (MaterialIconKind.PhoneHangup, "Discord: leave voice", "Disconnect from the voice channel"),
+        ["discord_toggle_noise_suppression"] = (MaterialIconKind.Waveform, "Discord: noise suppression", "Turn noise suppression on or off"),
+        ["discord_toggle_ptt"] = (MaterialIconKind.RadioHandheld, "Discord: push to talk", "Switch push to talk on or off"),
+        ["discord_toggle_agc"] = (MaterialIconKind.TuneVertical, "Discord: auto gain", "Turn automatic mic gain on or off"),
+        ["discord_toggle_echo_cancellation"] = (MaterialIconKind.AccountVoice, "Discord: echo cancellation", "Turn echo cancellation on or off"),
         // Media
         ["media_play_pause"]        = (MaterialIconKind.PlayPause, "Play / pause", "Toggle music or video playback"),
         ["media_next"]              = (MaterialIconKind.SkipNext, "Next track", "Skip to the next song or video"),

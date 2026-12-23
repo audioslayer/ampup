@@ -1640,8 +1640,8 @@ public partial class ButtonsView
     private void SyncV2GestureBarForSelection()
     {
         _v2Gesture = V2Gesture.Tap;
-        if (_v2GestureBar != null)
-            _v2GestureBar.Visibility = SelectionSupportsGestures() ? Visibility.Visible : Visibility.Collapsed;
+        _v2KnobTurn = _v2SelectionKind == V2SelectionKind.EncoderPress;
+        UpdateV2GestureBarVisibility();
         RefreshV2GestureTabVisuals();
     }
 

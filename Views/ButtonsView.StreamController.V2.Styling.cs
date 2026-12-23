@@ -115,58 +115,6 @@ public partial class ButtonsView
         // ── Root: outer breathing room + grid hygiene ───────────────────
         _v2Root.Margin = V2Style.RootMargin;
 
-        // Rebuild the two-column layout with a hairline separator between
-        // the columns. Grid columns: [ left | separator | right ].
-        // Agents that fill panels only know about _v2LeftPanel and the
-        // ScrollViewer in column 1, so we add the separator as column 1
-        // and push the ScrollViewer to column 2.
-        if (_v2Root.ColumnDefinitions.Count == 2)
-        {
-            // Convert 2-col layout to 3-col: left | separator | right
-            _v2Root.ColumnDefinitions.Clear();
-            _v2Root.ColumnDefinitions.Add(new ColumnDefinition
-            {
-                Width = new GridLength(2, GridUnitType.Star),
-            });
-            _v2Root.ColumnDefinitions.Add(new ColumnDefinition
-            {
-                Width = GridLength.Auto,
-            });
-            _v2Root.ColumnDefinitions.Add(new ColumnDefinition
-            {
-                Width = new GridLength(1, GridUnitType.Star),
-                MinWidth = V2Style.RightColumnMinWidth,
-            });
-
-            // Re-home existing children: whatever was in column 1 moves to column 2.
-            foreach (UIElement child in _v2Root.Children)
-            {
-                if (child == null) continue;
-                int col = Grid.GetColumn(child);
-                if (col == 1) Grid.SetColumn(child, 2);
-            }
-
-            // Column gap only — no hairline: the outer card is gone, so the
-            // chassis card and the right-hand section cards separate themselves.
-            var separator = new Border
-            {
-                Width = 1,
-                Margin = new Thickness(V2Style.ColumnGap / 2, 8, V2Style.ColumnGap / 2, 8),
-                Background = System.Windows.Media.Brushes.Transparent,
-                SnapsToDevicePixels = true,
-            };
-            Grid.SetColumn(separator, 1);
-            _v2Root.Children.Add(separator);
-        }
-
-        // ── Left canvas column ─────────────────────────────────────────
-        if (_v2LeftPanel != null)
-        {
-            // The separator now owns the inter-column gap; the left panel
-            // just needs a little trailing breathing room.
-            _v2LeftPanel.Margin = new Thickness(0);
-        }
-
         // ── Right editor: give each region subtle card framing ─────────
         // Only apply framing if the panel has children — otherwise leave
         // empty hosts invisible so an unfilled region doesn't show an

@@ -322,6 +322,24 @@ Check(quickAttack.Bright > slowAttack.Bright * 1.2f, $"Gravimeter uses the attac
     Check(clipped.Count == 0, "Hardware key layout picker shows every label in full " + string.Join("; ", clipped));
 }
 
+// N3 Buttons action list: search finds actions by any words, best matches first
+{
+    AmpUp.Controls.CatalogItem Item(string value, string title, string category, string about) =>
+        new(value, title, about, null, System.Windows.Media.Colors.White, category);
+    var list = new[]
+    {
+        Item("mute_mic", "Mute microphone", "Mute", "Also mutes you in Discord"),
+        Item("discord_toggle_mute", "Discord: toggle mute", "Discord", "Mute or unmute yourself"),
+        Item("spotify_next", "Next track", "Spotify", "Skip to the next Spotify track"),
+    };
+    string Find(string query) => string.Join(",", AmpUp.Controls.CatalogPanel.Match(list, query).Select(i => i.Value));
+    Check(Find("mute disc") == "discord_toggle_mute,mute_mic", "Action search takes words in any order and ranks name matches first");
+    Check(Find("SPOTIFY next") == "spotify_next", "Action search looks at the category too");
+    Check(Find("toaster") == "", "Action search shows nothing for unknown words");
+    var ungrouped = new[] { "toggle_mute", "toggle_deafen", "join_voice", "leave_voice" }.Where(a => !AmpUp.Controls.ActionPicker.ActionMeta.ContainsKey("discord_" + a));
+    Check(!ungrouped.Any(), "Discord actions have their own icons");
+}
+
 // The named choices on the Room page
 var sameLook = new List<string>();
 foreach (var mode in Enum.GetValues<VuFillMode>())

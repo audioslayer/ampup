@@ -363,6 +363,40 @@ public class QuickActionPicker : Border
         });
     }
 
+    private Action? _browseRequested;
+
+    /// <summary>
+    /// The host shows the actions in its own list: hide the built-in categories and make the
+    /// SELECTED row a button that opens that list.
+    /// </summary>
+    public void UseExternalCatalog(Action browse)
+    {
+        _browseRequested = browse;
+        _selectedDisplay.Cursor = Cursors.Hand;
+        _selectedDisplay.ToolTip = "Choose another action";
+        _selectedDisplay.MouseLeftButtonUp += (_, e) => { e.Handled = true; browse(); };
+        RebuildAll();
+    }
+
+    /// <summary>Selectable actions (sub-items included), for a <see cref="CatalogPanel"/>.</summary>
+    public List<CatalogItem> GetCatalog() => _items.Where(i => !i.HasChildren).Select(i =>
+    {
+        bool known = ActionPicker.ActionMeta.TryGetValue(i.Value, out var m);
+        // Keep "(OBS disabled)" style suffixes, which only the display text carries.
+        int suffix = i.Display.EndsWith("disabled)", StringComparison.Ordinal) ? i.Display.LastIndexOf(" (", StringComparison.Ordinal) : -1;
+        string title = known ? m.Title + (suffix >= 0 ? i.Display[suffix..] : "") : i.Display;
+        return new CatalogItem(i.Value, title, known ? m.Description : DescriptionFor(i), KindFor(i), i.Color, i.Category, i.Icon);
+    }).ToList();
+
+    /// <summary>Pick an action as if the user clicked it: updates the picker and raises the events.</summary>
+    public void Choose(string value)
+    {
+        SelectedValue = value;
+        RebuildAll();
+        SelectionChanged?.Invoke(this, EventArgs.Empty);
+        OnActionChosen?.Invoke(value);
+    }
+
     public virtual void Select(string value)
     {
         SelectedValue = value;
@@ -416,7 +450,7 @@ public class QuickActionPicker : Border
         else
         {
             _searchResultsSection.Visibility = Visibility.Collapsed;
-            _categoriesSection.Visibility = Visibility.Visible;
+            _categoriesSection.Visibility = _browseRequested == null ? Visibility.Visible : Visibility.Collapsed;
         }
     }
 
@@ -484,6 +518,7 @@ public class QuickActionPicker : Border
     private void RebuildCategoryAccordion()
     {
         _categoryAccordion.Children.Clear();
+        if (_browseRequested != null) return; // the host shows the full list
 
         var categories = _items.Select(i => i.Category)
             .Where(c => !string.IsNullOrEmpty(c))
