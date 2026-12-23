@@ -1356,7 +1356,7 @@ public partial class MixerView : UserControl
             }
         }
         // Custom process name — add it dynamically
-        picker.SelectedIndex = picker.AddItemToCategory("Apps", FormatTargetName(target), target,
+        picker.SelectedIndex = picker.AddItemToCategory("Apps", AppPathPicker.NameFor(target), target,
             MaterialIconKind.Application, Color.FromRgb(0x26, 0xC6, 0xDA), "Custom app", GetAppIcon(target));
         if (picker.Tag is TextBlock d)
             d.Text = FormatTargetName(target);

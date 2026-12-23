@@ -43,6 +43,7 @@ public partial class MainWindow : FluentWindow
     public MainWindow()
     {
         InitializeComponent();
+        ContentHost.SizeChanged += (_, _) => UpdatePageScale();
         Icon = new BitmapImage(new Uri("pack://application:,,,/Assets/icon/ampup-48.png", UriKind.Absolute));
 
         _config = ConfigManager.Load();
@@ -656,6 +657,7 @@ public partial class MainWindow : FluentWindow
     private void NavigateTo(System.Windows.Controls.UserControl view, System.Windows.Controls.Button navButton)
     {
         ContentArea.Content = view;
+        UpdatePageScale();
         WireNavHover();
         Dispatcher.BeginInvoke(() => AnchorPageScrollbar(view), System.Windows.Threading.DispatcherPriority.Loaded);
 
@@ -676,6 +678,22 @@ public partial class MainWindow : FluentWindow
     // ── Page scrollbar on the window edge ───────────────────────────
 
     private readonly HashSet<System.Windows.Controls.ScrollViewer> _edgeAnchoredScrollers = new();
+    private readonly ScaleTransform _pageScale = new(1, 1);
+
+    /// <summary>
+    /// Pages grow with a big window instead of leaving small text in a lot of empty space.
+    /// Buttons fits itself to the window, so it stays at 1.
+    /// </summary>
+    private void UpdatePageScale()
+    {
+        double scale = ContentArea.Content is ButtonsView || ContentHost.ActualWidth < 1 ? 1
+            : Math.Clamp(Math.Min(ContentHost.ActualHeight / 940, ContentHost.ActualWidth / 1500), 1, 1.35);
+        scale = Math.Floor(scale * 20 + 0.001) / 20; // in steps, so dragging the window edge stays smooth
+        ContentArea.LayoutTransform = _pageScale;
+        _pageScale.ScaleX = _pageScale.ScaleY = scale;
+        // AnchorPageScrollbar pulls the scrollbar out by the (now scaled) padding; keep it on the edge.
+        ContentArea.Margin = new Thickness(0, 0, ContentHost.Padding.Right * (scale - 1), 0);
+    }
 
     /// <summary>
     /// The page host has 24px right padding, which left every page's scrollbar floating 24px

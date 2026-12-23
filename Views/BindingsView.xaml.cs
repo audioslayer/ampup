@@ -59,39 +59,28 @@ public class BindingsView : UserControl
         { "vm_mute_bus",        Color.FromRgb(0xFF, 0x8F, 0x00) },
     };
 
-    private static readonly Dictionary<string, string> ActionDisplayNames = new()
-    {
-        { "none", "None" }, { "media_play_pause", "Play/Pause" }, { "media_next", "Next" },
-        { "media_prev", "Prev" }, { "mute_master", "Mute Vol" }, { "mute_mic", "Mute Mic" },
-        { "mute_program", "Mute App" }, { "mute_active_window", "Mute Window" },
-        { "mute_app_group", "Mute Group" }, { "mute_device", "Mute Device" }, { "mute_input_device", "Mute Input" },
-        { "launch_exe", "Launch" }, { "close_program", "Close App" },
-        { "cycle_output", "Cycle Out" }, { "cycle_input", "Cycle In" },
-        { "select_output", "Set Output" }, { "select_input", "Set Input" },
-        { "macro", "Keystroke" }, { "macro_hold", "Hold Key" }, { "switch_profile", "Profile" },
-        { "cycle_brightness", "Brightness" },
-        { "power_sleep", "Sleep" }, { "power_lock", "Lock" }, { "power_off", "Off" },
-        { "power_restart", "Restart" }, { "power_logoff", "Logoff" }, { "power_hibernate", "Hibernate" },
-        { "ha_toggle", "HA Toggle" }, { "ha_scene", "HA Scene" }, { "ha_color", "HA Color" }, { "ha_color_temp", "HA Temp" }, { "ha_service", "HA Service" },
-        { "corsair_toggle", "iCUE Toggle" },
-        { "vm_mute_strip", "VM Mute Strip" }, { "vm_mute_bus", "VM Mute Bus" },
-    };
-
     private readonly ScrollViewer _scroll;
     private readonly StackPanel _root;
     private readonly Border?[] _knobCards = new Border?[5]; // for live LED color sync
     private readonly System.Windows.Threading.DispatcherTimer _colorTimer;
-    private readonly HardwareWidget _hardwareWidget;
+    // Reused across rebuilds, so it is detached from the old page first.
+    private readonly TurnUpDeviceDrawing _device = new();
+    private readonly Viewbox _deviceBox;
 
     public BindingsView()
     {
         _root = new StackPanel { Margin = new Thickness(0, 0, 0, 24) };
 
-        _hardwareWidget = new HardwareWidget();
-        _hardwareWidget.SetCallbacks(
-            knobIdx => _onNavigateToMixer?.Invoke(_config?.ActiveProfile ?? "Default"),
-            buttonIdx => _onNavigateToButtons?.Invoke(_config?.ActiveProfile ?? "Default")
-        );
+        _deviceBox = new Viewbox { Child = _device, MaxWidth = 900 };
+        for (int i = 0; i < 5; i++)
+        {
+            int button = i;
+            var column = _device.Columns[i];
+            column.KnobHit.MouseLeftButtonUp += (_, _) => _onNavigateToMixer?.Invoke(_config?.ActiveProfile ?? "Default");
+            column.KeyHit.MouseLeftButtonUp += (_, _) => _onNavigateToButtons?.Invoke(_config?.ActiveProfile ?? "Default");
+            column.KeyHit.MouseEnter += (_, _) => _device.PaintKey(button, false, true);
+            column.KeyHit.MouseLeave += (_, _) => _device.PaintKey(button, false, false);
+        }
 
         _scroll = new ScrollViewer
         {
@@ -240,7 +229,7 @@ public class BindingsView : UserControl
         _root.Children.Clear();
         Array.Clear(_knobCards);
         _connectionPainters.Clear();
-        DetachHardwareWidget();
+        (_deviceBox.Parent as Panel)?.Children.Remove(_deviceBox);
 
         bool showTurnUp = ShouldShowTurnUpOverview();
         bool showSc = ShouldShowStreamControllerOverview();
@@ -288,16 +277,6 @@ public class BindingsView : UserControl
 
         foreach (var (name, cfg) in profiles)
             _root.Children.Add(BuildProfileSection(name, cfg, showTurnUp, showSc));
-    }
-
-    // The widget instance is reused across rebuilds; WPF throws if it still has a parent.
-    private void DetachHardwareWidget()
-    {
-        switch (_hardwareWidget.Parent)
-        {
-            case Decorator d: d.Child = null; break;
-            case Panel p: p.Children.Remove(_hardwareWidget); break;
-        }
     }
 
     // ── Hero ────────────────────────────────────────────────────────────
@@ -583,15 +562,45 @@ public class BindingsView : UserControl
 
     private UIElement BuildTurnUpDeviceCard()
     {
-        _hardwareWidget.LoadConfig(_config!);
-        // The widget is a fixed 620x250 drawing; scale down (never up) to fit the card.
-        var viewbox = new Viewbox
+        _device.Config = _config;
+        // Each knob's name under it, in line with the drawing.
+        var names = new Grid { MaxWidth = 900 };
+        for (int i = 0; i < 5; i++)
         {
-            Stretch = System.Windows.Media.Stretch.Uniform,
-            StretchDirection = StretchDirection.DownOnly,
-            Child = _hardwareWidget,
-        };
-        return BuildDeviceCard("turnup", "Turn Up", () => _turnUpConnected, viewbox);
+            var knob = _config!.Knobs.FirstOrDefault(k => k.Idx == i);
+            var button = _config.Buttons.FirstOrDefault(b => b.Idx == i);
+            string label = string.IsNullOrEmpty(knob?.Label) || knob.Label == "None" ? $"Knob {i + 1}" : knob.Label;
+            _device.SetKeyIcon(i, IsSet(button?.Action) && ActionPicker.ActionMeta.TryGetValue(button!.Action, out var meta) ? meta.Kind : null);
+            _device.PaintKey(i, false, false);
+            _device.Columns[i].KnobHit.ToolTip = $"{label}: {(knob == null ? "not set" : FormatTarget(knob))}\nClick to edit in Mixer";
+            _device.Columns[i].KeyHit.ToolTip = ButtonTip(button);
+
+            names.ColumnDefinitions.Add(new ColumnDefinition());
+            var name = new TextBlock
+            {
+                Text = label, FontSize = 12, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center,
+                TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(4, 0, 4, 0),
+            };
+            name.SetResourceReference(TextBlock.ForegroundProperty, "TextSecBrush");
+            Grid.SetColumn(name, i);
+            names.Children.Add(name);
+        }
+        _device.PaintLive();
+        var stack = new StackPanel();
+        stack.Children.Add(_deviceBox);
+        stack.Children.Add(names);
+        return BuildDeviceCard("turnup", "Turn Up", () => _turnUpConnected, stack);
+    }
+
+    private static string ButtonTip(ButtonConfig? b)
+    {
+        var lines = new List<string>();
+        if (IsSet(b?.Action)) lines.Add("Tap: " + ActionName(b!.Action));
+        if (IsSet(b?.DoublePressAction)) lines.Add("Double press: " + ActionName(b!.DoublePressAction));
+        if (IsSet(b?.HoldAction)) lines.Add("Hold: " + ActionName(b!.HoldAction));
+        if (lines.Count == 0) lines.Add("Nothing set");
+        lines.Add("Click to edit in Buttons");
+        return string.Join("\n", lines);
     }
 
     private UIElement BuildStreamControllerDeviceCard(AppConfig config)
@@ -917,7 +926,8 @@ public class BindingsView : UserControl
                 Color? led = light != null && (light.R > 10 || light.G > 10 || light.B > 10)
                     ? Color.FromRgb((byte)Math.Clamp(light.R, 0, 255), (byte)Math.Clamp(light.G, 0, 255), (byte)Math.Clamp(light.B, 0, 255))
                     : null;
-                var text = string.IsNullOrEmpty(knob!.Label) ? FormatTarget(knob) : knob.Label;
+                // "None" is left over from when the knob had no target.
+                var text = string.IsNullOrEmpty(knob!.Label) || knob.Label == "None" ? FormatTarget(knob) : knob.Label;
                 wrap.Children.Add(Chip($"K{i + 1}", text, GetTargetIcon(knob.Target), led, null,
                     () => _onNavigateToMixer?.Invoke(profileName)));
             }
@@ -946,7 +956,7 @@ public class BindingsView : UserControl
                 }
                 string action = btn?.Action ?? "none";
                 string text = !string.IsNullOrWhiteSpace(key?.Title) ? key!.Title!
-                    : ActionDisplayNames.TryGetValue(action, out var d) ? d : action;
+                    : ActionName(action);
                 wrap.Children.Add(Chip($"K{i + 1}", text, MaterialIconKind.ViewGridOutline, null, thumb,
                     () => _onNavigateToButtons?.Invoke(profileName)));
             }
@@ -978,8 +988,7 @@ public class BindingsView : UserControl
     {
         string action = IsSet(btn.Action) ? btn.Action : IsSet(btn.DoublePressAction) ? btn.DoublePressAction : btn.HoldAction;
         string text = !string.IsNullOrEmpty(btn.Label) ? btn.Label
-            : ActionDisplayNames.TryGetValue(action, out var d) ? d
-            : System.Globalization.CultureInfo.CurrentCulture.TextInfo.ToTitleCase(action.Replace("_", " "));
+            : ActionName(action);
         Color? dot = ActionColors.TryGetValue(action, out var c) ? c : null;
         return Chip(slot, text, MaterialIconKind.GestureTapButton, dot, null,
             () => _onNavigateToButtons?.Invoke(profileName));
@@ -1232,7 +1241,7 @@ public class BindingsView : UserControl
 
         // Action summary.
         string actionKey = btn?.Action ?? "none";
-        string actionLabel = ActionDisplayNames.TryGetValue(actionKey, out var d) ? d : actionKey;
+        string actionLabel = ActionName(actionKey);
         stack.Children.Add(new TextBlock
         {
             Text = hasContent ? actionLabel : "Empty",
@@ -1334,7 +1343,7 @@ public class BindingsView : UserControl
         var content = new StackPanel();
 
         // Knob number + label
-        var titleRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 6) };
+        var titleRow = new DockPanel { Margin = new Thickness(0, 0, 0, 6) };
         titleRow.Children.Add(new TextBlock
         {
             Text = $"K{idx + 1}",
@@ -1378,7 +1387,7 @@ public class BindingsView : UserControl
                     Margin = new Thickness(0, 0, 3, 3),
                     Child = new TextBlock
                     {
-                        Text = app,
+                        Text = FormatAppName(app),
                         FontSize = 11,
                     }.WithResourceForeground("TextSecBrush")
                 });
@@ -1453,7 +1462,7 @@ public class BindingsView : UserControl
         var content = new StackPanel();
 
         // Button number + label
-        var titleRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 6) };
+        var titleRow = new DockPanel { Margin = new Thickness(0, 0, 0, 6) };
         titleRow.Children.Add(new TextBlock
         {
             Text = $"B{idx + 1}",
@@ -1474,7 +1483,6 @@ public class BindingsView : UserControl
                 Foreground = (SolidColorBrush)FindResource("TextPrimaryBrush"),
                 VerticalAlignment = VerticalAlignment.Center,
                 TextTrimming = TextTrimming.CharacterEllipsis,
-                MaxWidth = 90
             });
         }
         content.Children.Add(titleRow);
@@ -1508,16 +1516,13 @@ public class BindingsView : UserControl
     {
         if (!ActionColors.TryGetValue(action, out var actionColor))
             actionColor = Color.FromRgb(0xCC, 0xCC, 0xCC); // fallback for unknown actions
-        ActionDisplayNames.TryGetValue(action, out var displayName);
-
-        displayName ??= System.Globalization.CultureInfo.CurrentCulture.TextInfo
-            .ToTitleCase(action.Replace("_", " "));
+        string displayName = ActionName(action);
 
         // Append context for actions that need it
         var context = action switch
         {
             "launch_exe" or "close_program" or "mute_program" when !string.IsNullOrEmpty(path)
-                => System.IO.Path.GetFileNameWithoutExtension(path),
+                => AppPathPicker.NameFor(path),
             "switch_profile" when !string.IsNullOrEmpty(profileName)
                 => profileName,
             "switch_profile" when !string.IsNullOrEmpty(path)
@@ -1613,7 +1618,7 @@ public class BindingsView : UserControl
             _ when t.StartsWith("obs:") => $"OBS · {t.Substring(4)}",
             "corsair_pump_fan" => "Corsair Pump Fan",
             "corsair_case_fan" => "Corsair Case Fans",
-            _ => CamelToTitle(t)
+            _ => FormatAppName(t)
         };
     }
 
@@ -1645,31 +1650,13 @@ public class BindingsView : UserControl
         return $"Home Assistant ({domainName})";
     }
 
-    private static string FormatAppName(string app)
-    {
-        if (string.IsNullOrEmpty(app)) return app;
-        var name = System.IO.Path.GetFileNameWithoutExtension(app);
-        return char.ToUpperInvariant(name[0]) + name[1..];
-    }
+    /// <summary>The same names the Buttons page uses.</summary>
+    private static string ActionName(string action) => action == "none" ? "None"
+        : ActionPicker.ActionMeta.TryGetValue(action, out var meta) ? meta.Title
+        : System.Globalization.CultureInfo.CurrentCulture.TextInfo.ToTitleCase(action.Replace("_", " "));
 
-    private static string CamelToTitle(string s)
-    {
-        if (string.IsNullOrEmpty(s)) return s;
-        var result = new System.Text.StringBuilder();
-        result.Append(char.ToUpperInvariant(s[0]));
-        for (int i = 1; i < s.Length; i++)
-        {
-            if (s[i] == '_' || s[i] == '.')
-            {
-                result.Append(' ');
-            }
-            else
-            {
-                result.Append(s[i]);
-            }
-        }
-        return result.ToString();
-    }
+    private static string FormatAppName(string app) => AppPathPicker.NameFor(app);
+
 }
 
 internal static class BindingsViewTextExtensions
