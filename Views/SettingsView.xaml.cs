@@ -241,6 +241,7 @@ public partial class SettingsView : UserControl
             MaterialIconKind.Devices, MaterialIconKind.CogOutline,
             MaterialIconKind.AccountSwitchOutline, MaterialIconKind.Apps,
         };
+        SettingsIconHost.Content = AmpUp.Controls.UiKit.PageIcon(Material.Icons.MaterialIconKind.CogOutline);
         for (int i = 0; i < SettingsTabTitles.Length; i++)
             SettingsDock.AddItem(SettingsTabTitles[i].ToLowerInvariant(), SettingsTabTitles[i].ToUpperInvariant(), icons[i], SettingsTabTitles[i]);
         SettingsDock.SelectionChanged += (_, _) =>
@@ -256,7 +257,6 @@ public partial class SettingsView : UserControl
     {
         _settingsTabIndex = Math.Clamp(index, 0, SettingsTabTitles.Length - 1);
         SettingsDock.SelectedIndex = _settingsTabIndex;
-        SettingsSectionTitle.Text = SettingsTabTitles[_settingsTabIndex];
 
         ConnectionCard.Visibility = _settingsTabIndex == 0 ? Visibility.Visible : Visibility.Collapsed;
         DevicesStatusPill.Visibility = _settingsTabIndex == 0 ? Visibility.Visible : Visibility.Collapsed;

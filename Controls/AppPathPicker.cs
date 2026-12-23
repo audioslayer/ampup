@@ -196,6 +196,14 @@ public class AppPathPicker : System.Windows.Controls.Border
 
     private static string StripExe(string s) => s.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? s[..^4] : s;
 
+    /// <summary>Readable name for a process or exe path: "obs64" is "OBS Studio".</summary>
+    internal static string NameFor(string app)
+    {
+        if (string.IsNullOrWhiteSpace(app)) return app;
+        string name = StripExe(Path.GetFileName(app.Trim()));
+        return CommonTitleForPath(app.Trim()) ?? CommonTitleFor(name) ?? (name.Length == 0 ? app : char.ToUpperInvariant(name[0]) + name[1..]);
+    }
+
     private static string? CommonTitleFor(string processName)
     {
         foreach (var c in AppPickerDialog.CommonApps)

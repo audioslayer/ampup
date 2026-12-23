@@ -6,6 +6,6 @@
          section-card / switch / pill helpers used by the Room tab. -->
     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
                   Background="Transparent">
-        <StackPanel x:Name="RootPanel" Margin="24,16,24,24" />
+        <StackPanel x:Name="RootPanel" Margin="0,0,0,24" />
     </ScrollViewer>
 </UserControl>

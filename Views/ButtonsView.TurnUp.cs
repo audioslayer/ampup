@@ -5,7 +5,6 @@ using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Media.Effects;
 using System.Windows.Shapes;
-using System.Windows.Threading;
 using AmpUp.Controls;
 using Material.Icons;
 using Material.Icons.WPF;
@@ -23,7 +22,6 @@ namespace AmpUp.Views;
 /// </summary>
 public partial class ButtonsView
 {
-    private const double TuCanvasW = 1200, TuCanvasH = 326, TuColumn = TuCanvasW / 5;
     private const double TuPanelWidth = 404;
 
     private sealed class TuColumnUi
@@ -31,12 +29,6 @@ public partial class ButtonsView
         public Border Card = null!;
         public TextBlock Name = null!;
         public readonly TuRowUi[] Rows = new TuRowUi[3];
-        public Rectangle Key = null!;       // the button on the device
-        public MaterialIcon KeyIcon = null!;
-        public Rectangle Wire = null!;
-        public Path Ring = null!;           // half ring of light around the knob
-        public GradientStop[] Light = null!;
-        public RotateTransform Pointer = null!;
         public bool Hover;
     }
 
@@ -70,8 +62,7 @@ public partial class ButtonsView
     private TextBlock? _tuBarLead, _tuBarCurrent, _tuBarPlaceholder, _tuBarSetupText, _tuBarChangeText;
     private StackPanel? _tuBarGestures;
     private TextBox? _tuBarSearch;
-    private DispatcherTimer? _tuLiveTimer;
-    private volatile byte[]? _tuFrame;      // latest light colors, written by the RGB thread
+    private readonly TurnUpDeviceDrawing _tuDevice = new();
 
     // ── Page ──────────────────────────────────────────────────────────
 
@@ -82,7 +73,18 @@ public partial class ButtonsView
 
         _tuGlow = new RadialGradientBrush { RadiusX = 0.55, RadiusY = 0.75, Center = new Point(0.5, 0.4), GradientOrigin = new Point(0.5, 0.4) };
         _tuHost = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
-        _tuHost.Children.Add(new Viewbox { Child = BuildTuDevice(), Stretch = Stretch.Uniform });
+        _tuHost.Children.Add(new Viewbox { Child = _tuDevice, Stretch = Stretch.Uniform });
+        for (int i = 0; i < 5; i++)
+        {
+            // The whole strip selects the button.
+            int button = i;
+            foreach (var hit in new[] { _tuDevice.Columns[i].KnobHit, _tuDevice.Columns[i].KeyHit })
+            {
+                hit.MouseEnter += (_, _) => SetTuHover(button, true);
+                hit.MouseLeave += (_, _) => SetTuHover(button, false);
+                hit.MouseLeftButtonUp += (_, e) => { e.Handled = true; SelectTuButton(button, button == _tuButton ? _tuGesture : V2Gesture.Tap); };
+            }
+        }
         _tuCardGrid = new Grid { LayoutTransform = _tuUiScale };
         for (int i = 0; i < 5; i++)
         {
@@ -131,15 +133,7 @@ public partial class ButtonsView
             e.Handled = true;
         };
         MouseButtonEventHandler onClick = (_, _) => { if (TurnUpButtonsPanel.IsVisible) OnTuBackgroundClick(); };
-        Action<byte[]> onFrame = frame => { if (frame.Length >= 45) _tuFrame = (byte[])frame.Clone(); };
 
-        _tuLiveTimer = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(80) };
-        _tuLiveTimer.Tick += (_, _) => PaintTuLive();
-        TurnUpButtonsPanel.IsVisibleChanged += (_, _) =>
-        {
-            if (TurnUpButtonsPanel.IsVisible) _tuLiveTimer.Start();
-            else _tuLiveTimer.Stop();
-        };
         TurnUpButtonsPanel.SizeChanged += onSize;
         TurnUpButtonsPanel.Loaded += (_, _) =>
         {
@@ -153,7 +147,6 @@ public partial class ButtonsView
             }
             window = Window.GetWindow(TurnUpButtonsPanel);
             if (window != null) window.PreviewKeyDown += onKey;
-            if (App.Rgb != null) App.Rgb.OnFrameReady += onFrame;
             UpdateTuSize();
         };
         TurnUpButtonsPanel.Unloaded += (_, _) => Unhook();
@@ -166,7 +159,6 @@ public partial class ButtonsView
                 page.MouseLeftButtonUp -= onClick;
             }
             if (window != null) window.PreviewKeyDown -= onKey;
-            if (App.Rgb != null) App.Rgb.OnFrameReady -= onFrame;
             page = null;
             window = null;
         }
@@ -200,7 +192,7 @@ public partial class ButtonsView
         double right = _tuPanelOpen && full >= V2ShrinkMinWidth ? TuPanelWidth * _tuPanelScale.ScaleX + 8 : 0;
         double room = full - right - 36;
         _tuCardGrid.Measure(new Size(room, double.PositiveInfinity));
-        double byHeight = (_tuStage.Height - 36 - _tuCardGrid.DesiredSize.Height) * TuCanvasW / TuCanvasH;
+        double byHeight = (_tuStage.Height - 36 - _tuCardGrid.DesiredSize.Height) * TurnUpDeviceDrawing.DrawingWidth / TurnUpDeviceDrawing.DrawingHeight;
         double width = Math.Max(200, Math.Min(room, Math.Min(byHeight, 1560 * ui)));
         // Icons go first when the cards get narrow, so the text stays readable.
         foreach (var column in _tuColumns)
@@ -232,128 +224,11 @@ public partial class ButtonsView
         };
     }
 
-    // ── Device ────────────────────────────────────────────────────────
-
-    private Canvas BuildTuDevice()
-    {
-        var c = new Canvas { Width = TuCanvasW, Height = TuCanvasH };
-        // Metal edge, then the glossy front plate.
-        var body = new Rectangle
-        {
-            Width = TuCanvasW - 12, Height = 296, RadiusX = 22, RadiusY = 22, StrokeThickness = 1.4,
-            Stroke = FrozenGradient(Color.FromArgb(0x70, 0xFF, 0xFF, 0xFF), Color.FromArgb(0x12, 0xFF, 0xFF, 0xFF)),
-            Fill = FrozenGradient(Color.FromRgb(0x2B, 0x2E, 0x34), Color.FromRgb(0x10, 0x12, 0x15)),
-            Effect = new DropShadowEffect { Color = Colors.Black, BlurRadius = 44, ShadowDepth = 14, Direction = 270, Opacity = 0.6 },
-        };
-        At(body, 6, 6);
-        c.Children.Add(body);
-        var plate = new Rectangle
-        {
-            Width = TuCanvasW - 36, Height = 272, RadiusX = 13, RadiusY = 13, StrokeThickness = 1,
-            Stroke = new SolidColorBrush(BpLine(0x16)),
-            Fill = new LinearGradientBrush(new GradientStopCollection
-            {
-                new(Color.FromRgb(0x1C, 0x1F, 0x27), 0), new(Color.FromRgb(0x0A, 0x0B, 0x0F), 0.5), new(Color.FromRgb(0x05, 0x06, 0x08), 1),
-            }, new Point(0, 0), new Point(1, 1)),
-        };
-        At(plate, 18, 18);
-        c.Children.Add(plate);
-
-        for (int i = 0; i < 5; i++) AddTuControl(c, i);
-        return c;
-    }
-
-    private void AddTuControl(Canvas c, int i)
-    {
-        var ui = _tuColumns[i] = new TuColumnUi();
-        double cx = TuColumn * i + TuColumn / 2;
-        const double knobY = 112, ringR = 62, capD = 92, keyD = 64, keyY = 198;
-
-        // The light: a half ring over the knob, left, middle and right LED blended together.
-        ui.Light = new GradientStop[] { new(Colors.Black, 0), new(Colors.Black, 0.5), new(Colors.Black, 1) };
-        var ring = new PathFigure { StartPoint = new Point(cx - ringR, knobY + 6), IsFilled = false };
-        ring.Segments.Add(new ArcSegment(new Point(cx + ringR, knobY + 6), new Size(ringR, ringR), 0, true, SweepDirection.Clockwise, true));
-        var geometry = new PathGeometry();
-        geometry.Figures.Add(ring);
-        ui.Ring = new Path
-        {
-            Data = geometry, StrokeThickness = 24, IsHitTestVisible = false,
-            Stroke = new LinearGradientBrush(new GradientStopCollection(ui.Light), 0),
-            Effect = new DropShadowEffect { ShadowDepth = 0, BlurRadius = 26, Opacity = 0.75 },
-        };
-        c.Children.Add(ui.Ring);
-
-        var cap = new Ellipse
-        {
-            Width = capD, Height = capD, Fill = V2CapFill, StrokeThickness = 1.6, IsHitTestVisible = false,
-            Stroke = FrozenGradient(Color.FromArgb(0xB0, 0xFF, 0xFF, 0xFF), Color.FromArgb(0x30, 0xFF, 0xFF, 0xFF)),
-            Effect = new DropShadowEffect { Color = Colors.Black, BlurRadius = 20, ShadowDepth = 7, Direction = 270, Opacity = 0.85 },
-        };
-        At(cap, cx - capD / 2, knobY - capD / 2);
-        c.Children.Add(cap);
-        ui.Pointer = new RotateTransform(-135);
-        var pointer = new Grid { Width = capD, Height = capD, RenderTransform = ui.Pointer, RenderTransformOrigin = new Point(0.5, 0.5), IsHitTestVisible = false };
-        pointer.Children.Add(new Border
-        {
-            Width = 3.4, Height = 21, CornerRadius = new CornerRadius(1.7), VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 5, 0, 0),
-            HorizontalAlignment = HorizontalAlignment.Center, Background = new SolidColorBrush(BpLine(0xEE)),
-        });
-        At(pointer, cx - capD / 2, knobY - capD / 2);
-        c.Children.Add(pointer);
-
-        ui.Wire = new Rectangle { Width = 2.4, Height = TuCanvasH - keyY - keyD, IsHitTestVisible = false };
-        At(ui.Wire, cx - 1.2, keyY + keyD);
-        c.Children.Add(ui.Wire);
-
-        ui.Key = new Rectangle { Width = keyD, Height = keyD, RadiusX = 9, RadiusY = 9, Fill = V2CapFill, IsHitTestVisible = false };
-        At(ui.Key, cx - keyD / 2, keyY);
-        c.Children.Add(ui.Key);
-        ui.KeyIcon = new MaterialIcon { Width = 30, Height = 30, IsHitTestVisible = false };
-        At(ui.KeyIcon, cx - 15, keyY + keyD / 2 - 15);
-        c.Children.Add(ui.KeyIcon);
-
-        // The whole strip selects the button, so it doesn't take aim.
-        var hit = new Rectangle { Width = TuColumn - 12, Height = 284, Fill = Brushes.Transparent, Cursor = Cursors.Hand };
-        At(hit, TuColumn * i + 6, 12);
-        hit.MouseEnter += (_, _) => SetTuHover(i, true);
-        hit.MouseLeave += (_, _) => SetTuHover(i, false);
-        hit.MouseLeftButtonUp += (_, e) => { e.Handled = true; SelectTuButton(i, i == _tuButton ? _tuGesture : V2Gesture.Tap); };
-        c.Children.Add(hit);
-    }
-
-    /// <summary>Knob pointers and lights follow the device.</summary>
-    private void PaintTuLive()
-    {
-        var frame = _tuFrame;
-        for (int k = 0; k < 5; k++)
-        {
-            var ui = _tuColumns[k];
-            double angle = -135 + 270 * Math.Clamp(App.KnobPositions[k], 0f, 1f);
-            if (Math.Abs(ui.Pointer.Angle - angle) > 0.3) ui.Pointer.Angle = angle;
-
-            var light = frame == null ? _config?.Lights.FirstOrDefault(l => l.Idx == k) : null;
-            for (int led = 0; led < 3; led++)
-            {
-                Color color;
-                if (frame != null)
-                {
-                    int at = k * 9 + led * 3;
-                    color = Color.FromRgb(frame[at], frame[at + 1], frame[at + 2]);
-                }
-                else color = light == null ? Colors.Black : Color.FromRgb((byte)light.R, (byte)light.G, (byte)light.B);
-                // An LED that's off looks like dark glass, not a hole.
-                color = Color.FromRgb(Math.Max(color.R, (byte)0x1A), Math.Max(color.G, (byte)0x1C), Math.Max(color.B, (byte)0x22));
-                if (ui.Light[led].Color != color) ui.Light[led].Color = color;
-            }
-            if (ui.Ring.Effect is DropShadowEffect glow && glow.Color != ui.Light[1].Color) glow.Color = ui.Light[1].Color;
-        }
-    }
-
     // ── Cards ─────────────────────────────────────────────────────────
 
     private Border BuildTuCard(int i)
     {
-        var ui = _tuColumns[i];
+        var ui = _tuColumns[i] = new TuColumnUi();
         ui.Name = new TextBlock { FontSize = 13, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(6, 1, 6, 7) };
         ui.Name.SetResourceReference(TextBlock.ForegroundProperty, "TextPrimaryBrush");
         var stack = new StackPanel();
@@ -411,10 +286,8 @@ public partial class ButtonsView
         bool selected = i == _tuButton, lit = selected || ui.Hover;
         if (lit) ui.Card.BorderBrush = new SolidColorBrush(selected ? a : ThemeManager.WithAlpha(a, 0x88));
         else ui.Card.SetResourceReference(Border.BorderBrushProperty, "CardBorderBrush");
-        ui.Wire.Fill = lit ? new SolidColorBrush(selected ? a : ThemeManager.WithAlpha(a, 0x88)) : Brushes.Transparent;
-        ui.Key.Stroke = new SolidColorBrush(lit ? (selected ? a : ThemeManager.WithAlpha(a, 0x99)) : BpLine(0x2C));
-        ui.Key.StrokeThickness = lit ? 2.4 : 1.2;
-        ui.Key.Effect = selected ? new DropShadowEffect { Color = a, ShadowDepth = 0, BlurRadius = 22, Opacity = 0.7 } : null;
+        _tuDevice.Columns[i].Wire.Fill = lit ? new SolidColorBrush(selected ? a : ThemeManager.WithAlpha(a, 0x88)) : Brushes.Transparent;
+        _tuDevice.PaintKey(i, selected, ui.Hover);
         for (int g = 0; g < 3; g++) PaintTuRow(i, g);
     }
 
@@ -497,11 +370,8 @@ public partial class ButtonsView
         if (!string.IsNullOrEmpty(combo.SelectedSubTag))
             return combo.GetOptions(action).FirstOrDefault(o => o.Tag == combo.SelectedSubTag)?.Display ?? "";
         string path = GetTextBoxValue(TuPathBox(i, g));
-        if (action is "launch_exe" or "close_program" or "mute_program")
-        {
-            string app = System.IO.Path.GetFileNameWithoutExtension(path);
-            return app.Length == 0 ? path : char.ToUpperInvariant(app[0]) + app[1..];
-        }
+        if (action is "launch_exe" or "close_program" or "mute_program") return AppPathPicker.NameFor(path);
+        if (action == "room_effect") return SpacedName(path);
         return TuSetupLabels(action) != null && action is not ("cycle_output" or "cycle_input" or "system_power" or "mute_mic") ? path : "";
     }
 
@@ -538,13 +408,14 @@ public partial class ButtonsView
                     row.Detail.Inlines.Add(run);
                 }
                 row.Row.ToolTip = $"{TuGestureName(gesture)}: {row.Title.Text}{(detail.Length > 0 ? "\n" + detail : "")}";
-                if (g == 0) SetBlueprintIcon(ui.KeyIcon, kind);
+                if (g == 0) _tuDevice.SetKeyIcon(i, kind);
             }
             PaintTuColumn(i);
         }
         RefreshTuPanel();
         RefreshTuBar();
-        PaintTuLive();
+        _tuDevice.Config = _config;
+        _tuDevice.PaintLive();
     }
 
     private void RefreshTuPanel()
@@ -603,10 +474,13 @@ public partial class ButtonsView
             : action == "quick_wheel" ? "Set up what the wheel shows on the OSD page." : "This action has nothing else to set.";
     }
 
+    /// <summary>"PositionFill" as "Position Fill".</summary>
+    private static string SpacedName(string name) => System.Text.RegularExpressions.Regex.Replace(name, "(?<=[a-z0-9])(?=[A-Z])", " ");
+
     private List<ActionPicker.SubItem>? TuOptions(string action)
     {
         if (action == "room_effect")
-            return Enum.GetValues<LightEffect>().Select(e => new ActionPicker.SubItem(e.ToString(), e.ToString())).ToList();
+            return Enum.GetValues<LightEffect>().Select(e => new ActionPicker.SubItem(SpacedName(e.ToString()), e.ToString())).ToList();
         // The white toggle works on the whole room now.
         if (action == "govee_white_toggle" || !TuCombo(_tuButton, _tuGesture).HasOptions(action)) return null;
         return TuCombo(_tuButton, _tuGesture).GetOptions(action);

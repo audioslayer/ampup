@@ -23,10 +23,10 @@
             <StackPanel>
                 <ContentControl x:Name="PageHeaderHost" Focusable="False" />
                 <!-- Filled by ComposeTurnUpPage (ButtonsView.TurnUp.cs) -->
-                <Grid x:Name="TurnUpButtonsPanel" Margin="0,10,0,0" />
+                <Grid x:Name="TurnUpButtonsPanel" />
 
                 <!-- Plain host (no card chrome): the chassis, editor sections and Spaces lists are the boxes. -->
-                <Border x:Name="StreamControllerPanel" Background="Transparent" BorderThickness="0" Padding="0" Margin="0,10,0,0" Visibility="Collapsed">
+                <Border x:Name="StreamControllerPanel" Background="Transparent" BorderThickness="0" Padding="0" Visibility="Collapsed">
                     <Grid x:Name="StreamControllerRoot" />
                 </Border>
             </StackPanel>

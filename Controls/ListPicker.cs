@@ -178,10 +178,11 @@ public class ListPicker : Border
     public void AddItem(string display, object? tag = null)
         => AddItem(display, tag, null, null);
 
+    // OpenFlyout builds the rows, so filling a closed list costs nothing.
     public void AddItem(string display, object? tag, string? icon, Color? iconColor)
     {
         _items.Add((display, tag, icon, iconColor));
-        RebuildPopupItems();
+        if (_isOpen) RebuildPopupItems();
     }
 
     public void ClearItems()
@@ -191,7 +192,7 @@ public class ListPicker : Border
         _label.Text = "Select...";
         _label.Foreground = new SolidColorBrush(Color.FromRgb(0x88, 0x88, 0x88));
         _labelIcon.Visibility = Visibility.Collapsed;
-        RebuildPopupItems();
+        if (_isOpen) RebuildPopupItems();
     }
 
     public int SelectedIndex

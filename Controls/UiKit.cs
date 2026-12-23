@@ -87,21 +87,9 @@ public static class UiKit
         public StackPanel Body = null!;
     }
 
-    /// <summary>
-    /// Compact one-line page header: glowing accent icon tile, title, short tagline after a
-    /// slim divider, optional action on the right, and an accent hairline that fades out below.
-    /// </summary>
-    public static FrameworkElement PageHeader(string title, string subtitle, FrameworkElement? action = null,
-        MaterialIconKind icon = MaterialIconKind.Tune, FrameworkElement? titleHelp = null)
+    /// <summary>The glowing icon tile in front of a page title.</summary>
+    public static FrameworkElement PageIcon(MaterialIconKind icon)
     {
-        var root = new StackPanel { Margin = new Thickness(2, 0, 2, 16) };
-
-        var grid = new Grid();
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        root.Children.Add(grid);
-
         var glow = new System.Windows.Media.Effects.DropShadowEffect
             { BlurRadius = 14, ShadowDepth = 0, Opacity = 0.55, Color = ThemeManager.Accent };
         var tileIcon = new MaterialIcon { Kind = icon, Width = 17, Height = 17 };
@@ -127,7 +115,25 @@ public static class UiKit
         Action onAccent = () => tile.Dispatcher.BeginInvoke(PaintTile);
         tile.Loaded += (_, _) => { ThemeManager.OnAccentChanged -= onAccent; ThemeManager.OnAccentChanged += onAccent; };
         tile.Unloaded += (_, _) => ThemeManager.OnAccentChanged -= onAccent;
-        grid.Children.Add(tile);
+        return tile;
+    }
+
+    /// <summary>
+    /// Compact one-line page header: glowing accent icon tile, title, short tagline after a
+    /// slim divider, optional action on the right, and an accent hairline that fades out below.
+    /// </summary>
+    public static FrameworkElement PageHeader(string title, string subtitle, FrameworkElement? action = null,
+        MaterialIconKind icon = MaterialIconKind.Tune, FrameworkElement? titleHelp = null)
+    {
+        var root = new StackPanel { Margin = new Thickness(2, 0, 2, 16) };
+
+        // As tall as a tab dock, so titles don't jump between pages with and without one.
+        var grid = new Grid { MinHeight = 40 };
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        root.Children.Add(grid);
+        grid.Children.Add(PageIcon(icon));
 
         var line = new DockPanel { LastChildFill = true, VerticalAlignment = VerticalAlignment.Center };
         var t = new TextBlock { Text = title, FontSize = 19, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
