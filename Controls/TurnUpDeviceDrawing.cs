@@ -13,7 +13,7 @@ namespace AmpUp.Controls;
 
 /// <summary>
 /// The Turn Up as it looks on the desk: five knobs under a half ring of light, a button below each.
-/// Lights and knob positions follow the device while it's on screen. Used by Buttons and Overview;
+/// Lights and knob positions follow the device while it's on screen. Used by Buttons, Mixer and Overview;
 /// put it in a Viewbox to size it.
 /// </summary>
 public sealed class TurnUpDeviceDrawing : Canvas

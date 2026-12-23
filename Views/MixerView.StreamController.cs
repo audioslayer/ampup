@@ -1,27 +1,38 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using System.Windows.Shapes;
 using AmpUp.Controls;
+using AmpUp.Core.Models;
 
 namespace AmpUp.Views;
 
+/// <summary>
+/// The N3 part of the Mixer: the device with live knobs, and a card wired to each knob.
+/// The shared parts are in MixerView.KnobStage.cs.
+/// </summary>
 public partial class MixerView
 {
     private const int ScChannelCount = 3;
 
-    private readonly AnimatedKnobControl[] _scKnobs = new AnimatedKnobControl[ScChannelCount];
-    private readonly VuMeterControl[] _scVuMeters = new VuMeterControl[ScChannelCount];
-    private readonly TextBlock[] _scVolLabels = new TextBlock[ScChannelCount];
+    private readonly KnobUi[] _scKnobs = new KnobUi[ScChannelCount];
     private readonly TextBox[] _scChannelLabels = new TextBox[ScChannelCount];
-    private readonly TextBlock[] _scTargetDisplays = new TextBlock[ScChannelCount];
     private readonly GridPicker[] _scTargetPickers = new GridPicker[ScChannelCount];
     private readonly StackPanel[] _scAppsPanels = new StackPanel[ScChannelCount];
     private readonly WrapPanel[] _scAppsListPanels = new WrapPanel[ScChannelCount];
     private readonly RangeSlider[] _scRangeSliders = new RangeSlider[ScChannelCount];
     private readonly StyledSlider[] _scSensitivitySliders = new StyledSlider[ScChannelCount];
-    private readonly ChannelGlowControl[] _scGlows = new ChannelGlowControl[ScChannelCount];
-    private readonly Color[] _scDisplayedColors = new Color[ScChannelCount];
-    private bool _scBuilt;
+    private readonly Border[] _scSensitivityCards = new Border[ScChannelCount], _scRangeCards = new Border[ScChannelCount];
+
+    // Cards from top to bottom: big knob, right, left. Their wires never cross that way.
+    private static readonly int[] ScCardOrder = { 1, 2, 0 };
+    private readonly N3DeviceDrawing _scDevice = new();
+    private readonly StackPanel _scCards = new() { VerticalAlignment = VerticalAlignment.Center };
+    private readonly Path[] _scWires = new Path[ScChannelCount];
+    private readonly string?[] _scKeyPictures = new string?[6]; // settings each key picture was drawn from
+    private Grid _scHost = null!;
+    private Viewbox _scDeviceBox = null!;
+    private KnobStage _scStage = null!;
 
     private void InitializeMixerDeviceSelector()
     {
@@ -46,265 +57,187 @@ public partial class MixerView
 
     private void BuildStreamControllerMixerPanel()
     {
-        if (_scBuilt) return;
-        StreamControllerMixerContent.Children.Clear();
+        _scDeviceBox = new Viewbox { Child = _scDevice, Stretch = Stretch.Uniform, VerticalAlignment = VerticalAlignment.Center };
+        var root = new Grid();
+        StreamControllerMixerContent.Children.Add(root);
+        _scStage = new KnobStage { Root = root, Knobs = _scKnobs, Sized = _scDeviceBox, Refresh = RefreshN3Knobs, Layout = LayoutScStage, PaintDevice = PaintScDevice };
 
-        var grid = new Grid { Margin = new Thickness(0) };
-        for (int c = 0; c < ScChannelCount; c++)
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        for (int r = 0; r < 4; r++)
-            grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-
+        var wires = new Canvas { IsHitTestVisible = false };
         for (int i = 0; i < ScChannelCount; i++)
         {
-            int idx = i;
-
-            // ── Strip card (knob, label, vol%) ─────────────────────────
-            // ClipToBounds keeps the radial glow inside the rounded card;
-            // padding moves to the inner StackPanel so the glow can fill edge-to-edge.
-            var stripCard = new Border
-            {
-                CornerRadius = new CornerRadius(10),
-                BorderThickness = new Thickness(1),
-                Padding = new Thickness(0),
-                Margin = new Thickness(i == 0 ? 0 : 4, 0, i == ScChannelCount - 1 ? 0 : 4, 10),
-                ClipToBounds = true,
-            };
-            stripCard.SetResourceReference(Border.BackgroundProperty, "CardBgBrush");
-            stripCard.SetResourceReference(Border.BorderBrushProperty, "CardBorderBrush");
-
-            // Ambient audio-reactive glow layered behind the strip content.
-            // Mirrors the Turn Up mixer — tinted to the LED color, pulses on peak.
-            var stripLayers = new Grid();
-            var glow = new ChannelGlowControl();
-            stripLayers.Children.Add(glow);
-            _scGlows[i] = glow;
-
-            var stripStack = new StackPanel { Margin = new Thickness(10, 12, 10, 12) };
-            stripLayers.Children.Add(stripStack);
-
-            var label = new TextBox
-            {
-                Text = $"Encoder {i + 1}",
-                FontSize = 12,
-                FontWeight = FontWeights.SemiBold,
-                Foreground = FindBrush("TextPrimaryBrush"),
-                CaretBrush = FindBrush("AccentBrush"),
-                SelectionBrush = FindBrush("AccentDimBrush"),
-                Background = Brushes.Transparent,
-                BorderThickness = new Thickness(0),
-                HorizontalAlignment = HorizontalAlignment.Center,
-                TextAlignment = TextAlignment.Center,
-                Padding = new Thickness(4, 2, 4, 2),
-                Margin = new Thickness(0, 0, 0, 6),
-                MaxLength = 20,
-                ToolTip = "Click to rename this encoder",
-                // Kept visible: the user's own encoder name and the only place to rename it.
-                // The duplicate small label under the % is what's hidden.
-            };
-            label.GotFocus += (_, _) =>
-            {
-                label.Background = FindBrush("InputBgBrush");
-                label.BorderThickness = new Thickness(0, 0, 0, 1);
-                label.BorderBrush = FindBrush("AccentBrush");
-                label.SelectAll();
-            };
-            label.LostFocus += (_, _) =>
-            {
-                label.Background = Brushes.Transparent;
-                label.BorderThickness = new Thickness(0);
-                if (!_loading) SaveScLabel(idx, label.Text);
-            };
-            _scChannelLabels[i] = label;
-            stripStack.Children.Add(label);
-
-            var knobVuGrid = new Grid { Margin = new Thickness(0, 4, 0, 4) };
-            knobVuGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            knobVuGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-
-            var knob = new AnimatedKnobControl
-            {
-                Width = 100,
-                Height = 100,
-                HorizontalAlignment = HorizontalAlignment.Center,
-                VerticalAlignment = VerticalAlignment.Center,
-                ToolTip = "Turn the encoder to adjust volume",
-            };
-            Grid.SetColumn(knob, 0);
-            _scKnobs[i] = knob;
-            knobVuGrid.Children.Add(knob);
-
-            var vu = new VuMeterControl
-            {
-                Width = 6,
-                Height = 54,
-                VerticalAlignment = VerticalAlignment.Center,
-                Margin = new Thickness(0, 0, 2, 0),
-                ToolTip = "Audio level",
-            };
-            Grid.SetColumn(vu, 1);
-            _scVuMeters[i] = vu;
-            knobVuGrid.Children.Add(vu);
-
-            stripStack.Children.Add(knobVuGrid);
-
-            var volLabel = new TextBlock
-            {
-                Text = "0%",
-                FontFamily = new FontFamily("Consolas"),
-                FontSize = 18,
-                FontWeight = FontWeights.SemiBold,
-                Foreground = FindBrush("TextPrimaryBrush"),
-                HorizontalAlignment = HorizontalAlignment.Center,
-                Margin = new Thickness(0, 0, 0, 4)
-            };
-            _scVolLabels[i] = volLabel;
-            // Volume % with the range icon to its right (same as the Turn Up mixer).
-            var volRow = new Grid();
-            volRow.Children.Add(volLabel);
-            var rangeBtn = MakeRangeToggleButton(out var scRangeIcon);
-            volRow.Children.Add(rangeBtn);
-            stripStack.Children.Add(volRow);
-
-            // Still updated (picker.Tag), but collapsed — the target picker shows the name.
-            var targetDisplay = new TextBlock
-            {
-                FontSize = 12,
-                Foreground = FindBrush("TextSecBrush"),
-                HorizontalAlignment = HorizontalAlignment.Center,
-                TextAlignment = TextAlignment.Center,
-                Margin = new Thickness(0, 0, 0, 2),
-                Visibility = Visibility.Collapsed,
-            };
-            _scTargetDisplays[i] = targetDisplay;
-            stripStack.Children.Add(targetDisplay);
-
-            stripCard.Child = stripLayers;
-            // One independent column per encoder (shared rows made every column as tall as the
-            // tallest target section, wasting space).
-            var col = new StackPanel { Margin = new Thickness(i == 0 ? 0 : 4, 0, i == ScChannelCount - 1 ? 0 : 4, 0) };
-            Grid.SetRow(col, 0);
-            Grid.SetColumn(col, i);
-            grid.Children.Add(col);
-            stripCard.Margin = new Thickness(0, 0, 0, 10);
-            col.Children.Add(stripCard);
-
-            // ── Target picker card ─────────────────────────────────────
-            var targetPicker = new GridPicker
-            {
-                Margin = new Thickness(0, 0, 0, 6),
-                ToolTip = "What this encoder controls",
-                Tag = targetDisplay,
-                BorderThickness = new Thickness(0), // fill only inside the encoder card
-            };
-            // Picker items populated lazily once _config is bound — the
-            // full integration-aware catalogue requires knowing which
-            // integrations are enabled (see RebuildScTargetPickerItems).
-            targetPicker.SelectionChanged += (_, _) =>
-            {
-                if (_loading) return;
-                SaveScTargetSelection(idx);
-                UpdateScPickerVisibility(idx, GetSelectedTarget(_scTargetPickers[idx]));
-            };
-            _scTargetPickers[i] = targetPicker;
-
-            // App Group chip list — mirrors the Turn Up mixer's setup.
-            var appsContainer = new StackPanel { Visibility = Visibility.Collapsed };
-            var appHeader = MakeAppGroupHeader(true, i);
-            appHeader.Margin = new Thickness(0, 6, 0, 4);
-            appsContainer.Children.Add(appHeader);
-            var appsListPanel = new WrapPanel { Margin = new Thickness(0, 0, 0, 6) };
-            appsContainer.Children.Add(appsListPanel);
-            _scAppsPanels[i] = appsContainer;
-            _scAppsListPanels[i] = appsListPanel;
-
-            // Target lives inside the encoder card, under the volume readout.
-            targetPicker.Margin = new Thickness(0, 8, 0, 0);
-            stripStack.Children.Add(targetPicker);
-            stripStack.Children.Add(appsContainer);
-
-            // ── Sensitivity slider card ────────────────────────────────
-            // N3 encoders are digital infinite scrollers — what matters is
-            // how much volume change one detent produces. Slider value is
-            // displayed as "% per click" in 0.1% increments and stored as raw step
-            // (×10, clamped to 128). 3.2% per click ≈ legacy default.
-            var sensitivity = new StyledSlider
-            {
-                Minimum = 0.1,
-                Maximum = 12.8,
-                Value = 3.2,
-                Step = 0.1,
-                LabelFormat = "F1",
-                Suffix = "% per click",
-                ShowLabel = false, // the current level is shown in the header row instead
-                Height = 24,
-                ToolTip = "How much the volume changes with each click of the wheel. Lower = finer control. Adjusts in 0.1% steps.",
-            };
-            // Sensitivity lives in the encoder card itself, under the target:
-            // "Sensitivity" on the left, the current level on the right.
-            var sensHeader = new Grid { Margin = new Thickness(0, 10, 0, 0) };
-            var sensCaption = new TextBlock { Text = "Sensitivity", FontSize = 12, FontWeight = FontWeights.SemiBold };
-            sensCaption.SetResourceReference(TextBlock.ForegroundProperty, "TextDimBrush");
-            var sensValue = new TextBlock
-            {
-                Text = $"{sensitivity.Value:F1}% per click",
-                FontSize = 12,
-                HorizontalAlignment = HorizontalAlignment.Right,
-            };
-            sensValue.SetResourceReference(TextBlock.ForegroundProperty, "TextSecBrush");
-            sensHeader.Children.Add(sensCaption);
-            sensHeader.Children.Add(sensValue);
-
-            sensitivity.ValueChanged += (_, _) =>
-            {
-                sensValue.Text = $"{sensitivity.Value:F1}% per click";
-                if (!_loading) SaveScSensitivity(idx);
-            };
-            _scSensitivitySliders[i] = sensitivity;
-
-            stripStack.Children.Add(sensHeader);
-            stripStack.Children.Add(sensitivity);
-
-            // ── Range slider row ───────────────────────────────────────
-            var range = new RangeSlider
-            {
-                Minimum = 0,
-                Maximum = 100,
-                LowerValue = 0,
-                UpperValue = 100,
-                Height = 28,
-                ToolTip = "Set the min and max volume this encoder can reach",
-            };
-
-            var minLabel = new TextBlock { Text = "0%", FontSize = 12, Foreground = FindBrush("TextDimBrush") };
-            var maxLabel = new TextBlock { Text = "100%", FontSize = 12, Foreground = FindBrush("TextDimBrush"), HorizontalAlignment = HorizontalAlignment.Right };
-            range.LowerValueChanged += (_, _) =>
-            {
-                minLabel.Text = $"{(int)range.LowerValue}%";
-                if (!_loading) SaveScRange(idx);
-            };
-            range.UpperValueChanged += (_, _) =>
-            {
-                maxLabel.Text = $"{(int)range.UpperValue}%";
-                if (!_loading) SaveScRange(idx);
-            };
-            _scRangeSliders[i] = range;
-
-            var labelsRow = new Grid();
-            labelsRow.Children.Add(minLabel);
-            labelsRow.Children.Add(maxLabel);
-
-            // Volume range: inside the card, collapsed until the range icon is clicked.
-            var rangePanel = new StackPanel { Visibility = Visibility.Collapsed, Margin = new Thickness(0, 4, 0, 0) };
-            rangePanel.Children.Add(MakeLabel("Volume range"));
-            rangePanel.Children.Add(range);
-            rangePanel.Children.Add(labelsRow);
-            stripStack.Children.Add(rangePanel);
-            WireRangeToggle(rangeBtn, scRangeIcon, rangePanel, range);
+            _scKnobs[i] = new KnobUi();
+            BuildScSettings(i, _scKnobs[i]);
+            BuildKnobCard(_scStage, i, _scTargetPickers[i]);
+            _scKnobs[i].Card.Margin = new Thickness(0, 5, 0, 5);
+            HookKnob(_scStage, i, _scDevice.KnobHits[i]);
+            _scWires[i] = new Path { StrokeThickness = 2.4, StrokeLineJoin = PenLineJoin.Round };
+            wires.Children.Add(_scWires[i]);
         }
+        foreach (int i in ScCardOrder) _scCards.Children.Add(_scKnobs[i].Card);
 
-        StreamControllerMixerContent.Children.Add(grid);
-        _scBuilt = true;
+        _scHost = new Grid { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+        _scHost.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        _scHost.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(ScWireGap) });
+        _scHost.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        _scHost.Children.Add(_scDeviceBox);
+        Grid.SetColumn(_scCards, 2);
+        _scHost.Children.Add(_scCards);
+        Grid.SetColumnSpan(wires, 3);
+        _scHost.Children.Add(wires);
+        _scHost.SizeChanged += (_, _) => PlaceScWires();
+        _scDeviceBox.SizeChanged += (_, _) => PlaceScWires();
+        _scCards.SizeChanged += (_, _) => PlaceScWires();
+        BuildKnobStage(_scStage, _scHost);
+    }
+
+    private const double ScWireGap = 48;
+
+    /// <summary>The knob's fields: the target picker for its card, the rest for the panel.</summary>
+    private void BuildScSettings(int idx, KnobUi ui)
+    {
+        ui.Settings = new StackPanel { Visibility = Visibility.Collapsed };
+        ui.Settings.Children.Add(MakeKnobNameRow(out var name));
+        name.LostFocus += (_, _) => { if (!_loading) SaveScLabel(idx, name.Text); };
+        _scChannelLabels[idx] = name;
+
+        var picker = new GridPicker
+        {
+            Margin = new Thickness(0, 0, 0, 6), ToolTip = "What this knob controls", BorderThickness = new Thickness(0),
+            Tag = new TextBlock(), // SelectTarget writes the target's name here
+        };
+        picker.SelectionChanged += (_, _) =>
+        {
+            if (_loading) return;
+            string target = GetSelectedTarget(picker);
+            string label = NameAfterTargetChange(name.Text, ScKnob(idx)?.Target ?? "", target);
+            if (label != name.Text)
+            {
+                name.Text = label;
+                SaveScLabel(idx, label);
+            }
+            SaveScTargetSelection(idx);
+            UpdateScPickerVisibility(idx, target);
+            RefreshN3Knobs();
+            if (target == "apps" || _scStage.Open) SelectKnob(_scStage, idx); // the apps are chosen in the panel
+        };
+        _scTargetPickers[idx] = picker;
+
+        _scAppsPanels[idx] = MakeKnobApps(true, idx, out _scAppsListPanels[idx]);
+        ui.Settings.Children.Add(_scAppsPanels[idx]);
+
+        // The N3's knobs turn endlessly, so what matters is how much one click changes.
+        // Shown as "% per click", stored as the raw step (x10).
+        var sensitivity = new StyledSlider
+        {
+            Minimum = 0.1, Maximum = 12.8, Value = 3.2, Step = 0.1, LabelFormat = "F1", Suffix = "% per click",
+            ShowLabel = false, Height = 24, ToolTip = "How much one click of the knob changes the volume. Lower = finer control.",
+        };
+        var amount = new TextBlock { Text = $"{sensitivity.Value:F1}% per click", FontSize = 12, Margin = new Thickness(0, 2, 0, 0) };
+        amount.SetResourceReference(TextBlock.ForegroundProperty, "TextSecBrush");
+        sensitivity.ValueChanged += (_, _) =>
+        {
+            amount.Text = $"{sensitivity.Value:F1}% per click";
+            if (!_loading) SaveScSensitivity(idx);
+        };
+        _scSensitivitySliders[idx] = sensitivity;
+        ui.Settings.Children.Add(_scSensitivityCards[idx] = MakeSectionCard("SENSITIVITY", sensitivity, amount));
+        ui.Settings.Children.Add(_scRangeCards[idx] = MakeKnobRange(() => SaveScRange(idx), out _scRangeSliders[idx]));
+    }
+
+    private KnobConfig? ScKnob(int idx) => _config?.N3.Knobs.FirstOrDefault(k => k.Idx == idx);
+
+    // ── Size and wires ────────────────────────────────────────────────
+
+    /// <summary>The cards keep their width; the device takes what's left, up to a share of the page's height.</summary>
+    private void LayoutScStage(bool animate)
+    {
+        double full = _scStage.Root.ActualWidth, page = ((ScrollViewer)Content).ActualHeight;
+        if (full < 1 || page < 1) return;
+        const double shape = N3DeviceDrawing.DrawingWidth / N3DeviceDrawing.DrawingHeight;
+        _scCards.Width = Math.Clamp(full * 0.24, 210, 290);
+        double Width(double room) => Math.Max(160, Math.Min(room - _scCards.Width - ScWireGap - 40, Math.Clamp(page * 0.36, 220, 350) * shape));
+
+        _scCards.Measure(new Size(_scCards.Width, double.PositiveInfinity));
+        _scStage.Root.Height = Math.Max(_scCards.DesiredSize.Height, Width(full) / shape) + 40;
+        MoveKnobStage(_scStage, Width(full - KnobPanelRoom(_scStage)), animate);
+    }
+
+    /// <summary>Run each wire from its knob to its card, through the gap between them.</summary>
+    private void PlaceScWires()
+    {
+        double scale = _scDeviceBox.ActualWidth / N3DeviceDrawing.DrawingWidth;
+        if (scale <= 0 || _scCards.ActualWidth < 1) return;
+        var device = _scDeviceBox.TranslatePoint(new Point(), _scHost);
+        for (int n = 0; n < ScChannelCount; n++)
+        {
+            int i = ScCardOrder[n];
+            var card = _scKnobs[i].Card.TranslatePoint(new Point(0, _scKnobs[i].Card.ActualHeight / 2), _scHost);
+            var center = N3DeviceDrawing.KnobCenter(i);
+            double r = N3DeviceDrawing.KnobSize(i) / 2, lane = card.X - ScWireGap / 2;
+            Point At(double x, double y) => new(device.X + x * scale, device.Y + y * scale);
+            // The left knob's wire dips under the right knob.
+            var points = i == 0
+                ? new List<Point> { At(center.X, center.Y + r * 0.78), At(center.X, center.Y + r + 9) }
+                : new List<Point> { At(center.X + r, center.Y) };
+            points.Add(new Point(lane, points[^1].Y));
+            points.Add(new Point(lane, card.Y));
+            points.Add(card);
+            _scWires[i].Data = new PathGeometry { Figures = { new PathFigure(points[0], new[] { new PolyLineSegment(points.Skip(1), true) }, false) } };
+        }
+    }
+
+    private void PaintScDevice(int idx, bool selected, bool hover)
+    {
+        _scDevice.PaintKnob(idx, selected, hover);
+        _scWires[idx].Stroke = selected || hover ? new SolidColorBrush(selected ? ThemeManager.Accent : ThemeManager.WithAlpha(ThemeManager.Accent, 0x99)) : null;
+        SetKnobColor(_scKnobs[idx], EnsureMinBrightness(ThemeManager.Accent));
+    }
+
+    // ── Refresh ───────────────────────────────────────────────────────
+
+    /// <summary>Knobs that flip through Spaces or pages, or do nothing, have no level.</summary>
+    private static bool ScHasLevel(string target) => target is not ("none" or "" or "sc_space_cycle" or "sc_page_cycle");
+
+    private void RefreshN3Knobs()
+    {
+        _scStage.PanelTag.Text = ButtonsView.V2KnobName(_scStage.Selected);
+        for (int i = 0; i < ScChannelCount; i++)
+        {
+            var ui = _scKnobs[i];
+            string target = GetSelectedTarget(_scTargetPickers[i]);
+            bool level = ScHasLevel(target);
+            ui.Name.Text = string.IsNullOrWhiteSpace(_scChannelLabels[i].Text) ? ButtonsView.V2KnobName(i) : _scChannelLabels[i].Text;
+            ui.Settings.Visibility = i == _scStage.Selected ? Visibility.Visible : Visibility.Collapsed;
+            _scSensitivityCards[i].Visibility = _scRangeCards[i].Visibility = level ? Visibility.Visible : Visibility.Collapsed;
+
+            ui.LevelRow.Visibility = level ? Visibility.Visible : Visibility.Collapsed;
+
+            var parts = new List<string>();
+            if (level)
+            {
+                if (KnobRangeText(_scRangeSliders[i]) is { } range) parts.Add(range);
+                parts.Add($"{_scSensitivitySliders[i].Value:F1}% per click");
+            }
+            else parts.Add(target == "sc_space_cycle" ? "One click = next Space" : target == "sc_page_cycle" ? "One click = next page" : "Pick what this knob controls");
+            SetKnobDetail(ui, KnobApps(target, ScKnob(i)), parts);
+            PaintKnob(_scStage, i);
+        }
+        RefreshScKeyPictures();
+    }
+
+    /// <summary>Show what's on the N3's Home keys. Only redraws keys that changed.</summary>
+    private void RefreshScKeyPictures()
+    {
+        if (_config == null || StreamControllerMixerPanel.Visibility != Visibility.Visible) return;
+        for (int slot = 0; slot < 6; slot++)
+        {
+            var key = _config.N3.DisplayKeys.FirstOrDefault(k => k.Idx == slot);
+            string drawn = key == null ? "" : Newtonsoft.Json.JsonConvert.SerializeObject(key);
+            if (_scKeyPictures[slot] == drawn) continue;
+            _scKeyPictures[slot] = drawn;
+            try { _scDevice.SetKey(slot, key == null ? null : StreamControllerDisplayRenderer.CreateEditorPreview(key, 160)); }
+            catch (Exception ex) { Logger.Log($"Mixer N3 key {slot}: {ex.Message}"); }
+        }
     }
 
     /// <summary>
@@ -365,8 +298,6 @@ public partial class MixerView
             _ => 0,
         };
 
-        BuildStreamControllerMixerPanel();
-
         // Populate every SC target picker with the full integration-aware
         // catalogue (App Group, HA, Groups, Room Lights, Govee, VM,
         // Corsair, Stream Controller nav). Runs every config load so the
@@ -386,7 +317,6 @@ public partial class MixerView
             _scRangeSliders[i].LowerValue = Math.Clamp(knob.MinVolume, 0, 100);
             _scRangeSliders[i].UpperValue = Math.Clamp(knob.MaxVolume, 0, 100);
 
-            UpdateScTargetDisplay(i);
             UpdateScPickerVisibility(i, knob.Target);
         }
 
@@ -401,36 +331,9 @@ public partial class MixerView
         StreamControllerMixerPanel.Visibility = surface is DeviceSurface.StreamController or DeviceSurface.Both
             ? Visibility.Visible
             : Visibility.Collapsed;
-    }
-
-    private void UpdateScTargetDisplay(int idx)
-    {
-        if (_config == null) return;
-        var picker = _scTargetPickers[idx];
-        var display = _scTargetDisplays[idx];
-        var target = GetSelectedTarget(picker);
-
-        if (!string.IsNullOrEmpty(picker.SelectedSubTag))
-        {
-            if (HATargetDomains.ContainsKey(target))
-            {
-                var entity = _haEntities.FirstOrDefault(e => e.EntityId == picker.SelectedSubTag);
-                display.Text = entity?.FriendlyName ?? picker.SelectedSubTag;
-            }
-            else if (target is "output_device" or "input_device")
-            {
-                var device = _audioDevices.FirstOrDefault(d => d.Id == picker.SelectedSubTag);
-                display.Text = device.Name ?? picker.SelectedSubTag;
-            }
-            else
-            {
-                display.Text = picker.SelectedSubTag;
-            }
-        }
-        else
-        {
-            display.Text = HATargetDisplayNames.TryGetValue(target, out var dn) ? dn : FormatTargetName(target);
-        }
+        StreamControllerMixerPanel.Margin = new Thickness(0, surface == DeviceSurface.Both ? 10 : 0, 0, 0);
+        CloseKnobPanels();
+        RefreshScKeyPictures();
     }
 
     private void SaveScTargetSelection(int idx)
@@ -477,7 +380,6 @@ public partial class MixerView
             knob.DeviceId = "";
         }
 
-        UpdateScTargetDisplay(idx);
         QueueSave();
     }
 
@@ -485,7 +387,7 @@ public partial class MixerView
     {
         if (_config == null) return;
         var knob = _config.N3.Knobs.FirstOrDefault(k => k.Idx == idx);
-        if (knob == null) return;
+        if (knob == null || text.Trim() == GetDisplayLabel(knob)) return; // not changed
         knob.Label = text.Trim();
         QueueSave();
     }
@@ -545,51 +447,12 @@ public partial class MixerView
                     peak = Math.Min(_mixer.GetPeakLevel(knob) * 2.3f, 1f);
                 }
 
-                _scKnobs[i].SetTarget(vol);
-                _scKnobs[i].Tick();
-                int pct = (int)Math.Round(vol * 100);
-                _scKnobs[i].PercentText = $"{pct}%";
-                _scVolLabels[i].Text = $"{pct}%";
-
-                _scVuMeters[i].Level = peak;
-                _scVuMeters[i].Tick();
-
-                // Ambient glow pulse — same audio-reactive effect as Turn Up mixer.
-                _scGlows[i]?.SetLevel(peak);
-                _scGlows[i]?.Tick();
-
-                // Tint to match Light color for the corresponding index
-                var light = _config.Lights.FirstOrDefault(l => l.Idx == i);
-                if (light != null)
-                {
-                    byte cr = (byte)Math.Clamp(light.R, 0, 255);
-                    byte cg = (byte)Math.Clamp(light.G, 0, 255);
-                    byte cb = (byte)Math.Clamp(light.B, 0, 255);
-                    if (cr == 0 && cg == 0 && cb == 0)
-                    {
-                        cr = ThemeManager.Accent.R;
-                        cg = ThemeManager.Accent.G;
-                        cb = ThemeManager.Accent.B;
-                    }
-                    var color = EnsureMinBrightness(Color.FromRgb(cr, cg, cb));
-                    if (color != _scDisplayedColors[i])
-                    {
-                        _scDisplayedColors[i] = color;
-                        _scKnobs[i].ArcColor = color;
-                        _scVuMeters[i].BarColor = color;
-                        if (_scGlows[i] != null) _scGlows[i].GlowColor = color;
-                        var brush = new SolidColorBrush(color);
-                        brush.Freeze();
-                        _scVolLabels[i].Foreground = brush;
-                    }
-                }
+                bool level = ScHasLevel(knob.Target);
+                if (!level) vol = peak = 0f;
+                SetKnobLevel(_scKnobs[i], vol, peak, level ? $"{(int)Math.Round(vol * 100)}%" : "");
+                _scDevice.SetLevel(i, _scKnobs[i].Volume);
             }
             catch { }
         }
-    }
-
-    private void UpdateStreamControllerMixerLiveState()
-    {
-        // Legacy hook — superseded by TickStreamControllerMixer().
     }
 }

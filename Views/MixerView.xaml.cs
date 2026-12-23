@@ -399,7 +399,7 @@ public partial class MixerView : UserControl
 
         _loading = false;
         _configLoaded = true;
-        RefreshTurnUpKnobs();
+        RefreshKnobStages();
 
         if (_ha != null)
             _ = FetchHAEntitiesAsync();
@@ -554,59 +554,7 @@ public partial class MixerView : UserControl
             }
         }
 
-        UpdateStreamControllerMixerLiveState();
         TickStreamControllerMixer();
-    }
-
-    /// <summary>
-    /// Small range icon button for the top-right of a volume readout. Shared by the Turn Up
-    /// and Stream Controller mixers; pair it with <see cref="WireRangeToggle"/>.
-    /// </summary>
-    private static Border MakeRangeToggleButton(out Material.Icons.WPF.MaterialIcon icon)
-    {
-        icon = new Material.Icons.WPF.MaterialIcon
-        {
-            Kind = Material.Icons.MaterialIconKind.ArrowExpandVertical,
-            Width = 15, Height = 15,
-        };
-        var btn = new Border
-        {
-            Width = 24, Height = 24, CornerRadius = new CornerRadius(6),
-            HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top,
-            Background = Brushes.Transparent, Cursor = System.Windows.Input.Cursors.Hand,
-            ToolTip = "Volume range: limit how low or high this knob goes",
-            Child = icon,
-        };
-        btn.MouseEnter += (_, _) => btn.SetResourceReference(Border.BackgroundProperty, "InputBgBrush");
-        btn.MouseLeave += (_, _) => btn.Background = Brushes.Transparent;
-        return btn;
-    }
-
-    /// <summary>
-    /// Clicking <paramref name="btn"/> shows / hides <paramref name="editor"/>. The icon turns
-    /// accent-coloured while the editor is open or a custom range is set.
-    /// </summary>
-    private static void WireRangeToggle(Border btn, Material.Icons.WPF.MaterialIcon icon, FrameworkElement editor, RangeSlider slider)
-    {
-        void Paint()
-        {
-            bool custom = slider.LowerValue > 0 || slider.UpperValue < 100;
-            bool open = editor.Visibility == Visibility.Visible;
-            if (custom || open) icon.Foreground = new SolidColorBrush(ThemeManager.Accent);
-            else icon.SetResourceReference(Control.ForegroundProperty, "TextDimBrush");
-            btn.ToolTip = custom
-                ? $"Volume range {(int)slider.LowerValue}% to {(int)slider.UpperValue}% (click to edit)"
-                : "Volume range: limit how low or high this knob goes";
-        }
-        btn.MouseLeftButtonUp += (_, e) =>
-        {
-            editor.Visibility = editor.Visibility == Visibility.Visible ? Visibility.Collapsed : Visibility.Visible;
-            Paint();
-            e.Handled = true;
-        };
-        slider.LowerValueChanged += (_, _) => Paint();
-        slider.UpperValueChanged += (_, _) => Paint();
-        Paint();
     }
 
     private void UpdateTargetDisplay(int idx)
@@ -1066,7 +1014,7 @@ public partial class MixerView : UserControl
         var knob = _config.Knobs.FirstOrDefault(k => k.Idx == idx);
         if (knob == null) return;
         RebuildAppTogglesFor(_appsListPanels[idx], knob, () => RebuildAppToggles(idx));
-        if (_configLoaded) RefreshTurnUpKnobs();
+        if (_configLoaded) RefreshKnobStages();
     }
 
     /// <summary>
@@ -1398,7 +1346,7 @@ public partial class MixerView : UserControl
         CollectSmartMixConfig(_config);
 
         _onSave(_config);
-        RefreshTurnUpKnobs();
+        RefreshKnobStages();
     }
 
     // --- Helpers ---
@@ -1415,7 +1363,7 @@ public partial class MixerView : UserControl
     {
         var accent = ThemeManager.Accent;
 
-        PaintTuAccent();
+        foreach (var stage in _knobStages) PaintKnobAccent(stage);
 
         // Update all custom controls
         for (int i = 0; i < 5; i++)

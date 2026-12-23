@@ -750,7 +750,7 @@ public partial class ButtonsView
         return $"Key {slot + 1}";
     }
 
-    private static string V2KnobName(int encoderIdx) => encoderIdx switch
+    internal static string V2KnobName(int encoderIdx) => encoderIdx switch
     {
         V2BigKnobEncoder => "Big knob",
         0 => "Left knob",

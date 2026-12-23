@@ -30,6 +30,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   - Type text now has a field for the text. It also works on Double press and Hold, on both the Turn Up and the N3; before, those typed nothing.
 - Overview shows the same Turn Up drawing as the Buttons page, with live lights and what each button does, and uses the same action and app names.
 - **Turn Up Mixer redesigned** to match: your Turn Up at the top, and a card under each knob to pick what it controls, with its live volume. Click a card for its name, apps, curve and volume range.
+- **N3 Mixer redesigned** the same way: your N3 with its live knobs and Home keys, and a card wired to each knob. Click one for its name, apps, sensitivity and volume range.
 - Every page is drawn a little smaller, so more fits on screen.
 - Page titles line up on every page, and Settings and On-Screen Display use the full width.
 - Long drop-down lists fill instantly. Home Assistant lists with many devices could freeze the page for several seconds.
