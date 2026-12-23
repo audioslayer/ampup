@@ -88,6 +88,15 @@ public class StreamControllerTile : Border
 
     // Cached so hover/selection updates don't rebuild the whole tree.
     private bool _isHovered;
+    private bool _linkedHover;
+
+    /// <summary>Shows the hover look while the pointer is on something linked to this tile, like its label.</summary>
+    public bool LinkedHover
+    {
+        get => _linkedHover;
+        set { if (_linkedHover == value) return; _linkedHover = value; ApplyVisualState(); }
+    }
+
     private Point _dragStart;
     private bool _dragArmed;
     private bool _isDoubleClick;
@@ -535,7 +544,7 @@ public class StreamControllerTile : Border
         EnsureStatePackages(accent);
 
         // Opacity: dim empties unless hovered/selected.
-        Opacity = empty && !_isHovered && !IsSelected ? 0.7 : 1.0;
+        Opacity = empty && !_isHovered && !_linkedHover && !IsSelected ? 0.7 : 1.0;
 
         // BorderThickness is fixed at 2 so the inner preview never shifts
         // between states — only the brush changes. Also keeps the rounded
@@ -567,7 +576,7 @@ public class StreamControllerTile : Border
             // the same glow colour rather than staying flat dark.
             Background = _selectedBackground;
         }
-        else if (_isHovered)
+        else if (_isHovered || _linkedHover)
         {
             BorderBrush = _hoverBorderBrush;
             Effect = _hoverEffect;

@@ -34,7 +34,7 @@ public partial class ButtonsView
     {
         _v2MapCanvas = new Canvas();
         _v2MapHost = new Grid();
-        _v2MapHost.Children.Add(new Viewbox { Child = _v2MapCanvas, Stretch = Stretch.Uniform, StretchDirection = StretchDirection.Both, Margin = new Thickness(18) });
+        _v2MapHost.Children.Add(new Viewbox { Child = _v2MapCanvas, Stretch = Stretch.Uniform, StretchDirection = StretchDirection.DownOnly, Margin = new Thickness(18) });
         _v2MapCard = NewBlueprintCard(_v2MapHost);
         _v2MapCard.Visibility = Visibility.Collapsed;
         _v2MapCard.MouseLeftButtonUp += (_, _) => OnV2SheetBackgroundClick();

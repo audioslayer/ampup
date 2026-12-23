@@ -4,9 +4,6 @@ namespace AmpUp;
 
 internal static class NativeMethods
 {
-    [DllImport("user32.dll")]
-    internal static extern int GetDoubleClickTime();
-
     // user32.dll — GetLastInputInfo for system-wide keyboard/mouse idle detection.
     [StructLayout(LayoutKind.Sequential)]
     internal struct LASTINPUTINFO

@@ -71,6 +71,8 @@ public partial class ButtonsView
         public V2HwControl? Ctl;
         public Border Card = null!;
         public Path Line = null!;
+        public double X, Y;             // unsnapped canvas position
+        public Point[] Wire = Array.Empty<Point>();
         public TextBlock Tag = null!, Title = null!, Detail = null!;
         public ContentControl Art = null!;
         public string Extra = "";       // knobs: what pressing does, shown after the live level
@@ -78,6 +80,10 @@ public partial class ButtonsView
     }
 
     private readonly List<V2Callout> _v2Callouts = new();
+
+    // Outlines of the device body, kept on whole screen pixels by SnapV2Sheet.
+    private readonly List<(Rectangle Shape, Rect Bounds, double Stroke)> _v2SnapShapes = new();
+    private double _v2SnapScale = 1, _v2SnapX, _v2SnapY;
 
     private readonly List<V2HwControl> _v2HwControls = new();
     private DispatcherTimer? _bpLevelTimer;
@@ -104,11 +110,14 @@ public partial class ButtonsView
         var canvas = new Canvas { Width = BpCanvasW, Height = BpCanvasH, ClipToBounds = true };
         _v2SheetCanvas = canvas;
         _v2SheetHost = new Grid();
-        _v2SheetHost.Children.Add(new Viewbox { Child = canvas, Stretch = Stretch.Uniform });
+        _v2SheetHost.Children.Add(new Viewbox { Child = canvas, Stretch = Stretch.Uniform, MaxHeight = BpCanvasH * V2SheetMaxScale });
         var card = NewBlueprintCard(_v2SheetHost);
         card.MouseLeftButtonUp += (_, _) => OnV2SheetBackgroundClick();
 
+        _v2SnapShapes.Clear();
         DrawBlueprintBody(canvas);
+        foreach (var r in canvas.Children.OfType<Rectangle>())
+            _v2SnapShapes.Add((r, new Rect(Canvas.GetLeft(r), Canvas.GetTop(r), r.Width, r.Height), r.StrokeThickness));
         PlaceBlueprintKeys(canvas);
 
         _v2HwControls.Clear();
@@ -151,6 +160,7 @@ public partial class ButtonsView
             _bpLevelTimer.Start();
         };
         canvas.Unloaded += (_, _) => _bpLevelTimer?.Stop();
+        canvas.LayoutUpdated += (_, _) => SnapV2Sheet(canvas);
 
         RefreshV2HardwareTiles();
         return card;
@@ -228,6 +238,9 @@ public partial class ButtonsView
         c.Children.Add(tag);
     }
 
+    private static Point V2KeyPosition(int i) =>
+        new(BpBodyX + BpKeyInset + (i % 3) * (BpKeySize + BpKeyGap), BpBodyY + BpKeyInset + (i / 3) * (BpKeySize + BpKeyGap));
+
     private void PlaceBlueprintKeys(Canvas c)
     {
         _v2KeyGrid?.Children.Clear();
@@ -236,7 +249,8 @@ public partial class ButtonsView
             var tile = _v2KeyTiles[i];
             if (tile.Parent is Panel p) p.Children.Remove(tile);
             tile.Margin = new Thickness(0);
-            At(tile, BpBodyX + BpKeyInset + (i % 3) * (BpKeySize + BpKeyGap), BpBodyY + BpKeyInset + (i / 3) * (BpKeySize + BpKeyGap));
+            var pos = V2KeyPosition(i);
+            At(tile, pos.X, pos.Y);
             c.Children.Add(tile);
         }
     }
@@ -416,8 +430,8 @@ public partial class ButtonsView
     private void HookBlueprintControl(FrameworkElement hit, V2HwControl ctl)
     {
         ctl.Hit ??= hit;
-        hit.MouseEnter += (_, _) => { ctl.Hover = true; ApplyBlueprintState(ctl); };
-        hit.MouseLeave += (_, _) => { ctl.Hover = false; ApplyBlueprintState(ctl); };
+        hit.MouseEnter += (_, _) => SetV2CalloutHover(_v2Callouts.FirstOrDefault(c => c.Ctl == ctl), true);
+        hit.MouseLeave += (_, _) => SetV2CalloutHover(_v2Callouts.FirstOrDefault(c => c.Ctl == ctl), false);
         hit.MouseLeftButtonUp += (_, e) =>
         {
             e.Handled = true;
@@ -425,7 +439,7 @@ public partial class ButtonsView
         };
     }
 
-    /// <summary>Click on a side button or knob: select it and show its settings.</summary>
+    /// <summary>Click on a side button or knob: select it for the command bar.</summary>
     private void SelectV2Control(V2HwControl ctl)
     {
         // A side button that opens a Space takes the editor (and the N3) into that Space,
@@ -438,7 +452,6 @@ public partial class ButtonsView
         }
         SelectStreamControllerItem(new StreamControllerSelection(ctl.ButtonIdx, ctl.Name, null));
         if (ctl.EncoderIdx >= 0) UseV2EffectiveEncoderScope();
-        OpenV2SidePanel();
     }
 
     private bool IsV2ControlSelected(V2HwControl ctl) =>
@@ -480,14 +493,15 @@ public partial class ButtonsView
 
     private void AddBlueprintCallout(Canvas canvas, double x, double y, string wire, V2Callout callout)
     {
+        (callout.X, callout.Y, callout.Wire) = (x, y, ParseBlueprintWire(wire));
         callout.Line = new Path { Data = Geometry.Parse(wire), StrokeThickness = 1.6, StrokeLineJoin = PenLineJoin.Round, IsHitTestVisible = false };
         canvas.Children.Add(callout.Line);
 
-        callout.Tag = BpText("", 10.5, BpLine(0xCC));
+        callout.Tag = BpText("", 11, BpLine(0xCC));
         callout.Tag.FontWeight = FontWeights.Bold;
         callout.Title = new TextBlock { FontSize = 15, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 2, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis };
         callout.Title.SetResourceReference(TextBlock.ForegroundProperty, "TextPrimaryBrush");
-        callout.Detail = new TextBlock { FontSize = 12, Margin = new Thickness(0, 1, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis };
+        callout.Detail = new TextBlock { FontSize = 12.5, Margin = new Thickness(0, 1, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis };
         callout.Detail.SetResourceReference(TextBlock.ForegroundProperty, "TextSecBrush");
         var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
         text.Children.Add(callout.Tag);
@@ -504,11 +518,12 @@ public partial class ButtonsView
         callout.Card = new Border
         {
             Width = BpCalloutW, Height = BpCalloutH, CornerRadius = new CornerRadius(12), BorderThickness = new Thickness(1.4),
+            UseLayoutRounding = false, SnapsToDevicePixels = false, // SnapV2Sheet does it in screen pixels
             Padding = new Thickness(13, 0, 11, 0), Cursor = Cursors.Hand, Child = row,
-            Background = new LinearGradientBrush(Color.FromRgb(0x11, 0x1C, 0x29), Color.FromRgb(0x0B, 0x13, 0x1D), 90),
+            Background = V2CalloutFill,
         };
-        callout.Card.MouseEnter += (_, _) => { callout.Hover = true; PaintBlueprintCallout(callout); };
-        callout.Card.MouseLeave += (_, _) => { callout.Hover = false; PaintBlueprintCallout(callout); };
+        callout.Card.MouseEnter += (_, _) => SetV2CalloutHover(callout, true);
+        callout.Card.MouseLeave += (_, _) => SetV2CalloutHover(callout, false);
         callout.Card.MouseLeftButtonUp += (_, e) =>
         {
             e.Handled = true;
@@ -523,14 +538,120 @@ public partial class ButtonsView
         _v2Callouts.Add(callout);
     }
 
+    private static readonly Brush V2CalloutFill = FrozenGradient(Color.FromRgb(0x11, 0x1C, 0x29), Color.FromRgb(0x0B, 0x13, 0x1D));
+    private static Brush V2CalloutHoverFill()
+    {
+        var a = ThemeManager.Accent;
+        Color Mix(byte r, byte g, byte b, double t) => Color.FromRgb((byte)(r + (a.R - r) * t), (byte)(g + (a.G - g) * t), (byte)(b + (a.B - b) * t));
+        return FrozenGradient(Mix(0x11, 0x1C, 0x29, 0.20), Mix(0x0B, 0x13, 0x1D, 0.12));
+    }
+
+    private static Brush FrozenGradient(Color top, Color bottom)
+    {
+        var b = new LinearGradientBrush(top, bottom, 90);
+        b.Freeze();
+        return b;
+    }
+
+    /// <summary>Light up a label, its wire and the key, button or knob it belongs to, whichever one the pointer is on.</summary>
+    private void SetV2CalloutHover(V2Callout? callout, bool on)
+    {
+        if (callout == null || callout.Hover == on) return;
+        callout.Hover = on;
+        if (callout.Ctl is { } ctl)
+        {
+            ctl.Hover = on;
+            ApplyBlueprintState(ctl);
+        }
+        else _v2KeyTiles[callout.Slot].LinkedHover = on;
+        PaintBlueprintCallout(callout);
+    }
+
+    // ── Pixel snapping ────────────────────────────────────────────────
+    // The sheet is scaled to fit the window, so whole canvas units rarely land on whole screen
+    // pixels and thin outlines come out uneven. Work out positions in screen pixels instead.
+
+    /// <summary>Re-align the outlines after the sheet was resized or moved.</summary>
+    private void SnapV2Sheet(Canvas canvas)
+    {
+        if (!canvas.IsVisible || PresentationSource.FromVisual(canvas) is not { RootVisual: { } root, CompositionTarget: { } target }) return;
+        var m = canvas.TransformToAncestor(root) is Transform t ? t.Value : Matrix.Identity;
+        m.Append(target.TransformToDevice);
+        if (m.M11 < 0.05) return;
+        if (Math.Abs(m.M11 - _v2SnapScale) < 1e-5 && Math.Abs(m.OffsetX - _v2SnapX) < 0.01 && Math.Abs(m.OffsetY - _v2SnapY) < 0.01) return;
+        (_v2SnapScale, _v2SnapX, _v2SnapY) = (m.M11, m.OffsetX, m.OffsetY);
+
+        foreach (var (shape, r, stroke) in _v2SnapShapes)
+        {
+            SnapV2Bounds(shape, r);
+            shape.StrokeThickness = SnapV2Stroke(stroke);
+        }
+        for (int i = 0; i < _v2KeyTiles.Count; i++)
+        {
+            var p = V2KeyPosition(i);
+            At(_v2KeyTiles[i], SnapV2(p.X, _v2SnapX), SnapV2(p.Y, _v2SnapY));
+        }
+        foreach (var callout in _v2Callouts)
+        {
+            SnapV2Bounds(callout.Card, new Rect(callout.X, callout.Y, BpCalloutW, BpCalloutH));
+            callout.Card.BorderThickness = new Thickness(SnapV2Stroke(1.4));
+            PaintBlueprintCallout(callout);
+        }
+    }
+
+    /// <summary>Canvas position of the nearest screen pixel edge (+ half a pixel to centre an odd stroke).</summary>
+    private double SnapV2(double v, double offset, double half = 0) =>
+        (Math.Round(offset + v * _v2SnapScale - half) + half - offset) / _v2SnapScale;
+
+    private double SnapV2Stroke(double v) => Math.Max(1, Math.Round(v * _v2SnapScale)) / _v2SnapScale;
+
+    private void SnapV2Bounds(FrameworkElement e, Rect r)
+    {
+        double x = SnapV2(r.X, _v2SnapX), y = SnapV2(r.Y, _v2SnapY);
+        At(e, x, y);
+        e.Width = SnapV2(r.Right, _v2SnapX) - x;
+        e.Height = SnapV2(r.Bottom, _v2SnapY) - y;
+    }
+
+    /// <summary>"M x,y H x V y …" to corner points.</summary>
+    private static Point[] ParseBlueprintWire(string wire)
+    {
+        var points = new List<Point>();
+        foreach (var part in wire.Split(' '))
+        {
+            var n = part[1..].Split(',').Select(s => double.Parse(s, System.Globalization.CultureInfo.InvariantCulture)).ToArray();
+            points.Add(part[0] switch
+            {
+                'H' => new Point(n[0], points[^1].Y),
+                'V' => new Point(points[^1].X, n[0]),
+                _ => new Point(n[0], n[1]),
+            });
+        }
+        return points.ToArray();
+    }
+
+    private Geometry SnapV2Wire(Point[] wire, double stroke)
+    {
+        double half = (int)Math.Round(stroke * _v2SnapScale) % 2 / 2.0;
+        var points = wire.Select(p => new Point(SnapV2(p.X, _v2SnapX, half), SnapV2(p.Y, _v2SnapY, half))).ToArray();
+        var fig = new PathFigure { StartPoint = points[0], IsClosed = false, IsFilled = false };
+        fig.Segments.Add(new PolyLineSegment(points.Skip(1), true));
+        var geo = new PathGeometry { Figures = { fig } };
+        geo.Freeze();
+        return geo;
+    }
+
     private void PaintBlueprintCallout(V2Callout callout)
     {
         bool selected = callout.Ctl != null ? IsV2ControlSelected(callout.Ctl) : _v2KeyTiles[callout.Slot].IsSelected;
-        var color = selected ? V2SelectColor : BpLine(callout.Hover ? (byte)0xDD : (byte)0x55);
+        var color = selected ? V2SelectColor : BpLine(callout.Hover ? (byte)0xFF : (byte)0x55);
         callout.Card.BorderBrush = callout.Line.Stroke = new SolidColorBrush(color);
-        callout.Line.StrokeThickness = selected ? 2.4 : 1.6;
+        callout.Card.Background = callout.Hover ? V2CalloutHoverFill() : V2CalloutFill;
+        double stroke = SnapV2Stroke(selected || callout.Hover ? 2.4 : 1.4);
+        callout.Line.StrokeThickness = stroke;
+        callout.Line.Data = SnapV2Wire(callout.Wire, stroke);
         callout.Tag.Foreground = new SolidColorBrush(selected ? V2SelectColor : BpLine(0xCC));
-        Panel.SetZIndex(callout.Line, selected ? 1 : 0);
+        Panel.SetZIndex(callout.Line, selected || callout.Hover ? 1 : 0);
     }
 
     private void RefreshV2Callouts()
@@ -710,10 +831,10 @@ public partial class ButtonsView
     {
         bool selected = IsV2ControlSelected(ctl);
         var a = ThemeManager.Accent;
-        ctl.Outline.Stroke = new SolidColorBrush(selected ? V2SelectColor : BpLine(ctl.Hover ? (byte)0xDD : (byte)0x99));
-        ctl.Outline.StrokeThickness = selected ? 2.6 : 1.6;
+        ctl.Outline.Stroke = new SolidColorBrush(selected ? V2SelectColor : BpLine(ctl.Hover ? (byte)0xFF : (byte)0x99));
+        ctl.Outline.StrokeThickness = selected || ctl.Hover ? 2.6 : 1.6;
         ctl.Glow.Color = selected ? V2SelectColor : a;
-        ctl.Glow.Opacity = selected ? 0.95 : ctl.Hover ? 0.5 : 0;
+        ctl.Glow.Opacity = selected ? 0.95 : ctl.Hover ? 0.75 : 0;
 
         foreach (var (badge, txt) in new[] { (ctl.Badge, ctl.BadgeText), (ctl.RowBadge, ctl.RowBadgeText) })
         {

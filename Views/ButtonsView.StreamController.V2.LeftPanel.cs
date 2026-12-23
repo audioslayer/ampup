@@ -64,6 +64,8 @@ public partial class ButtonsView
             tile.OnDoubleClick += () => OnV2KeyTileDoubleClick(localIdx);
             tile.OnRightClick += e => OnV2KeyTileRightClick(tile, localIdx, e);
             tile.OnTileDropped += source => OnV2KeyTileDrop(source, tile);
+            tile.MouseEnter += (_, _) => SetV2CalloutHover(_v2Callouts.FirstOrDefault(c => c.Slot == localIdx), true);
+            tile.MouseLeave += (_, _) => SetV2CalloutHover(_v2Callouts.FirstOrDefault(c => c.Slot == localIdx), false);
 
             Grid.SetColumn(tile, i % 3);
             Grid.SetRow(tile, i / 3);
@@ -370,14 +372,11 @@ public partial class ButtonsView
             buttonIdx,
             $"Key {localIdx + 1}",
             globalIdx));
-        var button = GetActiveN3ButtonList().FirstOrDefault(b => b.Idx == buttonIdx);
-        OpenV2SidePanel(waitForDoubleClick: GetKeySpaceTarget(button) != null);
     }
 
     /// <summary>Double-click goes where the key goes: into its Space, or Home for Back and Open Space > Home keys.</summary>
     private void OnV2KeyTileDoubleClick(int localIdx)
     {
-        _v2OpenPanelTimer?.Stop();
         if (IsBackKeyShown && localIdx == 0)
         {
             NavigateToFolderInEditor("");

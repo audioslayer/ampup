@@ -27,7 +27,7 @@ public sealed record CatalogCategory(string Name, MaterialIconKind Kind, Color C
 public sealed class CatalogPanel : System.Windows.Controls.Border
 {
     private const string All = "All";
-    private const double MinTileWidth = 232;
+    private const double MinTileWidth = 204;
 
     private readonly TextBlock _title;
     private readonly StackPanel _categoryList = new();
@@ -56,10 +56,10 @@ public sealed class CatalogPanel : System.Windows.Controls.Border
         var root = new Grid();
         root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
-        root.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(204) });
+        root.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(184) });
         root.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
 
-        _title = new TextBlock { FontSize = 15, FontWeight = FontWeights.SemiBold, Margin = new Thickness(6, 2, 0, 12), VerticalAlignment = VerticalAlignment.Center };
+        _title = new TextBlock { FontSize = 15, FontWeight = FontWeights.SemiBold, Margin = new Thickness(6, 0, 0, 8), VerticalAlignment = VerticalAlignment.Center };
         _title.SetResourceReference(TextBlock.ForegroundProperty, "TextPrimaryBrush");
         Grid.SetColumnSpan(_title, 2);
         root.Children.Add(_title);
@@ -150,7 +150,7 @@ public sealed class CatalogPanel : System.Windows.Controls.Border
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        row.Children.Add(GridPicker.BuildTile(category.Kind, null, null, category.Color, 26));
+        row.Children.Add(GridPicker.BuildTile(category.Kind, null, null, category.Color, 22));
 
         var name = new TextBlock
         {
@@ -169,7 +169,7 @@ public sealed class CatalogPanel : System.Windows.Controls.Border
         var idle = on ? new SolidColorBrush(ThemeManager.WithAlpha(category.Color, 0x26)) : Brushes.Transparent;
         var host = new System.Windows.Controls.Border
         {
-            Padding = new Thickness(6, 5, 10, 5), Margin = new Thickness(0, 0, 0, 2), CornerRadius = new CornerRadius(9),
+            Padding = new Thickness(5, 3, 9, 3), Margin = new Thickness(0, 0, 0, 1), CornerRadius = new CornerRadius(9),
             Background = idle, Cursor = Cursors.Hand, Child = row,
         };
         host.MouseEnter += (_, _) => { if (!on) host.SetResourceReference(BackgroundProperty, "InputBgBrush"); };
@@ -229,19 +229,19 @@ public sealed class CatalogPanel : System.Windows.Controls.Border
         var row = new Grid();
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        var icon = GridPicker.BuildTile(item.Kind, item.Glyph, null, item.Color, 44);
+        var icon = GridPicker.BuildTile(item.Kind, item.Glyph, null, item.Color, 34);
         row.Children.Add(icon);
 
-        var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0) };
-        var name = new TextBlock { Text = item.Title, FontSize = 13, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis };
+        var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 0, 0) };
+        var name = new TextBlock { Text = item.Title, FontSize = 12.5, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis };
         if (on) name.Foreground = new SolidColorBrush(item.Color);
         else name.SetResourceReference(TextBlock.ForegroundProperty, "TextPrimaryBrush");
         text.Children.Add(name);
         if (!string.IsNullOrWhiteSpace(item.Description))
         {
-            var sub = UiKit.MutedText(item.Description, 11.5);
+            var sub = UiKit.MutedText(item.Description, 11);
             sub.TextTrimming = TextTrimming.CharacterEllipsis;
-            sub.Margin = new Thickness(0, 2, 0, 0);
+            sub.Margin = new Thickness(0, 1, 0, 0);
             text.Children.Add(sub);
         }
         Grid.SetColumn(text, 1);
@@ -249,7 +249,7 @@ public sealed class CatalogPanel : System.Windows.Controls.Border
 
         var tile = new System.Windows.Controls.Border
         {
-            Margin = new Thickness(3), Padding = new Thickness(9, 8, 10, 8), CornerRadius = new CornerRadius(12),
+            Margin = new Thickness(2), Padding = new Thickness(7, 5, 8, 5), CornerRadius = new CornerRadius(10),
             BorderThickness = new Thickness(1), Cursor = Cursors.Hand, Child = row,
             ToolTip = string.IsNullOrWhiteSpace(item.Description) ? item.Title : $"{item.Title}: {item.Description}",
         };

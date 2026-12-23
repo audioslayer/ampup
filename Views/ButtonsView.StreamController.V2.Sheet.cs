@@ -18,11 +18,13 @@ namespace AmpUp.Views;
 ///   - Space tabs, "New Space" and page controls on top,
 ///   - the wiring sheet (every control labelled with what it does) or the Space map,
 ///   - a command bar below, with a search box and the full action list,
-///   - the settings panel, which slides in over the right side when a control is clicked.
+///   - the settings panel, which slides in over the right side from Change look or Settings.
 /// </summary>
 public partial class ButtonsView
 {
-    private const double V2SidePanelWidth = 404;
+    private const double V2PanelScale = 0.9;
+    private const double V2SidePanelWidth = 404 * V2PanelScale;
+    private const double V2SheetMaxScale = 0.9; // the drawing doesn't grow past this in a big window
     private const double V2ShrinkMinWidth = 1000; // below this the panel covers the sheet instead of shrinking it
     private static readonly Color V2SelectColor = Color.FromRgb(0xFF, 0xC9, 0x4D);
 
@@ -35,7 +37,6 @@ public partial class ButtonsView
     private Border? _v2SidePanel;
     private TextBlock? _v2SidePanelTag;
     private bool _v2SidePanelOpen;
-    private DispatcherTimer? _v2OpenPanelTimer;
     private CatalogPanel? _v2Catalog;
     private V2CatalogMode _v2CatalogMode;
     private WrapPanel? _v2SpaceTabs;
@@ -45,7 +46,7 @@ public partial class ButtonsView
     private TextBlock? _v2BarLead, _v2BarCurrent, _v2BarPlaceholder, _v2BarAllText;
     private TextBox? _v2BarSearch;
     private StackPanel? _v2BarGestures;
-    private Border? _v2BarLook;
+    private Border? _v2BarLook, _v2BarSettings;
     private SegmentedControl? _v2ViewSwitch;
     private bool _v2MapView;
 
@@ -114,7 +115,6 @@ public partial class ButtonsView
         };
         _v2Root.Unloaded += (_, _) =>
         {
-            _v2OpenPanelTimer?.Stop();
             if (page != null) page.SizeChanged -= onPageSize;
             page = null;
         };
@@ -131,7 +131,7 @@ public partial class ButtonsView
     private void UpdateV2StageSize()
     {
         if (_v2Stage == null || _v2Root == null || _v2Root.ActualWidth < 1) return;
-        double natural = _v2Root.ActualWidth * BpCanvasH / BpCanvasW;
+        double natural = Math.Min(_v2Root.ActualWidth * BpCanvasH / BpCanvasW, BpCanvasH * V2SheetMaxScale + 2);
         double room = double.PositiveInfinity;
         if (FindV2PageScroller() is { ActualHeight: > 0 } page)
             room = page.ActualHeight - PageHeaderHost.ActualHeight - StreamControllerPanel.Margin.Top
@@ -162,7 +162,7 @@ public partial class ButtonsView
 
     private Grid BuildV2TopRow()
     {
-        var row = new Grid { Margin = new Thickness(0, 0, 0, 10) };
+        var row = new Grid { Margin = new Thickness(0, 0, 0, 6) };
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         _v2SpaceTabs = new WrapPanel { VerticalAlignment = VerticalAlignment.Center };
@@ -192,7 +192,7 @@ public partial class ButtonsView
         var plus = UiKit.Icon(MaterialIconKind.Plus, 15, "AccentBrush");
         var text = new TextBlock { Text = "New Space", FontSize = 12.5, Margin = new Thickness(6, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
         text.SetResourceReference(TextBlock.ForegroundProperty, "AccentBrush");
-        var content = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(11, 6, 13, 6) };
+        var content = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(10, 4, 11, 4) };
         content.Children.Add(plus);
         content.Children.Add(text);
         var outline = new Rectangle
@@ -232,7 +232,7 @@ public partial class ButtonsView
 
         var tab = new Border
         {
-            Padding = new Thickness(11, 6, 13, 6), Margin = new Thickness(0, 0, 6, 4), CornerRadius = new CornerRadius(9),
+            Padding = new Thickness(10, 4, 11, 4), Margin = new Thickness(0, 0, 5, 4), CornerRadius = new CornerRadius(9),
             BorderThickness = new Thickness(1), Cursor = Cursors.Hand, Child = content,
         };
         if (folder != null)
@@ -328,7 +328,7 @@ public partial class ButtonsView
 
         var panel = new Border
         {
-            Width = V2SidePanelWidth, HorizontalAlignment = HorizontalAlignment.Right, CornerRadius = new CornerRadius(16),
+            Width = V2SidePanelWidth / V2PanelScale, LayoutTransform = new ScaleTransform(V2PanelScale, V2PanelScale), HorizontalAlignment = HorizontalAlignment.Right, CornerRadius = new CornerRadius(16),
             BorderThickness = new Thickness(1), Child = body, Visibility = Visibility.Collapsed,
             RenderTransform = new TranslateTransform(),
         };
@@ -338,25 +338,24 @@ public partial class ButtonsView
         return panel;
     }
 
-    /// <summary>
-    /// Show the settings of the selected control. Opening moves the sheet, so a key that also
-    /// reacts to a double-click waits until the second click can no longer come.
-    /// </summary>
-    private void OpenV2SidePanel(bool waitForDoubleClick = false)
+    /// <summary>Bar buttons: show the panel on a tab (0 = look, 2 = action settings), or close it when that tab is already showing.</summary>
+    private void ToggleV2SidePanel(int tab)
     {
-        _v2OpenPanelTimer?.Stop();
-        if (_v2SidePanelOpen || _v2SidePanel == null) return;
-        if (waitForDoubleClick)
+        CloseV2Catalog();
+        if (_v2SidePanelOpen && _v2RightTabIndex == tab)
         {
-            if (_v2OpenPanelTimer == null)
-            {
-                _v2OpenPanelTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(NativeMethods.GetDoubleClickTime()) };
-                _v2OpenPanelTimer.Tick += (_, _) => OpenV2SidePanel();
-            }
-            _v2OpenPanelTimer.Start();
+            CloseV2SidePanel();
             return;
         }
+        _v2RightTabIndex = tab;
+        ApplyV2RightTabSelection();
+        OpenV2SidePanel();
+    }
 
+    /// <summary>Slide the settings of the selected control in. Only the bar buttons do this; selecting a control doesn't.</summary>
+    private void OpenV2SidePanel()
+    {
+        if (_v2SidePanelOpen || _v2SidePanel == null) return;
         _v2SidePanelOpen = true;
         _v2SidePanel.Visibility = Visibility.Visible;
         var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
@@ -368,7 +367,6 @@ public partial class ButtonsView
 
     private void CloseV2SidePanel()
     {
-        _v2OpenPanelTimer?.Stop();
         if (!_v2SidePanelOpen || _v2SidePanel == null) return;
         Keyboard.ClearFocus(); // commits a text box that saves on LostFocus
         _v2SidePanelOpen = false;
@@ -387,17 +385,17 @@ public partial class ButtonsView
     private Border BuildV2CommandBar()
     {
         var row = new Grid();
-        foreach (var width in new[] { GridLength.Auto, GridLength.Auto, GridLength.Auto, new GridLength(1, GridUnitType.Star), GridLength.Auto, GridLength.Auto })
+        foreach (var width in new[] { GridLength.Auto, GridLength.Auto, GridLength.Auto, new GridLength(1, GridUnitType.Star), GridLength.Auto, GridLength.Auto, GridLength.Auto })
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = width });
 
         _v2BarIcon = new ContentControl { Focusable = false, VerticalAlignment = VerticalAlignment.Center };
         row.Children.Add(_v2BarIcon);
 
-        var names = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 16, 0), MaxWidth = 230 };
-        _v2BarLead = UiKit.MutedText("", 11.5);
+        var names = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 14, 0), MaxWidth = 230 };
+        _v2BarLead = UiKit.MutedText("", 11);
         _v2BarLead.Margin = new Thickness(0);
         names.Children.Add(_v2BarLead);
-        _v2BarCurrent = new TextBlock { FontSize = 14, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis };
+        _v2BarCurrent = new TextBlock { FontSize = 13, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis };
         _v2BarCurrent.SetResourceReference(TextBlock.ForegroundProperty, "TextPrimaryBrush");
         names.Children.Add(_v2BarCurrent);
         Grid.SetColumn(names, 1);
@@ -432,7 +430,7 @@ public partial class ButtonsView
         searchRow.Children.Add(_v2BarSearch);
         var searchHost = new Border
         {
-            Height = 38, CornerRadius = new CornerRadius(10), BorderThickness = new Thickness(1), Padding = new Thickness(11, 0, 11, 0),
+            Height = 32, CornerRadius = new CornerRadius(9), BorderThickness = new Thickness(1), Padding = new Thickness(11, 0, 11, 0),
             Child = searchRow, Cursor = Cursors.IBeam, Background = Brushes.Transparent,
         };
         searchHost.SetResourceReference(Border.BackgroundProperty, "InputBgBrush");
@@ -457,30 +455,30 @@ public partial class ButtonsView
         Grid.SetColumn(searchHost, 3);
         row.Children.Add(searchHost);
 
-        _v2BarLook = BuildV2BarButton(MaterialIconKind.PaletteOutline, "Change look", filled: false, () =>
-        {
-            CloseV2Catalog();
-            _v2RightTabIndex = 0;
-            ApplyV2RightTabSelection();
-            OpenV2SidePanel();
-        }, out _);
-        _v2BarLook.Margin = new Thickness(10, 0, 0, 0);
+        _v2BarLook = BuildV2BarButton(MaterialIconKind.PaletteOutline, "Change look", filled: false, () => ToggleV2SidePanel(0), out _);
+        _v2BarLook.Margin = new Thickness(8, 0, 0, 0);
         _v2BarLook.ToolTip = "Icon, text, colors and what the key shows";
         Grid.SetColumn(_v2BarLook, 4);
         row.Children.Add(_v2BarLook);
+
+        _v2BarSettings = BuildV2BarButton(MaterialIconKind.TuneVariant, "Settings", filled: false, () => ToggleV2SidePanel(2), out _);
+        _v2BarSettings.Margin = new Thickness(8, 0, 0, 0);
+        _v2BarSettings.ToolTip = "Details of the action, like which app, device or keys";
+        Grid.SetColumn(_v2BarSettings, 5);
+        row.Children.Add(_v2BarSettings);
 
         var all = BuildV2BarButton(MaterialIconKind.ViewGridOutline, "All actions", filled: true, () =>
         {
             if (_v2Catalog?.Visibility == Visibility.Visible && _v2CatalogMode != V2CatalogMode.NewSpace) CloseV2Catalog();
             else OpenV2SelectionCatalog();
         }, out _v2BarAllText);
-        all.Margin = new Thickness(10, 0, 0, 0);
-        Grid.SetColumn(all, 5);
+        all.Margin = new Thickness(8, 0, 0, 0);
+        Grid.SetColumn(all, 6);
         row.Children.Add(all);
 
         var bar = new Border
         {
-            Margin = new Thickness(0, 10, 0, 0), Padding = new Thickness(14, 10, 12, 10), CornerRadius = new CornerRadius(14),
+            Margin = new Thickness(0, 8, 0, 0), Padding = new Thickness(10, 6, 8, 6), CornerRadius = new CornerRadius(12),
             BorderThickness = new Thickness(1), Child = row,
         };
         bar.SetResourceReference(Border.BackgroundProperty, "CardBgBrush");
@@ -490,11 +488,11 @@ public partial class ButtonsView
 
     private static Border BuildV2BarButton(MaterialIconKind kind, string label, bool filled, Action onClick, out TextBlock text)
     {
-        var icon = new MaterialIcon { Kind = kind, Width = 17, Height = 17, VerticalAlignment = VerticalAlignment.Center };
-        text = new TextBlock { Text = label, FontSize = 13, FontWeight = FontWeights.SemiBold, Margin = new Thickness(7, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+        var icon = new MaterialIcon { Kind = kind, Width = 15, Height = 15, VerticalAlignment = VerticalAlignment.Center };
+        text = new TextBlock { Text = label, FontSize = 12.5, FontWeight = FontWeights.SemiBold, Margin = new Thickness(6, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
         var button = new Border
         {
-            Height = filled ? 38 : 34, Padding = new Thickness(13, 0, 15, 0), CornerRadius = new CornerRadius(10), BorderThickness = new Thickness(filled ? 0 : 1),
+            Height = 32, Padding = new Thickness(11, 0, 12, 0), CornerRadius = new CornerRadius(9), BorderThickness = new Thickness(filled ? 0 : 1),
             Cursor = Cursors.Hand, VerticalAlignment = VerticalAlignment.Center,
         };
         if (filled)
@@ -578,7 +576,7 @@ public partial class ButtonsView
             _v2BarCurrent.Text = kind == null ? "Do nothing yet" : V2ActionText(button, _v2Gesture);
         }
         _v2BarCurrent.ToolTip = _v2BarCurrent.Text;
-        _v2BarIcon.Content = GridPicker.BuildTile(kind ?? MaterialIconKind.Plus, null, null, kind == null ? Color.FromRgb(0x8A, 0x96, 0xA3) : color, 40);
+        _v2BarIcon.Content = GridPicker.BuildTile(kind ?? MaterialIconKind.Plus, null, null, kind == null ? Color.FromRgb(0x8A, 0x96, 0xA3) : color, 32);
 
         if (_v2BarPlaceholder != null) _v2BarPlaceholder.Text = turn ? "Type what to control, like \u201Cdiscord\u201D" : "Type what you want, like \u201Cmute discord\u201D";
         if (_v2BarAllText != null) _v2BarAllText.Text = turn ? "All controls" : "All actions";
@@ -627,7 +625,6 @@ public partial class ButtonsView
             e.Handled = true;
             CloseV2Catalog();
             onClick();
-            OpenV2SidePanel();
         };
         _v2BarGestures!.Children.Add(chip);
     }
@@ -842,10 +839,9 @@ public partial class ButtonsView
                 ChooseV2Action(item.Value);
                 break;
         }
-        // The new action's own settings (which app, which device…) are in the panel.
+        // An open panel switches to the new action's own settings (which app, which device).
         _v2RightTabIndex = 2;
         ApplyV2RightTabSelection();
-        OpenV2SidePanel();
     }
 
     private void ChooseV2KnobTarget(string target)
