@@ -159,6 +159,7 @@ public class ButtonGestureEngine : IDisposable
                         DeviceId = btn.HoldDeviceId,
                         DeviceIds = btn.HoldDeviceIds,
                         MacroKeys = btn.HoldMacroKeys,
+                        TextSnippet = btn.TextSnippet, // one text per button, shared by its gestures
                         ProfileName = btn.HoldProfileName,
                         ProfileNames = btn.HoldProfileNames,
                         PowerAction = btn.HoldPowerAction,
@@ -213,6 +214,7 @@ public class ButtonGestureEngine : IDisposable
                             DeviceId = btn.DoublePressDeviceId,
                             DeviceIds = btn.DoublePressDeviceIds,
                             MacroKeys = btn.DoublePressMacroKeys,
+                            TextSnippet = btn.TextSnippet,
                             ProfileName = btn.DoublePressProfileName,
                             ProfileNames = btn.DoublePressProfileNames,
                             PowerAction = btn.DoublePressPowerAction,

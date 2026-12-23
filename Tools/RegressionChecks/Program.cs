@@ -803,4 +803,18 @@ using (var obsRgb = new RgbController())
     Thread.Sleep(50);
     Check(true, "HALightSync wakes on Submit and disposes cleanly without background polling");
 }
+{
+    using var gestures = new ButtonGestureEngine();
+    var typed = new System.Collections.Concurrent.ConcurrentDictionary<string, string>();
+    gestures.OnGestureAction += (_, gesture, action, b) => typed[gesture] = action + ":" + b.TextSnippet;
+    var typing = new AppConfig();
+    typing.Buttons.Clear();
+    typing.Buttons.Add(new ButtonConfig { Idx = 0, Action = "type_text", DoublePressAction = "type_text", HoldAction = "type_text", TextSnippet = "hello" });
+    void Press(int ms) { gestures.HandleDown(0, typing); Thread.Sleep(ms); gestures.HandleUp(0, typing); }
+    Press(30); Thread.Sleep(600);
+    Press(30); Thread.Sleep(60); Press(30); Thread.Sleep(600);
+    Press(800); Thread.Sleep(100);
+    foreach (var gesture in new[] { "tap", "double", "hold" })
+        Check(typed.TryGetValue(gesture, out var got) && got == "type_text:hello", $"Type text gets its text on {gesture}");
+}
 Console.WriteLine($"{passed} regression checks passed.");

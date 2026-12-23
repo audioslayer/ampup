@@ -928,8 +928,6 @@ public partial class ButtonsView
         string current = TuCombo(_tuButton, _tuGesture).SelectedValue;
         foreach (var i in TuCombo(_tuButton, _tuGesture).GetCatalog())
         {
-            // ButtonGestureEngine only passes the text on for a tap.
-            if (i.Value == "type_text" && _tuGesture != V2Gesture.Tap && current != "type_text") continue;
             // Which Space to open is only set on the N3 itself.
             if (i.Value == "open_folder" && current != "open_folder") continue;
             if (i.Value == "group_toggle" && _config!.Groups.Any(g => !string.IsNullOrWhiteSpace(g.Name)))
