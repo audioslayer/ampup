@@ -666,9 +666,9 @@ public partial class ButtonsView
                 callout.Tag.Text = ctl.Name.ToUpperInvariant();
                 var extras = new List<string>();
                 if (button != null && !string.IsNullOrWhiteSpace(button.DoublePressAction) && button.DoublePressAction != "none")
-                    extras.Add("Double: " + V2ActionText(button, V2Gesture.Double));
+                    extras.Add("Double: " + V2LabelText(button, V2Gesture.Double));
                 if (button != null && !string.IsNullOrWhiteSpace(button.HoldAction) && button.HoldAction != "none")
-                    extras.Add("Hold: " + V2ActionText(button, V2Gesture.Hold));
+                    extras.Add("Hold: " + V2LabelText(button, V2Gesture.Hold));
                 MaterialIconKind? kind;
                 Color color;
                 if (ctl.EncoderIdx >= 0)
@@ -677,7 +677,7 @@ public partial class ButtonsView
                     (kind, color) = V2TargetLook(target);
                     callout.Title.Text = kind == null ? "Not set" : V2TargetTitle(target);
                     if (button != null && !string.IsNullOrWhiteSpace(button.Action) && button.Action != "none")
-                        extras.Insert(0, "Press: " + V2ActionText(button, V2Gesture.Tap));
+                        extras.Insert(0, "Press: " + V2LabelText(button, V2Gesture.Tap));
                     // Stepping through Spaces or pages has no level to show.
                     ctl.ShowsLevel = kind != null && target is not ("sc_space_cycle" or "sc_page_cycle");
                     callout.Extra = string.Join(" \u00B7 ", extras);
@@ -689,11 +689,13 @@ public partial class ButtonsView
                     string does = V2ActionText(button, V2Gesture.Tap);
                     bool named = !string.IsNullOrWhiteSpace(button?.Label);
                     callout.Title.Text = named ? button!.Label : kind == null ? "Not set" : does;
-                    if (named) extras.Insert(0, does);
+                    string label = V2LabelText(button, V2Gesture.Tap);
+                    if (named || label != does) extras.Insert(0, label);
                     callout.Detail.Text = extras.Count > 0 ? string.Join(" \u00B7 ", extras) : kind == null ? "Click to choose" : "When tapped";
                 }
                 callout.Art.Content = GridPicker.BuildTile(kind ?? MaterialIconKind.Plus, null, null, kind == null ? BpLine(0xFF) : color, 38);
                 callout.Art.Opacity = kind == null ? 0.5 : 1;
+                PaintBlueprintDetail(callout, Enum.GetValues<V2Gesture>().Any(g => V2MissingSetup(button, g) != null));
             }
             else
             {
@@ -705,6 +707,7 @@ public partial class ButtonsView
                     callout.Detail.Text = "Goes Home";
                     callout.Art.Content = GridPicker.BuildTile(MaterialIconKind.ArrowLeft, null, null, ThemeManager.Accent, 38);
                     callout.Art.Opacity = 1;
+                    PaintBlueprintDetail(callout, false);
                     PaintBlueprintCallout(callout);
                     continue;
                 }
@@ -722,14 +725,23 @@ public partial class ButtonsView
                 string title = key?.Title?.Replace("\r", "").Replace('\n', ' ').Trim() ?? "";
                 if (title.Length == 0) title = shows;
                 string does = V2ActionText(button, V2Gesture.Tap);
+                string label = V2LabelText(button, V2Gesture.Tap);
                 callout.Title.Text = title.Length > 0 ? title : kind != null ? does : "Empty";
-                callout.Detail.Text = kind != null ? (callout.Title.Text == does ? "When pressed" : does) : title.Length > 0 ? "Nothing when pressed" : "Click to choose";
+                PaintBlueprintDetail(callout, V2MissingSetup(button, V2Gesture.Tap) != null);
+                callout.Detail.Text = kind != null ? (label != does ? label : callout.Title.Text == does ? "When pressed" : does) : title.Length > 0 ? "Nothing when pressed" : "Click to choose";
                 callout.Art.Content = GridPicker.BuildTile(kind ?? MaterialIconKind.Plus, null, null, kind == null ? BpLine(0xFF) : color, 38);
                 callout.Art.Opacity = kind == null ? 0.5 : 1;
             }
             callout.Card.ToolTip = $"{callout.Title.Text}\n{callout.Detail.Text}";
             PaintBlueprintCallout(callout);
         }
+    }
+
+    /// <summary>Orange while the action still needs something, like keys that were never recorded.</summary>
+    private static void PaintBlueprintDetail(V2Callout callout, bool unfinished)
+    {
+        if (unfinished) callout.Detail.Foreground = new SolidColorBrush(V2MissingColor);
+        else callout.Detail.SetResourceReference(TextBlock.ForegroundProperty, "TextSecBrush");
     }
 
     private static void UpdateBlueprintCalloutLevel(V2Callout callout)

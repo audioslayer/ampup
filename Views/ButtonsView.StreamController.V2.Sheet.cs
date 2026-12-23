@@ -47,7 +47,8 @@ public partial class ButtonsView
     private TextBlock? _v2BarLead, _v2BarCurrent, _v2BarPlaceholder, _v2BarAllText;
     private TextBox? _v2BarSearch;
     private StackPanel? _v2BarGestures;
-    private Border? _v2BarLook, _v2BarSettings;
+    private Border? _v2BarLook, _v2BarSettings, _v2BarSetup, _v2BarKeys;
+    private TextBlock? _v2BarSetupText;
     private SegmentedControl? _v2ViewSwitch;
     private bool _v2MapView;
 
@@ -405,7 +406,7 @@ public partial class ButtonsView
     private Border BuildV2CommandBar()
     {
         var row = new Grid();
-        foreach (var width in new[] { GridLength.Auto, GridLength.Auto, GridLength.Auto, new GridLength(1, GridUnitType.Star), GridLength.Auto, GridLength.Auto, GridLength.Auto })
+        foreach (var width in new[] { GridLength.Auto, GridLength.Auto, GridLength.Auto, new GridLength(1, GridUnitType.Star), GridLength.Auto, GridLength.Auto, GridLength.Auto, GridLength.Auto })
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = width });
 
         _v2BarIcon = new ContentControl { Focusable = false, VerticalAlignment = VerticalAlignment.Center };
@@ -475,16 +476,30 @@ public partial class ButtonsView
         Grid.SetColumn(searchHost, 3);
         row.Children.Add(searchHost);
 
+        // The next step for an action that can't do anything yet: record its keys, choose its app…
+        _v2BarSetup = BuildV2BarButton(MaterialIconKind.AlertCircleOutline, "", filled: true, StartV2Setup, out _v2BarSetupText);
+        _v2BarSetup.Background = new SolidColorBrush(V2MissingColor);
+        _v2BarSetupText.Foreground = new SolidColorBrush(Color.FromRgb(0x1A, 0x10, 0x08));
+        ((MaterialIcon)((StackPanel)_v2BarSetup.Child).Children[0]).Foreground = _v2BarSetupText.Foreground;
+        _v2BarSetup.Margin = new Thickness(8, 0, 0, 0);
+        _v2BarSetup.ToolTip = "This action doesn't do anything until you set this";
+        Grid.SetColumn(_v2BarSetup, 4);
+        row.Children.Add(_v2BarSetup);
+        _v2BarKeys = BuildV2BarButton(MaterialIconKind.KeyboardOutline, "Change keys", filled: false, StartV2Setup, out _);
+        _v2BarKeys.Margin = new Thickness(8, 0, 0, 0);
+        Grid.SetColumn(_v2BarKeys, 4);
+        row.Children.Add(_v2BarKeys);
+
         _v2BarLook = BuildV2BarButton(MaterialIconKind.PaletteOutline, "Change look", filled: false, () => ToggleV2SidePanel(0), out _);
         _v2BarLook.Margin = new Thickness(8, 0, 0, 0);
         _v2BarLook.ToolTip = "Icon, text, colors and what the key shows";
-        Grid.SetColumn(_v2BarLook, 4);
+        Grid.SetColumn(_v2BarLook, 5);
         row.Children.Add(_v2BarLook);
 
         _v2BarSettings = BuildV2BarButton(MaterialIconKind.TuneVariant, "Settings", filled: false, () => ToggleV2SidePanel(2), out _);
         _v2BarSettings.Margin = new Thickness(8, 0, 0, 0);
         _v2BarSettings.ToolTip = "Details of the action, like which app, device or keys";
-        Grid.SetColumn(_v2BarSettings, 5);
+        Grid.SetColumn(_v2BarSettings, 6);
         row.Children.Add(_v2BarSettings);
 
         var all = BuildV2BarButton(MaterialIconKind.ViewGridOutline, "All actions", filled: true, () =>
@@ -493,7 +508,7 @@ public partial class ButtonsView
             else OpenV2SelectionCatalog();
         }, out _v2BarAllText);
         all.Margin = new Thickness(8, 0, 0, 0);
-        Grid.SetColumn(all, 6);
+        Grid.SetColumn(all, 7);
         row.Children.Add(all);
 
         var bar = new Border
@@ -602,6 +617,17 @@ public partial class ButtonsView
         if (_v2BarAllText != null) _v2BarAllText.Text = turn ? "All controls" : "All actions";
         if (_v2BarLook != null) _v2BarLook.Visibility = _v2SelectionKind == V2SelectionKind.LcdKey ? Visibility.Visible : Visibility.Collapsed;
 
+        var selected = turn ? null : V2SelectedButton();
+        var missing = V2MissingSetup(selected, _v2Gesture);
+        bool keys = selected != null && GetGestureAction(selected) is "macro" or "macro_hold";
+        if (_v2BarSetup != null) _v2BarSetup.Visibility = missing != null ? Visibility.Visible : Visibility.Collapsed;
+        if (_v2BarSetupText != null) _v2BarSetupText.Text = missing?.Do ?? "";
+        if (_v2BarKeys != null)
+        {
+            _v2BarKeys.Visibility = keys && missing == null ? Visibility.Visible : Visibility.Collapsed;
+            _v2BarKeys.ToolTip = keys ? V2KeysText(GetGestureMacroKeys(selected!)) : null;
+        }
+
         _v2BarGestures.Children.Clear();
         if (SelectionSupportsGestures())
         {
@@ -664,6 +690,83 @@ public partial class ButtonsView
             _v2GestureBar.Visibility = SelectionSupportsGestures() && !V2EditsKnobTurn ? Visibility.Visible : Visibility.Collapsed;
         if (_v2GestureTabs.TryGetValue(V2Gesture.Tap, out var tap) && tap.Child is TextBlock label)
             label.Text = _v2SelectionKind == V2SelectionKind.EncoderPress ? "PRESS" : "TAP";
+    }
+
+    // ── Unfinished actions ────────────────────────────────────────────
+
+    private static readonly Color V2MissingColor = Color.FromRgb(0xFF, 0x9E, 0x55);
+
+    /// <summary>What an action still needs before it can do anything (label text, button text), or null when it's ready.</summary>
+    private static (string Says, string Do)? V2MissingSetup(ButtonConfig? b, V2Gesture gesture)
+    {
+        if (b == null) return null;
+        var (action, path, macro, device, profile) = gesture switch
+        {
+            V2Gesture.Double => (b.DoublePressAction, b.DoublePressPath, b.DoublePressMacroKeys, b.DoublePressDeviceId, b.DoublePressProfileName),
+            V2Gesture.Hold => (b.HoldAction, b.HoldPath, b.HoldMacroKeys, b.HoldDeviceId, b.HoldProfileName),
+            _ => (b.Action, b.Path, b.MacroKeys, b.DeviceId, b.ProfileName),
+        };
+        static bool No(string? s) => string.IsNullOrWhiteSpace(s);
+        return action switch
+        {
+            "macro" or "macro_hold" when No(macro) => ("No keys recorded yet", "Record keys"),
+            "launch_exe" or "close_program" or "mute_program" when No(path) => ("No app chosen yet", "Choose app"),
+            "open_url" when No(path) => ("No address yet", "Add address"),
+            "type_text" when No(b.TextSnippet) => ("No text yet", "Write text"),
+            "select_output" or "select_input" or "mute_device" or "mute_input_device" when No(device) => ("No device chosen yet", "Choose device"),
+            "switch_profile" when No(profile) && No(b.ProfileName) => ("No profile chosen yet", "Choose profile"),
+            "group_toggle" when No(path) => ("No group chosen yet", "Choose group"),
+            "room_effect" or "signalrgb_effect" when No(path) => ("No effect chosen yet", "Choose effect"),
+            "govee_toggle" or "govee_color" when No(path) => ("No light chosen yet", "Choose light"),
+            "ha_toggle" or "ha_scene" or "ha_color" or "ha_color_temp" or "ha_service" when No(path) => ("Nothing chosen yet", "Choose device"),
+            "obs_scene" when No(path) => ("No scene chosen yet", "Choose scene"),
+            "obs_mute" or "obs_source_toggle" or "obs_filter_toggle" when No(path) => ("No source chosen yet", "Choose source"),
+            "vm_mute_strip" or "vm_mute_bus" when No(path) => ("No channel chosen yet", "Choose channel"),
+            "sc_go_to_page" when No(path) => ("No page chosen yet", "Choose page"),
+            "multi_action" when b.ActionSequence.Count == 0 => ("No steps yet", "Add steps"),
+            "toggle_action" when b.ToggleActionA is null or "" or "none" && b.ToggleActionB is null or "" or "none" => ("No actions chosen yet", "Choose actions"),
+            _ => null,
+        };
+    }
+
+    /// <summary>"ctrl+shift+m wait:500 f13" as "Ctrl+Shift+M, F13".</summary>
+    private static string V2KeysText(string macro) => string.Join(", ", macro
+        .Split(new[] { ' ', '\r', '\n', '\t' }, StringSplitOptions.RemoveEmptyEntries)
+        .Where(step => !step.StartsWith("wait:", StringComparison.OrdinalIgnoreCase))
+        .Select(step => string.Join("+", step.Split('+').Select(k => k.Length == 0 ? k : char.ToUpperInvariant(k[0]) + k[1..]))));
+
+    /// <summary>What a gesture does, for a label: the missing step, the recorded keys, or the action's name.</summary>
+    private string V2LabelText(ButtonConfig? button, V2Gesture gesture)
+    {
+        if (V2MissingSetup(button, gesture) is { } missing) return missing.Says;
+        string? keys = gesture switch
+        {
+            V2Gesture.Double => button?.DoublePressAction is "macro" or "macro_hold" ? button.DoublePressMacroKeys : null,
+            V2Gesture.Hold => button?.HoldAction is "macro" or "macro_hold" ? button.HoldMacroKeys : null,
+            _ => button?.Action is "macro" or "macro_hold" ? button.MacroKeys : null,
+        };
+        return string.IsNullOrWhiteSpace(keys) ? V2ActionText(button, gesture) : "Keys: " + V2KeysText(keys);
+    }
+
+    /// <summary>Keystrokes go straight to the recorder; everything else is set in the panel.</summary>
+    private void StartV2Setup()
+    {
+        CloseV2Catalog();
+        var button = V2SelectedButton();
+        if (button == null || _v2CommandBar == null) return;
+        if (GetGestureAction(button) is not ("macro" or "macro_hold"))
+        {
+            if (!_v2SidePanelOpen || _v2RightTabIndex != 2) ToggleV2SidePanel(2);
+            return;
+        }
+        if (KeyCaptureDialog.Capture(_v2CommandBar, GetGestureMacroKeys(button)) is { } keys) SaveV2Keys(button, keys);
+    }
+
+    private void SaveV2Keys(ButtonConfig button, string keys)
+    {
+        SetGestureMacroKeys(button, keys);
+        LoadStreamControllerConfig(); // also fills the text box the save reads from
+        QueueSave();
     }
 
     // ── Names, icons and colors ───────────────────────────────────────

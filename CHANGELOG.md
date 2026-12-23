@@ -21,6 +21,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   - An empty key takes the icon and name of the action you give it. Keys you styled yourself are left alone.
   - Picking what a knob controls changes the setting that is in effect in the current Space, so it no longer needs an override first.
   - Discord actions have their own icons.
+  - An action that still needs something says so in orange, and the bar shows the next step: **Record keys** for a keystroke, Choose app, Choose device and so on. A recorded keystroke shows its keys on the label.
   - Hover a label or its key, button or knob and both light up, along with the wire between them.
   - The page fills the window and scales with it, and outlines and wires stay sharp at any size.
 - Room **Music Reactive** is rebuilt. It now detects kicks, snares and hats separately and makes the selected room effect dance, instead of only raising and lowering brightness. Pick a style: **Bass Flash** (the whole room flashes on each bass hit and ignores everything else), **Groove** (kicks punch the room, snares ripple outward, hats sparkle) or **Waves** (a dark room with kicks rolling outward). **Multicolor** fills the room with a moving spread of colors, or keep the effect's own colors. Sensitivity sets how hard beats hit and Speed sets how fast everything moves and fades. It adjusts itself to quiet and loud music, lets vocals lead in Groove when there is no kick drum, and relaxes to a calm version of the effect when the music stops.
