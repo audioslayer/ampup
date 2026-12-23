@@ -51,6 +51,12 @@ namespace AmpUp.Controls
             SelectionChanged?.Invoke(this, EventArgs.Empty);
         }
 
+        /// <summary>
+        /// Give each segment the room its label needs instead of equal widths, with slimmer padding.
+        /// For pickers with many options in a narrow panel. Set before adding segments.
+        /// </summary>
+        public bool SizeToText { get; set; }
+
         public int SegmentCount => _segments.Count;
 
         public object? GetTagAt(int index) =>
@@ -89,9 +95,6 @@ namespace AmpUp.Controls
         {
             var info = new SegmentInfo { Tag = tag };
 
-            // Add column
-            _grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-
             // Label
             var textBlock = new TextBlock
             {
@@ -103,6 +106,17 @@ namespace AmpUp.Controls
             };
             info.Label = textBlock;
 
+            // Add column
+            double padX = SizeToText ? 6 : 10;
+            double weight = 1;
+            if (SizeToText)
+            {
+                textBlock.FontWeight = FontWeights.SemiBold; // the selected look is the widest
+                textBlock.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+                weight = textBlock.DesiredSize.Width + 2 * padX + 2;
+            }
+            _grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(weight, GridUnitType.Star) });
+
             // Segment border
             var border = new Border
             {
@@ -110,7 +124,7 @@ namespace AmpUp.Controls
                 BorderBrush = Brushes.Transparent,
                 BorderThickness = new Thickness(1),
                 CornerRadius = new CornerRadius(6),
-                Padding = new Thickness(10, 5, 10, 5),
+                Padding = new Thickness(padX, 5, padX, 5),
                 Cursor = Cursors.Hand,
                 Child = textBlock,
                 SnapsToDevicePixels = true,

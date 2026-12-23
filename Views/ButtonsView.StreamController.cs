@@ -833,6 +833,7 @@ public partial class ButtonsView
         _scHardwarePanel.Children.Add(_scHardwareLayoutLabel);
         _scHardwareLayoutPicker = new SegmentedControl
         {
+            SizeToText = true, // six options in the narrow editor panel
             HorizontalAlignment = HorizontalAlignment.Left,
             Margin = new Thickness(0, 0, 0, 10),
         };

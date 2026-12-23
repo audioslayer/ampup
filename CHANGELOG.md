@@ -22,6 +22,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Fixed
 - iCUE: changing a fan type or count in iCUE is picked up within a few seconds. Before, the new lights stayed dark until AmpUp was restarted.
+- N3 hardware keys: the Layout choices are no longer cut off in the editor.
 - Effect picker: the selected effect stays highlighted on the Favorites tab; before, the highlight vanished when the mouse left the tile.
 - N3: the device drawing had the large knob and the bottom-left knob swapped. Existing knob assignments still work the same; they now show on the right knob (#34).
 - N3 Multi-Action: steps that target a device (Mute Device, Mute Input Device, Mute Mic, Set Output, Set Input) have a device dropdown (#34).

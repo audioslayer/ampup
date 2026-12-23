@@ -294,6 +294,34 @@ var quickAttack = Fill(VuFillMode.Drip, a => a.VuAttackMs = 0);
 var slowAttack = Fill(VuFillMode.Drip, a => a.VuAttackMs = 200);
 Check(quickAttack.Bright > slowAttack.Bright * 1.2f, $"Gravimeter uses the attack time (0 ms: {quickAttack.Bright:F0}, 200 ms: {slowAttack.Bright:F0})");
 
+// N3 hardware key LAYOUT picker: six labels in the narrow editor panel
+{
+    var clipped = new List<string>();
+    var ui = new Thread(() =>
+    {
+        foreach (int selected in Enumerable.Range(0, 6))
+        {
+            var picker = new AmpUp.Controls.SegmentedControl { SizeToText = true };
+            foreach (var name in new[] { "Value Top", "Label Top", "Value Only", "Label Only", "Side", "Gauge" }) picker.AddSegment(name);
+            picker.SelectedIndex = selected;
+            picker.Measure(new System.Windows.Size(400, 40));
+            picker.Arrange(new System.Windows.Rect(0, 0, 400, 40));
+            foreach (System.Windows.Controls.Border segment in ((System.Windows.Controls.Grid)picker.Child).Children)
+            {
+                var label = (System.Windows.Controls.TextBlock)segment.Child;
+                double room = segment.ActualWidth - segment.Padding.Left - segment.Padding.Right - 2;
+                var free = new System.Windows.Controls.TextBlock { Text = label.Text, FontSize = label.FontSize, FontWeight = label.FontWeight };
+                free.Measure(new System.Windows.Size(1000, 100));
+                if (free.DesiredSize.Width > room + 0.1) clipped.Add($"{label.Text} needs {free.DesiredSize.Width:F1}, has {room:F1}");
+            }
+        }
+    });
+    ui.SetApartmentState(ApartmentState.STA);
+    ui.Start();
+    ui.Join();
+    Check(clipped.Count == 0, "Hardware key layout picker shows every label in full " + string.Join("; ", clipped));
+}
+
 // The named choices on the Room page
 var sameLook = new List<string>();
 foreach (var mode in Enum.GetValues<VuFillMode>())
