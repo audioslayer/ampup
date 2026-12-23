@@ -15,9 +15,10 @@ namespace AmpUp.Views;
 
 /// <summary>
 /// The N3 Buttons page around the blueprint drawing:
-///   - Space tabs, "New Space" and page controls on top,
-///   - the wiring sheet (every control labelled with what it does) or the Space map,
+///   - the Space's name and page controls on top,
+///   - the device (every control labelled with what it does) or the Space map,
 ///   - a command bar below, with a search box and the full action list,
+///   - a dock with every Space as a miniature of its keys, and "New Space",
 ///   - the settings panel, which slides in over the right side from Change look or Settings.
 /// </summary>
 public partial class ButtonsView
@@ -40,7 +41,11 @@ public partial class ButtonsView
     private bool _v2SidePanelOpen;
     private CatalogPanel? _v2Catalog;
     private V2CatalogMode _v2CatalogMode;
-    private WrapPanel? _v2SpaceTabs;
+    private StackPanel? _v2SpaceDock;
+    private ScrollViewer? _v2Dock;
+    private bool _v2DockCompact; // names only, when the window is short
+    private MaterialIcon? _v2SpaceIcon;
+    private TextBlock? _v2SpaceTitle;
     private Grid? _v2TopRow;
     private Border? _v2CommandBar;
     private ContentControl? _v2BarIcon;
@@ -62,10 +67,10 @@ public partial class ButtonsView
     private FrameworkElement BuildV2ViewSwitch()
     {
         _v2ViewSwitch = new SegmentedControl { AccentColor = ThemeManager.Accent, MinWidth = 190 };
-        _v2ViewSwitch.AddSegment("Sheet", false);
+        _v2ViewSwitch.AddSegment("Device", false);
         _v2ViewSwitch.AddSegment("Map", true);
         _v2ViewSwitch.SelectedIndex = 0;
-        _v2ViewSwitch.ToolTip = "Sheet shows one Space. Map shows every Space and which keys open it.";
+        _v2ViewSwitch.ToolTip = "Device shows one Space. Map shows every Space and which keys open it.";
         _v2ViewSwitch.SelectionChanged += (_, _) => SetV2MapView(_v2ViewSwitch.SelectedTag is true);
         return _v2ViewSwitch;
     }
@@ -74,6 +79,7 @@ public partial class ButtonsView
     private void ComposeV2Page(FrameworkElement editor)
     {
         if (_v2Root == null) return;
+        _v2Root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         _v2Root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         _v2Root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         _v2Root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
@@ -100,6 +106,21 @@ public partial class ButtonsView
         _v2CommandBar.LayoutTransform = _v2UiScale;
         Grid.SetRow(_v2CommandBar, 2);
         _v2Root.Children.Add(_v2CommandBar);
+
+        _v2SpaceDock = new StackPanel { Orientation = Orientation.Horizontal };
+        _v2Dock = new ScrollViewer
+        {
+            Content = _v2SpaceDock, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled,
+            Focusable = false, Margin = new Thickness(0, 8, 0, 0), LayoutTransform = _v2UiScale,
+        };
+        _v2Dock.PreviewMouseWheel += (_, e) =>
+        {
+            if (_v2Dock.ScrollableWidth < 1) return;
+            _v2Dock.ScrollToHorizontalOffset(_v2Dock.HorizontalOffset - e.Delta);
+            e.Handled = true;
+        };
+        Grid.SetRow(_v2Dock, 3);
+        _v2Root.Children.Add(_v2Dock);
 
         _v2Root.SizeChanged += (_, _) => UpdateV2StageSize();
         _v2Root.PreviewKeyDown += (_, e) =>
@@ -145,9 +166,15 @@ public partial class ButtonsView
                 _v2UiScale.ScaleX = _v2UiScale.ScaleY = ui;
                 _v2PanelTransform.ScaleX = _v2PanelTransform.ScaleY = ui * V2PanelScale;
             }
+            if (_v2DockCompact != page.ActualHeight < 700)
+            {
+                _v2DockCompact = !_v2DockCompact;
+                RefreshV2FoldersList();
+            }
             // DesiredSize includes margins and the scale.
             height = page.ActualHeight - PageHeaderHost.ActualHeight - StreamControllerPanel.Margin.Top
-                     - (_v2TopRow?.DesiredSize.Height ?? 0) - (_v2CommandBar?.DesiredSize.Height ?? 0) - 12;
+                     - (_v2TopRow?.DesiredSize.Height ?? 0) - (_v2CommandBar?.DesiredSize.Height ?? 0)
+                     - (_v2Dock?.DesiredSize.Height ?? 0) - 12;
         }
         height = Math.Max(300, height);
         // Leave some air around the drawing once there is room for it.
@@ -186,8 +213,13 @@ public partial class ButtonsView
         var row = new Grid { Margin = new Thickness(0, 0, 0, 6) };
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        _v2SpaceTabs = new WrapPanel { VerticalAlignment = VerticalAlignment.Center };
-        row.Children.Add(_v2SpaceTabs);
+        var title = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(4, 0, 0, 0) };
+        _v2SpaceIcon = new MaterialIcon { Width = 20, Height = 20, VerticalAlignment = VerticalAlignment.Center };
+        title.Children.Add(_v2SpaceIcon);
+        _v2SpaceTitle = new TextBlock { FontSize = 18, FontWeight = FontWeights.SemiBold, Margin = new Thickness(9, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+        _v2SpaceTitle.SetResourceReference(TextBlock.ForegroundProperty, "TextPrimaryBrush");
+        title.Children.Add(_v2SpaceTitle);
+        row.Children.Add(title);
 
         var pages = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(16, 3, 0, 0) };
         var nav = BuildV2PageToolbar();
@@ -201,33 +233,69 @@ public partial class ButtonsView
         return row;
     }
 
-    /// <summary>Rebuild the Space tabs. Called on load, navigation and after create / rename / delete.</summary>
+    /// <summary>Rebuild the Space dock. Called on load, navigation and after create / rename / delete.</summary>
     private void RefreshV2FoldersList()
     {
-        if (_v2SpaceTabs == null || _config == null) return;
-        _v2SpaceTabs.Children.Clear();
-        _v2SpaceTabs.Children.Add(BuildV2SpaceTab(null));
+        if (_v2SpaceDock == null || _config == null) return;
+        string current = _scActiveFolder ?? "";
+        if (_v2SpaceTitle != null) _v2SpaceTitle.Text = current.Length == 0 ? "Home" : current;
+        if (_v2SpaceIcon != null)
+        {
+            _v2SpaceIcon.Kind = V2SpaceIcon(current);
+            _v2SpaceIcon.Foreground = new SolidColorBrush(V2StageColor);
+        }
+        _v2SpaceDock.Children.Clear();
+        _v2SpaceDock.Children.Add(BuildV2SpaceTab(null));
         foreach (var folder in _config.N3.Folders)
-            _v2SpaceTabs.Children.Add(BuildV2SpaceTab(folder));
+            _v2SpaceDock.Children.Add(BuildV2SpaceTab(folder));
 
         var plus = UiKit.Icon(MaterialIconKind.Plus, 15, "AccentBrush");
         var text = new TextBlock { Text = "New Space", FontSize = 12.5, Margin = new Thickness(6, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
         text.SetResourceReference(TextBlock.ForegroundProperty, "AccentBrush");
-        var content = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(10, 4, 11, 4) };
+        var content = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(14, 5, 16, 5), VerticalAlignment = VerticalAlignment.Center };
         content.Children.Add(plus);
         content.Children.Add(text);
         var outline = new Rectangle
         {
-            RadiusX = 9, RadiusY = 9, StrokeThickness = 1, StrokeDashArray = new DoubleCollection { 4, 3 },
+            RadiusX = 12, RadiusY = 12, StrokeThickness = 1, StrokeDashArray = new DoubleCollection { 4, 3 },
             Stroke = new SolidColorBrush(ThemeManager.WithAlpha(ThemeManager.Accent, 0x88)), Fill = Brushes.Transparent,
         };
-        var add = new Grid { Cursor = Cursors.Hand, Margin = new Thickness(0, 0, 0, 4), ToolTip = "Start with an empty Space or a ready-made one" };
+        var add = new Grid { Cursor = Cursors.Hand, ToolTip = "Start with an empty Space or a ready-made one" };
         add.Children.Add(outline);
         add.Children.Add(content);
         add.MouseEnter += (_, _) => outline.Fill = new SolidColorBrush(ThemeManager.WithAlpha(ThemeManager.Accent, 0x18));
         add.MouseLeave += (_, _) => outline.Fill = Brushes.Transparent;
         add.MouseLeftButtonUp += (_, e) => { e.Handled = true; OpenV2Catalog(V2CatalogMode.NewSpace); };
-        _v2SpaceTabs.Children.Add(add);
+        _v2SpaceDock.Children.Add(add);
+    }
+
+    /// <summary>The first page of a Space as six tiny keys. New pictures are drawn when the UI is idle.</summary>
+    private Grid BuildV2MiniKeys(ButtonFolderConfig? folder)
+    {
+        const double size = 26, step = 30;
+        string space = folder?.Name ?? "";
+        bool back = folder?.BackKeyEnabled == true;
+        var keys = folder?.DisplayKeys ?? _config!.N3.DisplayKeys;
+        var grid = new Grid { Width = 3 * step - 4, Height = 2 * step - 4, HorizontalAlignment = HorizontalAlignment.Left };
+        for (int i = 0; i < StreamControllerKeysPerPage; i++)
+        {
+            int slot = i;
+            var key = back && slot == 0 ? App.BuildBackKeyDisplay() : keys.FirstOrDefault(k => k.Idx == slot - (back ? 1 : 0));
+            var image = new Image { Stretch = Stretch.UniformToFill };
+            RenderOptions.SetBitmapScalingMode(image, BitmapScalingMode.HighQuality);
+            grid.Children.Add(new Border
+            {
+                Width = size, Height = size, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top,
+                Margin = new Thickness(slot % 3 * step, slot / 3 * step, 0, 0), Background = new SolidColorBrush(Color.FromRgb(0x05, 0x07, 0x0A)),
+                Clip = new RectangleGeometry(new Rect(0, 0, size, size), 6, 6), Child = image,
+            });
+            if (_v2MapThumbs.TryGetValue($"{space}|{slot}", out var known)) image.Source = known.Image;
+            Dispatcher.BeginInvoke(DispatcherPriority.Background, () =>
+            {
+                if (IsVisible && image.IsVisible) image.Source = V2MapThumb(space, slot, key, live: false);
+            });
+        }
+        return grid;
     }
 
     /// <summary>folder == null is Home, which can't be renamed or deleted.</summary>
@@ -251,10 +319,20 @@ public partial class ButtonsView
         name.SetResourceReference(TextBlock.ForegroundProperty, on ? "TextPrimaryBrush" : "TextSecBrush");
         content.Children.Add(name);
 
+        UIElement body = content;
+        if (!_v2DockCompact)
+        {
+            name.MaxWidth = 100;
+            content.Margin = new Thickness(0, 7, 0, 0);
+            var stack = new StackPanel { MinWidth = 104 };
+            stack.Children.Add(BuildV2MiniKeys(folder));
+            stack.Children.Add(content);
+            body = stack;
+        }
         var tab = new Border
         {
-            Padding = new Thickness(10, 4, 11, 4), Margin = new Thickness(0, 0, 5, 4), CornerRadius = new CornerRadius(9),
-            BorderThickness = new Thickness(1), Cursor = Cursors.Hand, Child = content,
+            Padding = _v2DockCompact ? new Thickness(10, 4, 11, 4) : new Thickness(10, 9, 10, 7), Margin = new Thickness(0, 0, 8, 0), CornerRadius = new CornerRadius(_v2DockCompact ? 9 : 14),
+            BorderThickness = new Thickness(_v2DockCompact ? 1 : 1.5), Cursor = Cursors.Hand, Child = body,
         };
         if (folder != null)
         {
@@ -329,9 +407,10 @@ public partial class ButtonsView
         head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         _v2SidePanelTag = new TextBlock
         {
-            FontFamily = BpMono, FontSize = 11.5, FontWeight = FontWeights.Bold, VerticalAlignment = VerticalAlignment.Center,
-            Foreground = new SolidColorBrush(V2SelectColor), TextTrimming = TextTrimming.CharacterEllipsis,
+            FontSize = 13, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center,
+            TextTrimming = TextTrimming.CharacterEllipsis,
         };
+        _v2SidePanelTag.SetResourceReference(TextBlock.ForegroundProperty, "TextSecBrush");
         head.Children.Add(_v2SidePanelTag);
         var done = BuildV2BarButton(MaterialIconKind.Check, "Done", filled: false, CloseV2SidePanel, out _);
         done.ToolTip = "Close this panel. Changes are already saved.";
@@ -643,7 +722,7 @@ public partial class ButtonsView
                 ? $"{(InFolderContext ? _scActiveFolder : "Home")}{(_scPageCount > 1 ? $", page {_scCurrentPage + 1}" : "")}" : "everywhere";
             if (turn) where = "turn";
             else if (knob) where = "press";
-            _v2SidePanelTag.Text = $"{name} \u00B7 {where}".ToUpperInvariant();
+            _v2SidePanelTag.Text = $"{name} \u00B7 {where}";
         }
 
         // Only keys have a look to design, so only they need tabs. A knob's name belongs to its press.

@@ -196,7 +196,7 @@ public partial class ButtonsView
         var color = V2SpaceColor(space);
         var body = new Canvas();
 
-        var head = new DockPanel { Width = MapCardW - 2 * MapPad + 8, Height = 28, LastChildFill = true, Background = Brushes.Transparent, Cursor = Cursors.Hand, ToolTip = "Open its sheet" };
+        var head = new DockPanel { Width = MapCardW - 2 * MapPad + 8, Height = 28, LastChildFill = true, Background = Brushes.Transparent, Cursor = Cursors.Hand, ToolTip = "Show it on the device" };
         var icon = new MaterialIcon { Kind = V2SpaceIcon(space), Width = 17, Height = 17, Foreground = new SolidColorBrush(color), VerticalAlignment = VerticalAlignment.Center };
         head.Children.Add(icon);
         string note = !reachable ? "No way in" : pages > 1 ? $"{pages} pages" : "";
@@ -243,8 +243,9 @@ public partial class ButtonsView
         {
             Width = MapCardW, Height = MapCardH, CornerRadius = new CornerRadius(14), BorderThickness = new Thickness(current ? 2 : 1),
             BorderBrush = new SolidColorBrush(ThemeManager.WithAlpha(color, current ? (byte)0xEE : (byte)0x66)),
-            Background = new LinearGradientBrush(Color.FromRgb(0x12, 0x1D, 0x2A), Color.FromRgb(0x0B, 0x13, 0x1D), 90), Child = body,
+            Child = body,
         };
+        card.SetResourceReference(Border.BackgroundProperty, "CardBgBrush");
         At(card, at.X, at.Y);
         return card;
     }
@@ -261,7 +262,7 @@ public partial class ButtonsView
         {
             Width = MapKey, Height = MapKey, CornerRadius = new CornerRadius(10), BorderThickness = new Thickness(2), Child = image,
             Background = new SolidColorBrush(Color.FromRgb(0x05, 0x09, 0x0E)), Cursor = isBack ? Cursors.Arrow : Cursors.Hand,
-            BorderBrush = selected ? new SolidColorBrush(V2SelectColor) : Brushes.Transparent,
+            BorderBrush = selected ? Brushes.White : Brushes.Transparent,
             ToolTip = string.IsNullOrWhiteSpace(key?.Title) || isBack ? does : $"{key.Title.Replace('\n', ' ')}: {does}",
         };
         if (isBack) return cell;
@@ -278,12 +279,13 @@ public partial class ButtonsView
         return cell;
     }
 
-    private BitmapSource? V2MapThumb(string space, int slot, StreamControllerDisplayKeyConfig? key)
+    /// <summary>Small picture of a key. <paramref name="live"/> redraws clocks and meters instead of reusing their last picture.</summary>
+    private BitmapSource? V2MapThumb(string space, int slot, StreamControllerDisplayKeyConfig? key, bool live = true)
     {
         if (key == null) return null;
         string id = $"{space}|{slot}";
         string hash = Newtonsoft.Json.JsonConvert.SerializeObject(key);
-        bool live = key.DisplayType is not (DisplayKeyType.Normal or DisplayKeyType.Solid);
+        live &= key.DisplayType is not (DisplayKeyType.Normal or DisplayKeyType.Solid);
         if (!live && _v2MapThumbs.TryGetValue(id, out var cached) && cached.Hash == hash) return cached.Image;
         var image = StreamControllerDisplayRenderer.CreateEditorPreview(key, 120);
         _v2MapThumbs[id] = (hash, image);
@@ -295,8 +297,9 @@ public partial class ButtonsView
         var frame = new Border
         {
             Width = MapCardW, Height = 118, CornerRadius = new CornerRadius(14), BorderThickness = new Thickness(1),
-            BorderBrush = new SolidColorBrush(BpLine(0x44)), Background = new LinearGradientBrush(Color.FromRgb(0x12, 0x1D, 0x2A), Color.FromRgb(0x0B, 0x13, 0x1D), 90),
         };
+        frame.SetResourceReference(Border.BackgroundProperty, "CardBgBrush");
+        frame.SetResourceReference(Border.BorderBrushProperty, "CardBorderBrush");
         At(frame, at.X, at.Y);
         canvas.Children.Add(frame);
         var label = UiKit.MutedText("Buttons and knobs", 11.5);
@@ -315,7 +318,7 @@ public partial class ButtonsView
             var circle = new Border
             {
                 Width = 36, Height = 36, CornerRadius = new CornerRadius(18), BorderThickness = new Thickness(selected ? 2 : 1.2), Cursor = Cursors.Hand,
-                BorderBrush = new SolidColorBrush(selected ? V2SelectColor : BpLine(0x88)), Background = new SolidColorBrush(Color.FromRgb(0x0C, 0x15, 0x20)),
+                BorderBrush = selected ? Brushes.White : new SolidColorBrush(BpLine(0x30)), Background = V2CapFill,
                 Child = new MaterialIcon { Kind = kind ?? MaterialIconKind.Plus, Width = 18, Height = 18, Foreground = new SolidColorBrush(kind == null ? BpLine(0x66) : color) },
                 ToolTip = ctl.EncoderIdx < 0 ? $"{ctl.Name}: {V2ActionText(button, V2Gesture.Tap)}" : $"{ctl.Name}: {V2TargetTitle(target)}",
             };

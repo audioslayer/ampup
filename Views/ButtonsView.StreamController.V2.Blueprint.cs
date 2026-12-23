@@ -12,10 +12,10 @@ using Material.Icons.WPF;
 namespace AmpUp.Views;
 
 /// <summary>
-/// N3 "blueprint" device drawing for the Buttons tab. Follows the real TreasLin / MiraBox N3
+/// N3 device drawing for the Buttons tab: a dark, softly lit device in the current Space's color. Follows the real TreasLin / MiraBox N3
 /// layout — 3x2 LCD block top-left, one large knob top-right, three round buttons and two
-/// small knobs along the bottom — drawn as accent line art on a drafting grid.
-/// A labelled callout is wired to every control. Knobs also have a tooltip card with their
+/// small knobs along the bottom.
+/// Every control has a label card; the wire between them shows on hover and selection. Knobs also have a tooltip card with their
 /// Twist / Press / Double / Hold actions, for when the side panel covers their callouts. Knobs show their
 /// live level as an arc + pointer; side buttons show where they go (Spotify, Home, …).
 /// Clicking a control selects it in the editor.
@@ -28,10 +28,10 @@ public partial class ButtonsView
     private const int V2BigKnobEncoder = 1;
 
     // Canvas geometry. The body keeps the real 129 x 78 mm proportions (≈1.65 : 1).
-    private const double BpCanvasW = 1376, BpCanvasH = 734;
+    private const double BpCanvasW = 1376, BpCanvasH = 680;
     private const double BpCanvasCompactW = 1086; // without the knob callouts
     private const double BpCalloutW = 212, BpCalloutH = 78;
-    private const double BpBodyX = 310, BpBodyY = 128, BpBodyW = 760, BpBodyH = 460;
+    private const double BpBodyX = 310, BpBodyY = 112, BpBodyW = 760, BpBodyH = 460;
     private const double BpKeySize = 120, BpKeyGap = 12, BpKeyInset = 44;
     private const double BpBigKnobD = 220, BpSmallKnobD = 112, BpButtonD = 72;
     private static readonly FontFamily BpMono = new("Cascadia Mono, Consolas, Courier New");
@@ -50,6 +50,7 @@ public partial class ButtonsView
         public MaterialIcon Icon = null!;
         public Path? ValueArc;
         public RotateTransform? Pointer;
+        public Border? PointerBar;
         public Border Badge = null!;
         public TextBlock BadgeText = null!;
         // Legend row
@@ -88,7 +89,14 @@ public partial class ButtonsView
     private readonly List<V2HwControl> _v2HwControls = new();
     private DispatcherTimer? _bpLevelTimer;
 
-    private static Color BpLine(byte alpha) => ThemeManager.WithAlpha(ThemeManager.Accent, alpha);
+    /// <summary>Neutral ink of the drawing at a given strength.</summary>
+    private static Color BpLine(byte alpha) => Color.FromArgb(alpha, 0xDF, 0xE4, 0xEC);
+
+    private static readonly Brush V2CapFill = FrozenGradient(Color.FromRgb(0x3A, 0x3E, 0x46), Color.FromRgb(0x17, 0x19, 0x1D));
+
+    /// <summary>Light of the stage: the color of the Space being shown.</summary>
+    private Color V2StageColor => V2SpaceColor(_scActiveFolder ?? "");
+    private RadialGradientBrush? _v2StageGlow;
 
     private static Border NewBlueprintCard(UIElement content)
     {
@@ -97,10 +105,9 @@ public partial class ButtonsView
             CornerRadius = new CornerRadius(16),
             BorderThickness = new Thickness(1),
             ClipToBounds = true,
-            Background = new LinearGradientBrush(Color.FromRgb(0x0C, 0x16, 0x22), Color.FromRgb(0x07, 0x0D, 0x15), 90),
-            // Drafting grid behind everything
-            Child = new Border { CornerRadius = new CornerRadius(15), Background = BuildBlueprintGridBrush(), Child = content },
+            Child = content,
         };
+        card.SetResourceReference(Border.BackgroundProperty, "BgDarkBrush");
         card.SetResourceReference(Border.BorderBrushProperty, "CardBorderBrush");
         return card;
     }
@@ -110,6 +117,8 @@ public partial class ButtonsView
         var canvas = new Canvas { Width = BpCanvasW, Height = BpCanvasH, ClipToBounds = true };
         _v2SheetCanvas = canvas;
         _v2SheetHost = new Grid();
+        _v2StageGlow = new RadialGradientBrush { RadiusX = 0.5, RadiusY = 0.72 };
+        _v2SheetHost.Children.Add(new Rectangle { Fill = _v2StageGlow, IsHitTestVisible = false });
         _v2SheetBox = new Viewbox { Child = canvas, Stretch = Stretch.Uniform };
         _v2SheetHost.Children.Add(_v2SheetBox);
         var card = NewBlueprintCard(_v2SheetHost);
@@ -169,74 +178,55 @@ public partial class ButtonsView
 
     // ── Static drawing ────────────────────────────────────────────────
 
-    private static Brush BuildBlueprintGridBrush()
-    {
-        var minor = new Pen(new SolidColorBrush(BpLine(0x10)), 1);
-        var major = new Pen(new SolidColorBrush(BpLine(0x22)), 1);
-        var g = new DrawingGroup();
-        for (int i = 0; i < 5; i++)
-        {
-            double p = i * 12;
-            var pen = i == 0 ? major : minor;
-            g.Children.Add(new GeometryDrawing(null, pen, new LineGeometry(new Point(p, 0), new Point(p, 60))));
-            g.Children.Add(new GeometryDrawing(null, pen, new LineGeometry(new Point(0, p), new Point(60, p))));
-        }
-        var brush = new DrawingBrush(g)
-        {
-            TileMode = TileMode.Tile,
-            Viewport = new Rect(0, 0, 60, 60),
-            ViewportUnits = BrushMappingMode.Absolute,
-            Viewbox = new Rect(0, 0, 60, 60),
-            ViewboxUnits = BrushMappingMode.Absolute,
-        };
-        brush.Freeze();
-        return brush;
-    }
-
     private static void At(UIElement e, double x, double y)
     {
         Canvas.SetLeft(e, x);
         Canvas.SetTop(e, y);
     }
 
+    /// <summary>Relight the stage for the current Space.</summary>
+    private void PaintV2StageGlow()
+    {
+        if (_v2StageGlow == null) return;
+        var color = V2StageColor;
+        _v2StageGlow.GradientStops = new GradientStopCollection
+        {
+            new(ThemeManager.WithAlpha(color, 0x58), 0), new(ThemeManager.WithAlpha(color, 0x30), 0.45),
+            new(ThemeManager.WithAlpha(color, 0x0C), 0.8), new(ThemeManager.WithAlpha(color, 0), 1),
+        };
+        foreach (var tile in _v2KeyTiles) tile.AccentColor = color;
+    }
+
     private static void DrawBlueprintBody(Canvas c)
     {
         var body = new Rectangle
         {
-            Width = BpBodyW, Height = BpBodyH, RadiusX = 30, RadiusY = 30,
-            Stroke = new SolidColorBrush(BpLine(0xCC)), StrokeThickness = 2,
-            Fill = new RadialGradientBrush(Color.FromArgb(0xE6, 0x10, 0x1C, 0x2A), Color.FromArgb(0xE6, 0x08, 0x0F, 0x18))
-                { GradientOrigin = new Point(0.3, 0.2), Center = new Point(0.4, 0.3), RadiusX = 0.9, RadiusY = 1.1 },
-            Effect = new DropShadowEffect { Color = ThemeManager.Accent, BlurRadius = 28, ShadowDepth = 0, Opacity = 0.25 },
+            Width = BpBodyW, Height = BpBodyH, RadiusX = 42, RadiusY = 42,
+            // Lit from above: a bright top edge that fades out down the sides
+            Stroke = new LinearGradientBrush(new GradientStopCollection
+            {
+                new(Color.FromArgb(0x66, 0xFF, 0xFF, 0xFF), 0), new(Color.FromArgb(0x1C, 0xFF, 0xFF, 0xFF), 0.25), new(Color.FromArgb(0x0A, 0xFF, 0xFF, 0xFF), 1),
+            }, 90), StrokeThickness = 1.4,
+            Fill = new LinearGradientBrush(new GradientStopCollection
+            {
+                new(Color.FromRgb(0x2B, 0x2E, 0x34), 0), new(Color.FromRgb(0x15, 0x17, 0x1B), 0.55), new(Color.FromRgb(0x0F, 0x11, 0x14), 1),
+            }, new Point(0.2, 0), new Point(0.8, 1)),
+            Effect = new DropShadowEffect { Color = Colors.Black, BlurRadius = 60, ShadowDepth = 22, Direction = 270, Opacity = 0.65 },
         };
         At(body, BpBodyX, BpBodyY);
         c.Children.Add(body);
 
-        // Panel seam — the faceplate edge, dashed like a hidden line
-        var seam = new Rectangle
-        {
-            Width = BpBodyW - 24, Height = BpBodyH - 24, RadiusX = 20, RadiusY = 20,
-            Stroke = new SolidColorBrush(BpLine(0x40)), StrokeThickness = 1,
-            StrokeDashArray = new DoubleCollection { 5, 4 },
-        };
-        At(seam, BpBodyX + 12, BpBodyY + 12);
-        c.Children.Add(seam);
-
-        // Screen bezel around the LCD block
+        // Glass around the LCD block
         double kx = BpBodyX + BpKeyInset, ky = BpBodyY + BpKeyInset;
         var bezel = new Rectangle
         {
             Width = 3 * BpKeySize + 2 * BpKeyGap + 20, Height = 2 * BpKeySize + BpKeyGap + 20,
-            RadiusX = 16, RadiusY = 16,
-            Fill = new SolidColorBrush(Color.FromArgb(0x66, 0x00, 0x00, 0x00)),
-            Stroke = new SolidColorBrush(BpLine(0x55)), StrokeThickness = 1,
+            RadiusX = 20, RadiusY = 20,
+            Fill = new SolidColorBrush(Color.FromRgb(0x03, 0x04, 0x06)),
+            Stroke = new SolidColorBrush(BpLine(0x18)), StrokeThickness = 1,
         };
         At(bezel, kx - 10, ky - 10);
         c.Children.Add(bezel);
-
-        var tag = BpText("AMPUP · N3 STREAM CONTROLLER", 10, BpLine(0x77));
-        At(tag, 24, BpCanvasH - 26);
-        c.Children.Add(tag);
     }
 
     private static Point V2KeyPosition(int i) =>
@@ -273,7 +263,7 @@ public partial class ButtonsView
 
         // Level track + live value arc (270° sweep, gap at the bottom like a real pot)
         double arcT = Math.Max(3, d * 0.035);
-        g.Children.Add(new Path { Data = BpArcGeometry(d, arcT, 270), Stroke = new SolidColorBrush(BpLine(0x30)), StrokeThickness = arcT, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, IsHitTestVisible = false });
+        g.Children.Add(new Path { Data = BpArcGeometry(d, arcT, 270), Stroke = new SolidColorBrush(Color.FromRgb(0x2E, 0x32, 0x39)), StrokeThickness = arcT, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, IsHitTestVisible = false });
         ctl.ValueArc = new Path
         {
             Stroke = new SolidColorBrush(ThemeManager.Accent), StrokeThickness = arcT,
@@ -282,41 +272,27 @@ public partial class ButtonsView
         };
         g.Children.Add(ctl.ValueArc);
 
-        ctl.Glow = new DropShadowEffect { Color = ThemeManager.Accent, BlurRadius = 22, ShadowDepth = 0, Opacity = 0 };
+        ctl.Glow = new DropShadowEffect { Direction = 270, BlurRadius = 22 };
         ctl.Outline = new Ellipse
         {
             Margin = new Thickness(d * 0.11),
-            Fill = new RadialGradientBrush(Color.FromRgb(0x1C, 0x2B, 0x3C), Color.FromRgb(0x08, 0x0E, 0x16))
-                { GradientOrigin = new Point(0.35, 0.28), RadiusX = 0.7, RadiusY = 0.7 },
+            Fill = V2CapFill,
             Effect = ctl.Glow,
         };
         g.Children.Add(ctl.Outline);
-        // Machined top face
-        g.Children.Add(new Ellipse
-        {
-            Margin = new Thickness(d * 0.2),
-            Stroke = new SolidColorBrush(BpLine(0x3A)), StrokeThickness = 1,
-            StrokeDashArray = new DoubleCollection { 3, 3 },
-            IsHitTestVisible = false,
-        });
         // Pointer — rotates with the knob's level
         ctl.Pointer = new RotateTransform(0);
         var pointerHost = new Grid { RenderTransform = ctl.Pointer, RenderTransformOrigin = new Point(0.5, 0.5), IsHitTestVisible = false };
-        pointerHost.Children.Add(new Border
+        ctl.PointerBar = new Border
         {
             Width = Math.Max(3, d * 0.022), Height = d * 0.1, CornerRadius = new CornerRadius(2),
             VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, d * 0.135, 0, 0),
-            Background = new SolidColorBrush(ThemeManager.Accent),
-            Effect = new DropShadowEffect { Color = ThemeManager.Accent, BlurRadius = 8, ShadowDepth = 0, Opacity = 0.9 },
-        });
+        };
+        pointerHost.Children.Add(ctl.PointerBar);
         g.Children.Add(pointerHost);
 
         ctl.Icon = new MaterialIcon { Width = d * 0.28, Height = d * 0.28, IsHitTestVisible = false };
         g.Children.Add(ctl.Icon);
-
-        // Centre marks
-        c.Children.Add(BpDashedLine(cx - d / 2 - 14, cy, cx + d / 2 + 14, cy));
-        c.Children.Add(BpDashedLine(cx, cy - d / 2 - 14, cx, cy + d / 2 + 14));
 
         HookBlueprintControl(g, ctl);
         At(g, cx - d / 2, cy - d / 2);
@@ -336,18 +312,11 @@ public partial class ButtonsView
         };
         var g = new Grid { Width = d, Height = d, Cursor = Cursors.Hand, Background = Brushes.Transparent };
 
-        // Bezel ring
-        g.Children.Add(new Ellipse
-        {
-            Stroke = new SolidColorBrush(BpLine(0x4A)), StrokeThickness = 1,
-            StrokeDashArray = new DoubleCollection { 3, 2 },
-        });
-        ctl.Glow = new DropShadowEffect { Color = ThemeManager.Accent, BlurRadius = 18, ShadowDepth = 0, Opacity = 0 };
+        ctl.Glow = new DropShadowEffect { Direction = 270, BlurRadius = 18 };
         ctl.Outline = new Ellipse
         {
-            Margin = new Thickness(8),
-            Fill = new RadialGradientBrush(Color.FromRgb(0x16, 0x22, 0x30), Color.FromRgb(0x08, 0x0E, 0x16))
-                { GradientOrigin = new Point(0.35, 0.3), RadiusX = 0.7, RadiusY = 0.7 },
+            Margin = new Thickness(6),
+            Fill = V2CapFill,
             Effect = ctl.Glow,
         };
         g.Children.Add(ctl.Outline);
@@ -363,7 +332,7 @@ public partial class ButtonsView
     }
 
     /// <summary>
-    /// Blueprint-style hover card for a control: accent hairline on top, mono tag
+    /// Hover card for a control: accent hairline on top, mono tag
     /// ("KNOB 1"), what it controls, and Twist / Press / Tap / Double / Hold chips.
     /// RowName / RowChips are filled by <see cref="RefreshV2HardwareTiles"/>.
     /// </summary>
@@ -468,8 +437,8 @@ public partial class ButtonsView
         // side buttons from below, knobs from the right.
         (double X, double Y, string Wire)[] keys =
         {
-            (228, 14, "M334,92 V110 H414 V172"), (450, 14, "M556,92 V110 H546 V172"), (672, 14, "M778,92 V110 H678 V172"),
-            (24, 256, "M236,295 H296 V445 H414 V424"), (24, 356, "M236,395 H282 V455 H546 V424"), (24, 456, "M236,495 H268 V465 H678 V424"),
+            (228, 6, "M334,84 V98 H414 V156"), (450, 6, "M556,84 V98 H546 V156"), (672, 6, "M778,84 V98 H678 V156"),
+            (24, 240, "M236,279 H296 V429 H414 V408"), (24, 340, "M236,379 H282 V439 H546 V408"), (24, 440, "M236,479 H268 V449 H678 V408"),
         };
         for (int i = 0; i < keys.Length; i++)
             AddBlueprintCallout(c, keys[i].X, keys[i].Y, keys[i].Wire, new V2Callout { Slot = i });
@@ -478,14 +447,14 @@ public partial class ButtonsView
         {
             var (x, y, wire) = ctl.EncoderIdx switch
             {
-                V2BigKnobEncoder => (1140.0, 259.0, "M1140,298 H1026"),
-                0 => (1140.0, 612.0, "M1140,651 H1104 V604 H824 V570"),
-                2 => (1140.0, 475.0, "M1140,514 H1030"),
-                _ => (228.0 + 222 * (ctl.ButtonIdx - StreamControllerSideButtonBase), 640.0, (ctl.ButtonIdx - StreamControllerSideButtonBase) switch
+                V2BigKnobEncoder => (1140.0, 243.0, "M1140,282 H1026"),
+                0 => (1140.0, 596.0, "M1140,635 H1104 V584 H824 V554"),
+                2 => (1140.0, 459.0, "M1140,498 H1030"),
+                _ => (228.0 + 222 * (ctl.ButtonIdx - StreamControllerSideButtonBase), 596.0, (ctl.ButtonIdx - StreamControllerSideButtonBase) switch
                 {
-                    0 => "M334,640 V614 H414 V550",
-                    1 => "M556,640 V614 H546 V550",
-                    _ => "M778,640 V614 H678 V550",
+                    0 => "M334,596 V584 H414 V534",
+                    1 => "M556,596 V584 H546 V534",
+                    _ => "M778,596 V584 H678 V534",
                 }),
             };
             AddBlueprintCallout(c, x, y, wire, new V2Callout { Ctl = ctl });
@@ -498,8 +467,7 @@ public partial class ButtonsView
         callout.Line = new Path { Data = Geometry.Parse(wire), StrokeThickness = 1.6, StrokeLineJoin = PenLineJoin.Round, IsHitTestVisible = false };
         canvas.Children.Add(callout.Line);
 
-        callout.Tag = BpText("", 11, BpLine(0xCC));
-        callout.Tag.FontWeight = FontWeights.Bold;
+        callout.Tag = new TextBlock { FontSize = 11.5 };
         callout.Title = new TextBlock { FontSize = 15, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 2, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis };
         callout.Title.SetResourceReference(TextBlock.ForegroundProperty, "TextPrimaryBrush");
         callout.Detail = new TextBlock { FontSize = 12.5, Margin = new Thickness(0, 1, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis };
@@ -518,10 +486,9 @@ public partial class ButtonsView
         row.Children.Add(callout.Art);
         callout.Card = new Border
         {
-            Width = BpCalloutW, Height = BpCalloutH, CornerRadius = new CornerRadius(12), BorderThickness = new Thickness(1.4),
+            Width = BpCalloutW, Height = BpCalloutH, CornerRadius = new CornerRadius(16), BorderThickness = new Thickness(1.4),
             UseLayoutRounding = false, SnapsToDevicePixels = false, // SnapV2Sheet does it in screen pixels
             Padding = new Thickness(13, 0, 11, 0), Cursor = Cursors.Hand, Child = row,
-            Background = V2CalloutFill,
         };
         callout.Card.MouseEnter += (_, _) => SetV2CalloutHover(callout, true);
         callout.Card.MouseLeave += (_, _) => SetV2CalloutHover(callout, false);
@@ -539,13 +506,6 @@ public partial class ButtonsView
         _v2Callouts.Add(callout);
     }
 
-    private static readonly Brush V2CalloutFill = FrozenGradient(Color.FromRgb(0x11, 0x1C, 0x29), Color.FromRgb(0x0B, 0x13, 0x1D));
-    private static Brush V2CalloutHoverFill()
-    {
-        var a = ThemeManager.Accent;
-        Color Mix(byte r, byte g, byte b, double t) => Color.FromRgb((byte)(r + (a.R - r) * t), (byte)(g + (a.G - g) * t), (byte)(b + (a.B - b) * t));
-        return FrozenGradient(Mix(0x11, 0x1C, 0x29, 0.20), Mix(0x0B, 0x13, 0x1D, 0.12));
-    }
 
     private static Brush FrozenGradient(Color top, Color bottom)
     {
@@ -645,13 +605,18 @@ public partial class ButtonsView
     private void PaintBlueprintCallout(V2Callout callout)
     {
         bool selected = callout.Ctl != null ? IsV2ControlSelected(callout.Ctl) : _v2KeyTiles[callout.Slot].IsSelected;
-        var color = selected ? V2SelectColor : BpLine(callout.Hover ? (byte)0xFF : (byte)0x55);
-        callout.Card.BorderBrush = callout.Line.Stroke = new SolidColorBrush(color);
-        callout.Card.Background = callout.Hover ? V2CalloutHoverFill() : V2CalloutFill;
-        double stroke = SnapV2Stroke(selected || callout.Hover ? 2.4 : 1.4);
+        bool lit = selected || callout.Hover;
+        var color = ThemeManager.WithAlpha(V2StageColor, selected ? (byte)0xFF : (byte)0xBB);
+        callout.Line.Stroke = new SolidColorBrush(color);
+        callout.Line.Opacity = lit ? 1 : 0;
+        if (lit) callout.Card.BorderBrush = callout.Line.Stroke;
+        else callout.Card.SetResourceReference(Border.BorderBrushProperty, "CardBorderBrush");
+        callout.Card.SetResourceReference(Border.BackgroundProperty, callout.Hover ? "InputBgBrush" : "CardBgBrush");
+        double stroke = SnapV2Stroke(selected ? 2.4 : 1.6);
         callout.Line.StrokeThickness = stroke;
         callout.Line.Data = SnapV2Wire(callout.Wire, stroke);
-        callout.Tag.Foreground = new SolidColorBrush(selected ? V2SelectColor : BpLine(0xCC));
+        if (selected) callout.Tag.Foreground = callout.Line.Stroke;
+        else callout.Tag.SetResourceReference(TextBlock.ForegroundProperty, "TextDimBrush");
         Panel.SetZIndex(callout.Line, selected || callout.Hover ? 1 : 0);
     }
 
@@ -663,7 +628,7 @@ public partial class ButtonsView
             if (callout.Ctl is { } ctl)
             {
                 var button = _config.N3.Buttons.FirstOrDefault(b => b.Idx == ctl.ButtonIdx);
-                callout.Tag.Text = ctl.Name.ToUpperInvariant();
+                callout.Tag.Text = ctl.Name;
                 var extras = new List<string>();
                 if (button != null && !string.IsNullOrWhiteSpace(button.DoublePressAction) && button.DoublePressAction != "none")
                     extras.Add("Double: " + V2LabelText(button, V2Gesture.Double));
@@ -700,7 +665,7 @@ public partial class ButtonsView
             else
             {
                 int slot = callout.Slot;
-                callout.Tag.Text = $"KEY {slot + 1}";
+                callout.Tag.Text = $"Key {slot + 1}";
                 if (IsBackKeyShown && slot == 0)
                 {
                     callout.Title.Text = "Back";
@@ -759,6 +724,7 @@ public partial class ButtonsView
     private void RefreshV2HardwareTiles()
     {
         if (_config == null) return;
+        PaintV2StageGlow();
         foreach (var ctl in _v2HwControls)
         {
             var press = _config.N3.Buttons.FirstOrDefault(b => b.Idx == ctl.ButtonIdx);
@@ -769,8 +735,9 @@ public partial class ButtonsView
                 var rotation = GetEffectiveEditorEncoderBinding(ctl.EncoderIdx);
                 string rotateLabel = FormatN3EncoderTarget(rotation?.Target);
                 var kind = BlueprintTargetIcon(rotation?.Target);
-                ctl.Color = IsSpotifyish(rotation?.Target) ? BpSpotifyGreen : ThemeManager.Accent;
-                SetBlueprintIcon(ctl.Icon, kind, ctl.Color);
+                ctl.Color = V2StageColor;
+                if (ctl.PointerBar != null) ctl.PointerBar.Background = new SolidColorBrush(ctl.Color);
+                SetBlueprintIcon(ctl.Icon, kind);
                 if (ctl.RowName != null && chips != null)
                 {
                     ctl.RowName.Text = rotation == null || kind == null ? "Not set" : rotateLabel;
@@ -782,9 +749,7 @@ public partial class ButtonsView
             }
             else
             {
-                var (kind, color) = V2ActionLook(press?.Action, press?.FolderName ?? "");
-                ctl.Color = color;
-                SetBlueprintIcon(ctl.Icon, kind, color);
+                SetBlueprintIcon(ctl.Icon, V2ActionLook(press?.Action, press?.FolderName ?? "").Kind);
             }
             ApplyBlueprintState(ctl);
         }
@@ -801,8 +766,6 @@ public partial class ButtonsView
         if (!string.IsNullOrWhiteSpace(btn.HoldAction) && btn.HoldAction != "none")
             chips.Children.Add(BpChip("Hold", GetStreamActionDisplay(btn.HoldAction)));
     }
-
-    private static bool IsSpotifyish(string? s) => !string.IsNullOrEmpty(s) && s.Contains("spotify", StringComparison.OrdinalIgnoreCase);
 
     private void BpLevelTick(object? sender, EventArgs e)
     {
@@ -843,11 +806,14 @@ public partial class ButtonsView
     private void ApplyBlueprintState(V2HwControl ctl)
     {
         bool selected = IsV2ControlSelected(ctl);
-        var a = ThemeManager.Accent;
-        ctl.Outline.Stroke = new SolidColorBrush(selected ? V2SelectColor : BpLine(ctl.Hover ? (byte)0xFF : (byte)0x99));
-        ctl.Outline.StrokeThickness = selected || ctl.Hover ? 2.6 : 1.6;
-        ctl.Glow.Color = selected ? V2SelectColor : a;
-        ctl.Glow.Opacity = selected ? 0.95 : ctl.Hover ? 0.75 : 0;
+        var a = V2StageColor;
+        bool lit = selected || ctl.Hover;
+        ctl.Outline.Stroke = new SolidColorBrush(lit ? ThemeManager.WithAlpha(a, selected ? (byte)0xFF : (byte)0xBB) : BpLine(0x26));
+        ctl.Outline.StrokeThickness = lit ? 2.6 : 1.2;
+        // A shadow under the cap; light around it while hovered or selected.
+        ctl.Glow.Color = lit ? a : Colors.Black;
+        ctl.Glow.ShadowDepth = lit ? 0 : 8;
+        ctl.Glow.Opacity = selected ? 0.95 : ctl.Hover ? 0.7 : 0.55;
 
         foreach (var (badge, txt) in new[] { (ctl.Badge, ctl.BadgeText), (ctl.RowBadge, ctl.RowBadgeText) })
         {
@@ -864,13 +830,10 @@ public partial class ButtonsView
         }
     }
 
-    private static void SetBlueprintIcon(MaterialIcon icon, MaterialIconKind? kind, Color color)
+    private static void SetBlueprintIcon(MaterialIcon icon, MaterialIconKind? kind)
     {
         icon.Kind = kind ?? MaterialIconKind.Plus;
-        icon.Foreground = new SolidColorBrush(kind != null ? color : BpLine(0x55));
-        icon.Effect = kind != null
-            ? new DropShadowEffect { Color = color, BlurRadius = 12, ShadowDepth = 0, Opacity = 0.6 }
-            : null;
+        icon.Foreground = new SolidColorBrush(BpLine(kind != null ? (byte)0xFF : (byte)0x55));
     }
 
     private static MaterialIconKind? BlueprintActionIcon(string? action)
@@ -888,26 +851,5 @@ public partial class ButtonsView
             "sc_page_cycle" => MaterialIconKind.BookOpenPageVariantOutline,
             _ => OsdOverlay.GetTargetIcon(target) ?? MaterialIconKind.Tune,
         };
-    }
-
-    // ── Drawing helpers ───────────────────────────────────────────────
-
-    private static TextBlock BpText(string text, double size, Color color) => new()
-    {
-        Text = text, FontFamily = BpMono, FontSize = size, Foreground = new SolidColorBrush(color),
-    };
-
-    private static Line BpLineShape(double x1, double y1, double x2, double y2, Color color, bool dashed = false)
-    {
-        var l = new Line { X1 = x1, Y1 = y1, X2 = x2, Y2 = y2, Stroke = new SolidColorBrush(color), StrokeThickness = 1, IsHitTestVisible = false };
-        if (dashed) l.StrokeDashArray = new DoubleCollection { 4, 3 };
-        return l;
-    }
-
-    private static Line BpDashedLine(double x1, double y1, double x2, double y2)
-    {
-        var l = BpLineShape(x1, y1, x2, y2, BpLine(0x30));
-        l.StrokeDashArray = new DoubleCollection { 10, 4, 2, 4 }; // centre-line pattern
-        return l;
     }
 }
