@@ -6,7 +6,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ---
 
-## [Unreleased] - 2.0.0
+## [2.0.0] - 2026-12-23
+
+The biggest update yet: every page is redesigned around your actual hardware. Your Turn Up and N3 are drawn on screen with their real lights, keys and knob positions, and you click them to change things.
 
 ### Added
 - N3 **Dynamic keys follow much more**: apps (lit while Spotify is open, also on a key that opens a Space named after the app), Pocket Casts open or playing, muted apps and devices, the speaker or mic in use, the active profile, OBS scenes and sources, and VoiceMeeter mutes. The panel says what the key follows and whether that's on right now.
@@ -19,9 +21,6 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - N3 editor: double-click a key that opens a Space to go into that Space. Double-click the Back key, or a key set to open Home, to return.
 
 ### Changed
-- Lights > Calibration fits on one row, with the explanations behind "?".
-- N3 Buttons page: the knobs show the real volume, the same as on the Mixer.
-- Action names on Quick Wheels and in the overlay are written like the rest of the app, such as "Mute speakers".
 - **N3 Buttons page redesigned.** Your N3 sits in the middle, lit in the color of the Space you're in, and every key, button and knob has a label that says what it does. Click any key, button or knob and its settings slide in from the right. Click an empty spot or press Esc to put them away. The bar's **Icon and text** button shows a key's look, and the button next to it changes the action's own detail, like **Change app** or **Change keys**.
   - **All actions** opens the full list as icon tiles, sorted into categories. Or type what you want in the bar at the bottom, like "mute discord", and press Enter. Knobs get their own list of things to control.
   - **Map** shows all your Spaces at once with colored wires from each key, button and knob press to the Space it opens. A Space nothing opens is marked "No way in".
@@ -71,6 +70,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   - Hover an effect to see it play on the Turn Up and on the drawing, before you pick it. The drawing plays effects even with no Turn Up connected.
   - Presets are a tab next to the effect categories.
   - Effects have full names (Position Blend instead of PosBlend), and one that needs an app or device says so in orange and opens the panel to choose it.
+- Lights > Calibration fits on one row, with the explanations behind "?".
+- N3 Buttons page: the knobs show the real volume, the same as on the Mixer.
+- Action names on Quick Wheels and in the overlay are written like the rest of the app, such as "Mute speakers".
+- The installer lets Amp Up through Windows Firewall for Govee lights on your local network, so Windows doesn't ask.
 
 ### Fixed
 - Govee: Amp Up now hears the lights' own status answers. Working lights could be marked "Not responding", and turning one on or off in another app was only noticed through the cloud.

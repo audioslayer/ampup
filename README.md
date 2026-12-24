@@ -18,6 +18,7 @@
 </p>
 
 <p align="center">
+  <a href="#new-in-20">New in 2.0</a> ·
   <a href="#install">Install</a> ·
   <a href="#supported-hardware">Hardware</a> ·
   <a href="#features">Features</a> ·
@@ -29,9 +30,31 @@
   <a href="https://discord.gg/QqVT2T4WQq">Discord</a>
 </p>
 
-Amp Up replaces the original Turn Up desktop software with a fast, modern WPF application. It maps physical controls to Windows audio, apps, profiles, lighting, macros, devices, and automations while keeping the original mixer responsive and useful as a daily driver.
+<p align="center">
+  <img src="docs/images/buttons-n3.png" width="900" alt="The Buttons page: an N3 drawn on screen, with a label on every key, button, and knob" />
+</p>
+
+Amp Up replaces the original Turn Up desktop software with a fast, modern Windows app. It maps physical controls to Windows audio, apps, profiles, lighting, macros, devices, and automations while keeping the original mixer responsive and useful as a daily driver.
 
 The original **Turn Up mixer is the primary supported device**. Amp Up can also operate a TreasLin / VSDinside N3 natively, either by itself or alongside the Turn Up.
+
+## New in 2.0
+
+**Every page is redesigned around your actual hardware.** Your Turn Up and N3 are drawn on screen with their real lights, keys, and knob positions. Click anything on them to change it.
+
+| Mixer | Room |
+| --- | --- |
+| <img src="docs/images/mixer.png" alt="Mixer page with a Turn Up and a card under each knob" /> | <img src="docs/images/room.png" alt="Room page with each light drawn like the real product" /> |
+| **Lights** | **Overview** |
+| <img src="docs/images/lights.png" alt="Lights page with the effect list" /> | <img src="docs/images/overview.png" alt="Overview page with both controllers" /> |
+
+- **Every app's volume in the overlay:** click the volume pop-up and it opens into all your apps.
+- **Your keyboard's volume keys** can use Amp Up's overlay instead of the Windows one.
+- **Music Reactive and VU Fill, rebuilt** to follow kicks, snares, and hats.
+- **Smarter N3 keys** that light up while an app is open, something is muted, or an OBS scene is live.
+- **About 300 online icon sets** for the N3, in any color.
+
+See the [2.0.0 release](https://github.com/audioslayer/ampup/releases/tag/v2.0.0) for everything that changed.
 
 ## Install
 
@@ -169,7 +192,7 @@ To connect, open **Tools → WebSocket Server Settings** in OBS, tick **Enable W
 - Screen Sync uses GPU capture (DXGI Desktop Duplication) with HDR tone-mapping. It samples the screen edges, picks dominant colors, and adjusts brightness to the scene.
 - Screen Sync **Crop bars: Auto** leaves video bars out of the colors only while a browser or video player is fullscreen, so fullscreen YouTube on an ultrawide looks right while games and the desktop use the whole screen.
 - Set white balance per device and map light segments to screen edges, for example a rope light bent around a frame.
-- See your lights drawn on the page playing the effect live, and hover an effect to preview it before you pick it.
+- See your lights drawn like the real products, playing the effect live, and hover an effect to preview it before you pick it.
 - Let the knob lights pulse to the music while they keep their own effects.
 - Control brightness, palettes, direction, temperature, device groups, and per-device participation.
 - Dim the whole room from a Turn Up knob or N3 encoder with the **Room Lights** target; turning it to 0 switches the lights off.
