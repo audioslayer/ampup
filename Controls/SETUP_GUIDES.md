@@ -1,8 +1,9 @@
 # Integration setup guides
 
-All five share `IntegrationSetupGuide` (Controls/IntegrationSetupGuide.cs), which copies the
-SpotifySetupGuide chrome and flow. Each has a parameterless constructor, is shown with
-`ShowDialog()`, and exposes `bool WasSuccessful`. The pattern is the same as Spotify and Discord:
+All eight guides (Corsair, Discord, Govee, Home Assistant, OBS, SignalRGB, Spotify, VoiceMeeter) share
+`IntegrationSetupGuide` (Controls/IntegrationSetupGuide.cs), which sits on `DialogFrame`. A guide adds its steps in the
+constructor (`AddStep`, `AddLink`, `AddCopy`, `AddNote`, `AddField`) and calls `Init()`. Each has a parameterless
+constructor, is shown with `ShowDialog()`, and exposes `bool WasSuccessful`:
 
 ```csharp
 var guide = new AmpUp.Controls.XxxSetupGuide { Owner = Window.GetWindow(this) };
@@ -25,9 +26,8 @@ Notes:
 - Set the enable switch before CollectAndSave so the saved config has `Enabled = true`. Check whether
   `_loading` guards apply to that handler.
 - The guide text says Finish saves, tests, or installs, so the wiring must do that.
-- HA and OBS validate on Finish: empty URL/token or host is rejected, and the port must be 1-65535.
-  The OBS password may be empty.
-- Not compiled yet (written on Linux). Build on Windows before wiring.
+- Override `TryFinishAsync` to check the last step; `Reject(field, why)` keeps the guide open. HA and OBS refuse an empty
+  URL, token or host, and a port outside 1-65535. The OBS password may be empty. Govee tries its key first (`ValidateKeyAsync`).
 
 Wiring status: all guides are opened from the single header button `BtnIntegrationSetupGuide` on the
 Settings → Integrations page (`OnIntegrationSetupGuide` in Views/SettingsView.Integrations.cs), which

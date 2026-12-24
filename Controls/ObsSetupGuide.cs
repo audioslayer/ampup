@@ -1,12 +1,8 @@
-using System.Windows.Controls;
-
 namespace AmpUp.Controls;
 
 /// <summary>
-/// 4-step wizard for OBS Studio's built-in WebSocket server: install OBS,
-/// enable the server, read Connect Info, enter host/port/password. Modal
-/// returns WasSuccessful + Host + Port + Password for the caller to save
-/// and run Test connection.
+/// OBS Studio's built-in WebSocket server: turn it on, read the connect info, enter it.
+/// The caller saves <see cref="Host"/>, <see cref="Port"/> and <see cref="Password"/> and tests the connection.
 /// </summary>
 public class ObsSetupGuide : IntegrationSetupGuide
 {
@@ -18,57 +14,44 @@ public class ObsSetupGuide : IntegrationSetupGuide
     public const int DefaultPort = 4455;
     private const string ObsUrl = "https://obsproject.com";
 
-    private readonly TextBox _hostBox;
-    private readonly TextBox _portBox;
-    private readonly PasswordBox _passwordBox;
+    private readonly DialogField _host;
+    private readonly DialogField _port;
+    private readonly DialogField _password;
 
     public ObsSetupGuide()
-        : base("OBS Studio Setup Guide", "●", "#9B7BFF", "#B49BFF")
+        : base("OBS Studio", "Control scenes, sources, recording and streaming", "obs")
     {
-        var s1 = MakeStep(1, "Install OBS Studio",
+        var s1 = AddStep("Install OBS Studio",
             "Amp Up talks to OBS through the WebSocket server that is built into OBS Studio 28 and newer. Install or update OBS, then open it.");
-        s1.Children.Add(MakeLinkButton("Get OBS Studio ↗", ObsUrl));
-        AddStep(s1);
+        AddLink(s1, "Get OBS Studio", ObsUrl);
 
-        var s2 = MakeStep(2, "Enable the WebSocket server",
-            "In OBS, open Tools → WebSocket Server Settings and tick Enable WebSocket server. Click Apply.");
-        s2.Children.Add(MakeCopyCard("DEFAULT PORT", DefaultPort.ToString()));
-        s2.Children.Add(MakeSubtext("Leave the port at 4455 unless something else already uses it."));
-        AddStep(s2);
+        var s2 = AddStep("Turn on the WebSocket server",
+            "In OBS, open Tools > WebSocket Server Settings and tick Enable WebSocket server. Click Apply.");
+        AddCopy(s2, "Default port", DefaultPort.ToString());
+        AddNote(s2, "Leave the port at 4455 unless something else already uses it.");
 
-        var s3 = MakeStep(3, "Copy the connect info",
+        var s3 = AddStep("Copy the connect info",
             "In the same window, click Show Connect Info. Note the port and copy the server password.");
-        s3.Children.Add(MakeSubtext("OBS on another PC? Use that PC's IP address as the host and allow the port through its firewall."));
-        AddStep(s3);
+        AddNote(s3, "OBS on another PC? Use that PC's IP address as the host and allow the port through its firewall.");
 
-        var s4 = MakeStep(4, "Enter the connection",
-            "Fill in the host, port and password. Click Finish and Settings will save them and test the connection.");
-        s4.Children.Add(MakeFieldLabel("HOST"));
-        _hostBox = MakeTextInput(DefaultHost);
-        s4.Children.Add(_hostBox);
-        s4.Children.Add(MakeFieldLabel("PORT"));
-        _portBox = MakeTextInput(DefaultPort.ToString());
-        s4.Children.Add(_portBox);
-        s4.Children.Add(MakeFieldLabel("PASSWORD"));
-        _passwordBox = MakePasswordInput();
-        s4.Children.Add(_passwordBox);
-        AddStep(s4);
+        var s4 = AddStep("Enter the connection",
+            "Click Finish and Settings saves it and tests the connection.");
+        _host = AddField(s4, "Host", DefaultHost, DefaultHost);
+        _port = AddField(s4, "Port", DefaultPort.ToString(), DefaultPort.ToString());
+        _password = AddField(s4, "Password", "Leave empty if OBS doesn't ask for one", password: true);
 
         Init();
     }
 
-    protected override bool TryFinish()
+    protected override Task<bool> TryFinishAsync()
     {
-        var host = _hostBox.Text.Trim();
-        if (string.IsNullOrEmpty(host)) { _hostBox.Focus(); return false; }
-        if (!int.TryParse(_portBox.Text.Trim(), out var port) || port < 1 || port > 65535)
-        {
-            _portBox.Focus();
-            return false;
-        }
+        var host = _host.Value.Trim();
+        if (host.Length == 0) return Task.FromResult(Reject(_host, "Enter the host, usually localhost."));
+        if (!int.TryParse(_port.Value.Trim(), out var port) || port < 1 || port > 65535)
+            return Task.FromResult(Reject(_port, "The port is a number from 1 to 65535."));
         Host = host;
         Port = port;
-        Password = _passwordBox.Password;
-        return true;
+        Password = _password.Value;
+        return Task.FromResult(true);
     }
 }

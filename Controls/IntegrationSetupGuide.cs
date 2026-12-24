@@ -1,526 +1,229 @@
+using System.Diagnostics;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Input;
 using System.Windows.Media;
-using System.Windows.Media.Effects;
-using System.Windows.Shapes;
+using System.Windows.Media.Imaging;
+using System.Windows.Threading;
+using Material.Icons;
 
 namespace AmpUp.Controls;
 
 /// <summary>
-/// Shared chrome for the integration setup wizards (Home Assistant, OBS,
-/// VoiceMeeter, Corsair, SignalRGB). Same look and flow as
-/// SpotifySetupGuide: title bar, one step at a time, Back / dots / Next,
-/// Finish on the last step. Subclasses add their steps in the constructor
-/// via AddStep, then call Init(). Finish sets WasSuccessful and
-/// DialogResult = true so the caller can run the integration's Connect.
+/// The setup guides for integrations: steps on the left, the current one next to them, Back and Next / Finish.
+/// Subclasses add their steps in the constructor and then call <see cref="Init"/>. Finish sets
+/// <see cref="WasSuccessful"/> and DialogResult so the caller can save and connect.
 /// </summary>
-public abstract class IntegrationSetupGuide : Window
+public abstract class IntegrationSetupGuide : DialogFrame
 {
-    public bool WasSuccessful { get; private set; } = false;
+    public bool WasSuccessful { get; private set; }
 
-    private int _currentStep = 0;
-    private readonly List<UIElement> _stepPanels = new();
-    private Ellipse[] _dots = Array.Empty<Ellipse>();
-    private ContentPresenter _stepContent = null!;
-    private Button _backButton = null!;
-    private Button _nextButton = null!;
+    private sealed record Step(string Title, StackPanel Panel, List<DialogField> Fields);
 
-    private readonly string _titleText;
-    private readonly string _glyph;
-    private readonly string _accentHex;
-    protected readonly SolidColorBrush Accent;
-    protected readonly SolidColorBrush AccentGlow;
+    private readonly List<Step> _steps = new();
+    private readonly ContentControl _page = new() { Focusable = false };
+    private readonly TextBlock _message = Text("", 12, "TextSecBrush");
+    private readonly DialogButton _back;
+    private readonly DialogButton _next;
+    private readonly string _finishLabel;
+    private StepRail _rail = null!;
+    private int _current;
+    private bool _finishing;
 
-    private static Brush Res(string key) => (Brush)Application.Current.FindResource(key);
-    private static SolidColorBrush BgBase     => (SolidColorBrush)Res("BgBaseBrush");
-    private static SolidColorBrush CardBorder => (SolidColorBrush)Res("CardBorderBrush");
-    protected static SolidColorBrush InputBg    => (SolidColorBrush)Res("InputBgBrush");
-    protected static SolidColorBrush InputBorder=> (SolidColorBrush)Res("InputBorderBrush");
-    protected static readonly SolidColorBrush TextPrimary   = new(Color.FromRgb(0xE8, 0xE8, 0xE8));
-    private static readonly SolidColorBrush TextSec       = new(Color.FromRgb(0xB0, 0xB0, 0xB0));
-    private static readonly SolidColorBrush TextDim       = new(Color.FromRgb(0x8A, 0x8A, 0x8A));
-    private static readonly SolidColorBrush DangerRed     = new(Color.FromRgb(0xFF, 0x44, 0x44));
-    private static SolidColorBrush DotInactive => (SolidColorBrush)Res("InputBorderBrush");
-    private static SolidColorBrush NavButtonBg => (SolidColorBrush)Res("CardBorderBrush");
-    private static SolidColorBrush NavButtonHover => new(Color.FromRgb(0x38, 0x38, 0x38));
-
-    protected IntegrationSetupGuide(string title, string glyph, string accentHex, string accentGlowHex)
+    protected IntegrationSetupGuide(string name, string subtitle, MaterialIconKind icon, Color color, string finishLabel = "Finish")
+        : base($"Set up {name}", subtitle, icon, 680, 480, color)
     {
-        _titleText = title;
-        _glyph = glyph;
-        _accentHex = accentHex;
-        Accent = new SolidColorBrush((Color)ColorConverter.ConvertFromString(accentHex));
-        AccentGlow = new SolidColorBrush((Color)ColorConverter.ConvertFromString(accentGlowHex));
-
-        WindowStyle = WindowStyle.None;
-        Background = BgBase;
-        Width = 560;
-        Height = 620;
-        ResizeMode = ResizeMode.NoResize;
-        ShowInTaskbar = false;
-        WindowStartupLocation = WindowStartupLocation.CenterOwner;
+        _finishLabel = finishLabel;
+        SetFooterLeft(_message);
+        _back = AddButton("Back", () => ShowStep(_current - 1), MaterialIconKind.ArrowLeft);
+        _next = AddButton("Next", Accept, MaterialIconKind.ArrowRight, DialogButton.Look.Main);
     }
+
+    /// <summary>With the service's own logo from Assets/integrations.</summary>
+    protected IntegrationSetupGuide(string name, string subtitle, string logo, string finishLabel = "Finish")
+        : this(name, subtitle, MaterialIconKind.Connection, ThemeManager.Accent, finishLabel)
+        => SetIcon(new BitmapImage(new Uri($"pack://application:,,,/AmpUp;component/Assets/integrations/{logo}.png")));
 
     /// <summary>Call once at the end of the subclass constructor, after all AddStep calls.</summary>
     protected void Init()
     {
-        Content = BuildContent();
-        UpdateStep();
+        _rail = new StepRail(_steps.Select(s => s.Title).ToList(), _ => !_finishing, ShowStep) { Margin = new Thickness(-8, 2, 14, 0) };
+        var card = new Border { CornerRadius = new CornerRadius(14), BorderThickness = new Thickness(1), Child = _page };
+        card.SetResourceReference(Border.BackgroundProperty, "CardBgBrush");
+        card.SetResourceReference(Border.BorderBrushProperty, "CardBorderBrush");
+        var layout = new DockPanel();
+        DockPanel.SetDock(_rail, Dock.Left);
+        layout.Children.Add(_rail);
+        layout.Children.Add(card);
+        SetBody(layout, scroll: false);
+        ShowStep(0);
     }
 
-    protected void AddStep(UIElement panel) => _stepPanels.Add(panel);
+    // ── Building a step ──────────────────────────────────────────────
 
-    /// <summary>
-    /// Last-step validation. Return false (and focus the bad field) to stay
-    /// on the step; return true to close with success.
-    /// </summary>
-    protected virtual bool TryFinish() => true;
-
-    private UIElement BuildContent()
+    /// <summary>A step with a title and what to do; add links, values to copy and fields to it.</summary>
+    protected StackPanel AddStep(string title, string body)
     {
-        var outer = new Border
-        {
-            BorderBrush = CardBorder,
-            BorderThickness = new Thickness(1),
-            Background = BgBase,
-        };
-
-        var root = new Grid();
-        root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(48) });
-        root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
-        root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(80) });
-
-        root.Children.Add(BuildTitleBar());
-        var contentArea = new Grid();
-        _stepContent = new ContentPresenter
-        {
-            VerticalAlignment = VerticalAlignment.Center,
-            HorizontalAlignment = HorizontalAlignment.Center,
-        };
-        contentArea.Children.Add(_stepContent);
-        Grid.SetRow(contentArea, 1);
-        root.Children.Add(contentArea);
-
-        var navBar = BuildNavBar();
-        Grid.SetRow(navBar, 2);
-        root.Children.Add(navBar);
-
-        outer.Child = root;
-        return outer;
-    }
-
-    private UIElement BuildTitleBar()
-    {
-        var bar = new Grid { Background = Res("BgDarkBrush") };
-        bar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        bar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        bar.MouseLeftButtonDown += (_, e) =>
-        {
-            if (e.ButtonState == MouseButtonState.Pressed) try { DragMove(); } catch (InvalidOperationException) { }
-        };
-
-        var stack = new StackPanel
-        {
-            Orientation = Orientation.Horizontal,
-            VerticalAlignment = VerticalAlignment.Center,
-            Margin = new Thickness(16, 0, 0, 0),
-        };
-        stack.Children.Add(new TextBlock
-        {
-            Text = _glyph,
-            FontSize = 18,
-            Foreground = Accent,
-            VerticalAlignment = VerticalAlignment.Center,
-            Margin = new Thickness(0, 0, 10, 0),
-            FontWeight = FontWeights.Bold,
-        });
-        stack.Children.Add(new TextBlock
-        {
-            Text = _titleText,
-            FontSize = 13,
-            FontWeight = FontWeights.SemiBold,
-            Foreground = TextPrimary,
-            VerticalAlignment = VerticalAlignment.Center,
-        });
-        Grid.SetColumn(stack, 0);
-        bar.Children.Add(stack);
-
-        var close = new Button
-        {
-            Content = "✕",
-            Width = 48, Height = 48,
-            Background = Brushes.Transparent,
-            Foreground = TextSec,
-            BorderThickness = new Thickness(0),
-            FontSize = 14,
-            Cursor = Cursors.Hand,
-        };
-        close.Click += (_, _) => { DialogResult = false; Close(); };
-        close.MouseEnter += (_, _) => close.Foreground = DangerRed;
-        close.MouseLeave += (_, _) => close.Foreground = TextSec;
-        Grid.SetColumn(close, 1);
-        bar.Children.Add(close);
-
-        bar.Children.Add(new Border { Height = 1, Background = CardBorder, VerticalAlignment = VerticalAlignment.Bottom });
-        return bar;
-    }
-
-    // ── Step building helpers (for subclasses) ──────────────────────────
-
-    /// <summary>Standard step: number badge, title, body, optional subtext.</summary>
-    protected StackPanel MakeStep(int number, string title, string body)
-    {
-        var panel = new StackPanel
-        {
-            HorizontalAlignment = HorizontalAlignment.Center,
-            VerticalAlignment = VerticalAlignment.Center,
-            Width = 460,
-        };
-        panel.Children.Add(MakeNumberIcon(number.ToString(), _accentHex));
-        panel.Children.Add(MakeTitle(title));
-        panel.Children.Add(MakeBody(body));
+        var panel = new StackPanel { Margin = new Thickness(20, 18, 20, 18) };
+        panel.Children.Add(Text(title, 16, "TextPrimaryBrush", semibold: true));
+        var text = Text(body, 13, "TextSecBrush");
+        text.LineHeight = 20;
+        text.Margin = new Thickness(0, 6, 0, 0);
+        panel.Children.Add(text);
+        _steps.Add(new Step(title, panel, new List<DialogField>()));
         return panel;
     }
 
-    private Border MakeNumberIcon(string label, string colorHex)
+    /// <summary>A side remark below the rest of the step.</summary>
+    protected static void AddNote(StackPanel step, string text)
     {
-        var c = (Color)ColorConverter.ConvertFromString(colorHex);
-        var card = new Border
+        var icon = UiKit.Icon(MaterialIconKind.InformationOutline, 15);
+        icon.VerticalAlignment = VerticalAlignment.Top;
+        icon.Margin = new Thickness(0, 1, 8, 0);
+        DockPanel.SetDock(icon, Dock.Left);
+        var row = new DockPanel { Margin = new Thickness(0, 14, 0, 0) };
+        row.Children.Add(icon);
+        row.Children.Add(Text(text, 12, "TextDimBrush"));
+        step.Children.Add(row);
+    }
+
+    /// <summary>Opens a web page in the browser.</summary>
+    protected static void AddLink(StackPanel step, string text, string url)
+        => step.Children.Add(new DialogButton(text, () =>
         {
-            Width = 72, Height = 72,
-            CornerRadius = new CornerRadius(36),
-            Background = new SolidColorBrush(Color.FromArgb(0x30, c.R, c.G, c.B)),
-            BorderBrush = new SolidColorBrush(c),
-            BorderThickness = new Thickness(2),
-            HorizontalAlignment = HorizontalAlignment.Center,
-            Margin = new Thickness(0, 0, 0, 20),
-            Effect = new DropShadowEffect
+            try { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }); }
+            catch (Exception ex) { Logger.Log($"Setup guide link failed: {ex.Message}"); }
+        }, MaterialIconKind.OpenInNew)
+        {
+            HorizontalAlignment = HorizontalAlignment.Left,
+            Margin = new Thickness(0, 14, 0, 0),
+            ToolTip = url,
+        });
+
+    /// <summary>A value to paste somewhere else, with a Copy button.</summary>
+    protected static void AddCopy(StackPanel step, string label, string value)
+    {
+        DialogButton copy = null!;
+        copy = new DialogButton("Copy", () =>
+        {
+            try { Clipboard.SetText(value); }
+            catch { return; } // another app has the clipboard open
+            copy.Label = "Copied";
+            copy.Icon = MaterialIconKind.Check;
+            var reset = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(1200) };
+            reset.Tick += (_, _) =>
             {
-                Color = c,
-                BlurRadius = 20,
-                ShadowDepth = 0,
-                Opacity = 0.3,
-            },
-        };
-        card.Child = new TextBlock
-        {
-            Text = label,
-            FontSize = 28,
-            FontWeight = FontWeights.Bold,
-            Foreground = new SolidColorBrush(c),
-            HorizontalAlignment = HorizontalAlignment.Center,
-            VerticalAlignment = VerticalAlignment.Center,
-        };
-        return card;
-    }
-
-    private TextBlock MakeTitle(string text) => new()
-    {
-        Text = text,
-        FontSize = 20,
-        FontWeight = FontWeights.SemiBold,
-        Foreground = TextPrimary,
-        TextAlignment = TextAlignment.Center,
-        HorizontalAlignment = HorizontalAlignment.Center,
-        Margin = new Thickness(0, 0, 0, 12),
-        TextWrapping = TextWrapping.Wrap,
-    };
-
-    private TextBlock MakeBody(string text) => new()
-    {
-        Text = text,
-        FontSize = 14,
-        Foreground = TextSec,
-        TextAlignment = TextAlignment.Center,
-        HorizontalAlignment = HorizontalAlignment.Center,
-        TextWrapping = TextWrapping.Wrap,
-        Margin = new Thickness(0, 0, 0, 16),
-    };
-
-    protected TextBlock MakeSubtext(string text) => new()
-    {
-        Text = text,
-        FontSize = 12,
-        Foreground = TextDim,
-        TextAlignment = TextAlignment.Center,
-        HorizontalAlignment = HorizontalAlignment.Center,
-        TextWrapping = TextWrapping.Wrap,
-        FontStyle = FontStyles.Italic,
-        Margin = new Thickness(0, 4, 0, 0),
-    };
-
-    /// <summary>Accent pill button that opens a URL in the default browser.</summary>
-    protected Button MakeLinkButton(string text, string url)
-    {
-        var btn = new Button
-        {
-            Content = text,
-            Padding = new Thickness(22, 8, 22, 8),
-            Background = Accent,
-            Foreground = new SolidColorBrush(Color.FromRgb(0x0F, 0x0F, 0x0F)),
-            BorderThickness = new Thickness(0),
-            BorderBrush = CardBorder,
-            FontSize = 13,
-            FontWeight = FontWeights.SemiBold,
-            Cursor = Cursors.Hand,
-            HorizontalAlignment = HorizontalAlignment.Center,
-            Margin = new Thickness(0, 0, 0, 14),
-        };
-        btn.MouseEnter += (_, _) => btn.Background = AccentGlow;
-        btn.MouseLeave += (_, _) => btn.Background = Accent;
-        btn.Click += (_, _) =>
-        {
-            try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true }); }
-            catch { }
-        };
-        return btn;
-    }
-
-    /// <summary>LABEL + monospace VALUE card with a Copy button (same as Spotify's redirect URI card).</summary>
-    protected Border MakeCopyCard(string label, string value)
-    {
-        var card = new Border
-        {
-            CornerRadius = new CornerRadius(8),
-            Background = InputBg,
-            BorderBrush = InputBorder,
-            BorderThickness = new Thickness(1),
-            Padding = new Thickness(14, 10, 10, 10),
-            Width = 440,
-            HorizontalAlignment = HorizontalAlignment.Center,
-            Margin = new Thickness(0, 0, 0, 14),
-        };
-
-        var grid = new Grid();
-        grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-
-        var labelBlock = new TextBlock
-        {
-            Text = label,
-            FontSize = 10,
-            FontWeight = FontWeights.SemiBold,
-            Foreground = TextDim,
-            Margin = new Thickness(0, 0, 0, 4),
-        };
-        Grid.SetColumn(labelBlock, 0);
-        Grid.SetRow(labelBlock, 0);
-        grid.Children.Add(labelBlock);
-
-        var valueBlock = new TextBlock
-        {
-            Text = value,
-            FontSize = 14,
-            FontFamily = new FontFamily("Consolas, Menlo, monospace"),
-            Foreground = Accent,
-            TextTrimming = TextTrimming.CharacterEllipsis,
-            VerticalAlignment = VerticalAlignment.Center,
-        };
-        Grid.SetColumn(valueBlock, 0);
-        Grid.SetRow(valueBlock, 1);
-        grid.Children.Add(valueBlock);
-
-        var copyBtn = new Button
-        {
-            Content = "Copy",
-            Padding = new Thickness(14, 6, 14, 6),
-            Background = Accent,
-            Foreground = new SolidColorBrush(Color.FromRgb(0x0F, 0x0F, 0x0F)),
-            BorderThickness = new Thickness(0),
-            FontSize = 12,
-            FontWeight = FontWeights.SemiBold,
-            Cursor = Cursors.Hand,
-            VerticalAlignment = VerticalAlignment.Center,
-            Margin = new Thickness(10, 0, 0, 0),
-        };
-        copyBtn.Click += (_, _) =>
-        {
-            try
-            {
-                Clipboard.SetText(value);
-                copyBtn.Content = "Copied!";
-                var t = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(1200) };
-                t.Tick += (_, _) => { copyBtn.Content = "Copy"; t.Stop(); };
-                t.Start();
-            }
-            catch { }
-        };
-        copyBtn.MouseEnter += (_, _) => copyBtn.Background = AccentGlow;
-        copyBtn.MouseLeave += (_, _) => copyBtn.Background = Accent;
-        Grid.SetColumn(copyBtn, 1);
-        Grid.SetRowSpan(copyBtn, 2);
-        grid.Children.Add(copyBtn);
-
-        card.Child = grid;
-        return card;
-    }
-
-    /// <summary>Small caption above an input field.</summary>
-    protected TextBlock MakeFieldLabel(string text) => new()
-    {
-        Text = text,
-        FontSize = 10,
-        FontWeight = FontWeights.SemiBold,
-        Foreground = TextDim,
-        Width = 420,
-        HorizontalAlignment = HorizontalAlignment.Center,
-        Margin = new Thickness(0, 0, 0, 4),
-    };
-
-    /// <summary>Text input styled like Spotify's Client ID box.</summary>
-    protected TextBox MakeTextInput(string initial = "")
-    {
-        var box = new TextBox
-        {
-            Text = initial,
-            Width = 420, Height = 40,
-            FontSize = 13,
-            Background = InputBg,
-            Foreground = TextPrimary,
-            CaretBrush = Accent,
-            BorderBrush = InputBorder,
-            BorderThickness = new Thickness(1),
-            Padding = new Thickness(12, 10, 12, 10),
-            HorizontalAlignment = HorizontalAlignment.Center,
-            Margin = new Thickness(0, 0, 0, 8),
-            VerticalContentAlignment = VerticalAlignment.Center,
-        };
-        box.GotFocus  += (_, _) => box.BorderBrush = Accent;
-        box.LostFocus += (_, _) => box.BorderBrush = InputBorder;
-        return box;
-    }
-
-    /// <summary>Password input matching MakeTextInput.</summary>
-    protected PasswordBox MakePasswordInput()
-    {
-        var box = new PasswordBox
-        {
-            Width = 420, Height = 40,
-            FontSize = 13,
-            Background = InputBg,
-            Foreground = TextPrimary,
-            CaretBrush = Accent,
-            BorderBrush = InputBorder,
-            BorderThickness = new Thickness(1),
-            Padding = new Thickness(12, 10, 12, 10),
-            HorizontalAlignment = HorizontalAlignment.Center,
-            Margin = new Thickness(0, 0, 0, 8),
-            VerticalContentAlignment = VerticalAlignment.Center,
-        };
-        box.GotFocus  += (_, _) => box.BorderBrush = Accent;
-        box.LostFocus += (_, _) => box.BorderBrush = InputBorder;
-        return box;
-    }
-
-    // ── Navigation ──────────────────────────────────────────────────────
-
-    private UIElement BuildNavBar()
-    {
-        var nav = new Grid();
-        nav.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1) });
-        nav.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
-
-        var sep = new Border { Background = CardBorder, Height = 1, VerticalAlignment = VerticalAlignment.Top };
-        Grid.SetRow(sep, 0);
-        nav.Children.Add(sep);
-
-        var grid = new Grid { Margin = new Thickness(24, 0, 24, 0) };
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-
-        _backButton = MakeNavButton("← Back", false);
-        _backButton.Click += (_, _) => NavigateTo(_currentStep - 1);
-        Grid.SetColumn(_backButton, 0);
-        grid.Children.Add(_backButton);
-
-        var dotsPanel = new StackPanel
-        {
-            Orientation = Orientation.Horizontal,
-            HorizontalAlignment = HorizontalAlignment.Center,
-            VerticalAlignment = VerticalAlignment.Center,
-        };
-        _dots = new Ellipse[_stepPanels.Count];
-        for (int i = 0; i < _dots.Length; i++)
-        {
-            _dots[i] = new Ellipse
-            {
-                Width = 8, Height = 8,
-                Fill = DotInactive,
-                Margin = new Thickness(i == 0 ? 0 : 6, 0, 0, 0),
+                reset.Stop();
+                copy.Label = "Copy";
+                copy.Icon = MaterialIconKind.ContentCopy;
             };
-            dotsPanel.Children.Add(_dots[i]);
-        }
-        Grid.SetColumn(dotsPanel, 1);
-        grid.Children.Add(dotsPanel);
+            reset.Start();
+        }, MaterialIconKind.ContentCopy) { Margin = new Thickness(10, 0, 0, 0) };
+        DockPanel.SetDock(copy, Dock.Right);
 
-        _nextButton = MakeNavButton("Next →", true);
-        _nextButton.Click += (_, _) =>
+        var texts = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+        texts.Children.Add(Text(label, 11, "TextDimBrush"));
+        var shown = Text(value, 13, "TextPrimaryBrush");
+        shown.FontFamily = new FontFamily("Consolas");
+        shown.Margin = new Thickness(0, 2, 0, 0);
+        texts.Children.Add(shown);
+        var row = new DockPanel();
+        row.Children.Add(copy);
+        row.Children.Add(texts);
+        var box = new Border { Child = row, CornerRadius = new CornerRadius(10), BorderThickness = new Thickness(1), Padding = new Thickness(12, 9, 9, 9), Margin = new Thickness(0, 14, 0, 0) };
+        box.SetResourceReference(Border.BackgroundProperty, "InputBgBrush");
+        box.SetResourceReference(Border.BorderBrushProperty, "InputBorderBrush");
+        step.Children.Add(box);
+    }
+
+    /// <summary>A labelled field in the step that was added last.</summary>
+    protected DialogField AddField(StackPanel step, string label, string hint, string text = "", bool password = false)
+    {
+        var caption = Text(label, 12, "TextSecBrush");
+        caption.Margin = new Thickness(2, step.Children.Count > 2 ? 9 : 14, 0, 4);
+        step.Children.Add(caption);
+        var field = new DialogField(hint, text: text, password: password);
+        field.Changed += () =>
         {
-            if (_currentStep < _stepPanels.Count - 1) NavigateTo(_currentStep + 1);
-            else OnFinish();
+            field.Error = false;
+            ShowMessage("");
         };
-        Grid.SetColumn(_nextButton, 2);
-        grid.Children.Add(_nextButton);
-
-        Grid.SetRow(grid, 1);
-        nav.Children.Add(grid);
-        return nav;
+        step.Children.Add(field);
+        _steps[^1].Fields.Add(field);
+        return field;
     }
 
-    private Button MakeNavButton(string label, bool accent)
+    // ── Finishing ────────────────────────────────────────────────────
+
+    /// <summary>
+    /// Checks the last step. False (with <see cref="Reject"/>) stays on it, true closes with success.
+    /// </summary>
+    protected virtual Task<bool> TryFinishAsync() => Task.FromResult(true);
+
+    /// <summary>Mark a field as wrong and say why.</summary>
+    protected bool Reject(DialogField field, string why)
     {
-        var btn = new Button
+        field.Error = true;
+        field.FocusAll();
+        ShowMessage(why, "DangerRedBrush");
+        return false;
+    }
+
+    protected void ShowMessage(string text, string brush = "TextSecBrush")
+    {
+        _message.Text = text;
+        _message.SetResourceReference(TextBlock.ForegroundProperty, brush);
+    }
+
+    protected override async void Accept()
+    {
+        if (_finishing) return;
+        if (_current < _steps.Count - 1)
         {
-            Content = label,
-            Width = 110, Height = 36,
-            Background = accent ? Accent : NavButtonBg,
-            Foreground = accent ? new SolidColorBrush(Color.FromRgb(0x0F, 0x0F, 0x0F)) : TextSec,
-            BorderThickness = new Thickness(accent ? 0 : 1),
-            BorderBrush = CardBorder,
-            FontSize = 13,
-            FontWeight = accent ? FontWeights.SemiBold : FontWeights.Normal,
-            Cursor = Cursors.Hand,
-            VerticalAlignment = VerticalAlignment.Center,
-        };
-        if (accent)
-        {
-            btn.MouseEnter += (_, _) => btn.Background = AccentGlow;
-            btn.MouseLeave += (_, _) => btn.Background = Accent;
+            ShowStep(_current + 1);
+            return;
         }
-        else
+        _finishing = true;
+        _back.IsEnabled = _next.IsEnabled = _page.IsEnabled = false;
+        bool ok = false;
+        try { ok = await TryFinishAsync(); }
+        catch (Exception ex)
         {
-            btn.MouseEnter += (_, _) => btn.Background = NavButtonHover;
-            btn.MouseLeave += (_, _) => btn.Background = NavButtonBg;
+            Logger.Log($"Setup guide failed: {ex.Message}");
+            ShowMessage("Something went wrong. Please try again.", "DangerRedBrush");
         }
-        return btn;
-    }
-
-    private void NavigateTo(int step)
-    {
-        _currentStep = step;
-        UpdateStep();
-    }
-
-    private void UpdateStep()
-    {
-        if (_stepPanels.Count == 0) return;
-        _stepContent.Content = _stepPanels[_currentStep];
-        for (int i = 0; i < _dots.Length; i++)
-            _dots[i].Fill = (i == _currentStep) ? Accent : DotInactive;
-        int last = _stepPanels.Count - 1;
-        _backButton.Visibility = (_currentStep == 0) ? Visibility.Hidden : Visibility.Visible;
-        _nextButton.Content = (_currentStep == last) ? "Finish" : "Next →";
-    }
-
-    private void OnFinish()
-    {
-        if (!TryFinish()) return;
+        if (IsClosed) return; // closed while it was connecting
+        _finishing = false;
+        _back.IsEnabled = _next.IsEnabled = _page.IsEnabled = true;
+        if (!ok)
+        {
+            _steps[_current].Fields.Find(f => f.Error)?.FocusAll(); // disabled fields can't take the keyboard
+            return;
+        }
         WasSuccessful = true;
-        DialogResult = true;
-        Close();
+        CloseWith(true);
+    }
+
+    private void ShowStep(int step)
+    {
+        if (_finishing) return;
+        _current = step;
+        ShowMessage("");
+        _page.Content = new ScrollViewer { Content = Detach(_steps[step].Panel), VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false };
+        _rail.Show(step);
+        bool last = step == _steps.Count - 1;
+        _back.Visibility = step == 0 ? Visibility.Collapsed : Visibility.Visible;
+        _next.Label = last ? _finishLabel : "Next";
+        _next.Icon = last ? MaterialIconKind.Check : MaterialIconKind.ArrowRight;
+        // Straight to the first field that still needs something
+        var fields = _steps[step].Fields;
+        if ((fields.Find(f => f.Value.Length == 0) ?? fields.FirstOrDefault()) is { } field)
+            Dispatcher.BeginInvoke(field.FocusAll, DispatcherPriority.Input);
+        else Focus();
+    }
+
+    private static StackPanel Detach(StackPanel panel)
+    {
+        if (panel.Parent is ScrollViewer old) old.Content = null;
+        return panel;
     }
 }
