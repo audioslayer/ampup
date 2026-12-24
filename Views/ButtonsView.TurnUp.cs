@@ -313,13 +313,23 @@ public partial class ButtonsView
         _tuButton = i;
         _tuGesture = gesture;
         RefreshTurnUpPage();
-        if (!_tuPanelOpen) OpenTuPanel();
-        else if (changed)
+        bool wasOpen = _tuPanelOpen;
+        SyncTuPanel();
+        if (wasOpen && _tuPanelOpen && changed)
         {
             _tuPanelScroll?.ScrollToTop();
             _tuPanelScroll?.BeginAnimation(OpacityProperty, new DoubleAnimation(0.25, 1, TimeSpan.FromMilliseconds(160)));
         }
     }
+
+    /// <summary>Show the panel only for an action that has something to set.</summary>
+    private void SyncTuPanel()
+    {
+        if (TuHasOptions) OpenTuPanel();
+        else CloseTuPanel();
+    }
+
+    private bool TuHasOptions => TuSetupLabels(TuCombo(_tuButton, _tuGesture).SelectedValue) != null;
 
     private void OnTuBackgroundClick()
     {
@@ -367,6 +377,7 @@ public partial class ButtonsView
         var combo = TuCombo(i, g);
         string action = combo.SelectedValue;
         if (action is "macro" or "macro_hold") return V2KeysText(GetTextBoxValue(TuMacroBox(i, g)));
+        if (action == "quick_wheel") return "Set up on the OSD page";
         if (action == "type_text") return TuConfig(i)?.TextSnippet ?? "";
         if (UsesLinkedKnob(action)) return TuKnobPicker(i, g).SelectedDisplay;
         if (!string.IsNullOrEmpty(combo.SelectedSubTag))
@@ -472,9 +483,8 @@ public partial class ButtonsView
         _tuTextPanel.Visibility = action == "type_text" ? Visibility.Visible : Visibility.Collapsed;
         if (!_tuTextBox.IsKeyboardFocused) _tuTextBox.Text = TuConfig(_tuButton)?.TextSnippet ?? "";
 
-        _tuNoOptions.Visibility = TuSetupLabels(action) == null ? Visibility.Visible : Visibility.Collapsed;
-        _tuNoOptions.Text = action == "none" ? "Nothing is set yet. Pick an action in the bar below."
-            : action == "quick_wheel" ? "Set up what the wheel shows on the OSD page." : "This action has nothing else to set.";
+        _tuNoOptions.Visibility = TuHasOptions ? Visibility.Collapsed : Visibility.Visible;
+        _tuNoOptions.Text = action == "none" ? "Nothing is set yet. Pick an action in the bar below." : "This action has nothing else to set.";
     }
 
     /// <summary>"PositionFill" as "Position Fill".</summary>
@@ -532,6 +542,7 @@ public partial class ButtonsView
         UpdateTuFields(i, _tuGesture, action);
         _loading = false;
         SaveTuNow();
+        SyncTuPanel();
     }
 
     /// <summary>Show the fields that belong to an action.</summary>
@@ -774,7 +785,7 @@ public partial class ButtonsView
         }
 
         var missing = TuMissing(_tuButton, _tuGesture);
-        string? change = missing != null ? null : TuSetupLabels(action)?.Change;
+        string? change = missing != null ? null : TuSetupLabels(action)?.Change ?? "Rename";
         if (_tuBarSetup != null) _tuBarSetup.Visibility = missing != null ? Visibility.Visible : Visibility.Collapsed;
         if (_tuBarSetupText != null) _tuBarSetupText.Text = missing?.Do ?? "";
         if (_tuBarChange != null) _tuBarChange.Visibility = change != null ? Visibility.Visible : Visibility.Collapsed;
@@ -793,9 +804,20 @@ public partial class ButtonsView
             SetTextBoxValue(box, keys);
             SaveTuNow();
         }
-        else if (!_tuPanelOpen) OpenTuPanel();
+        else if (!_tuPanelOpen)
+        {
+            OpenTuPanel();
+            if (!TuHasOptions) StartRename(_headers[_tuButton]);
+        }
         else if (TuMissing(_tuButton, _tuGesture) == null) CloseTuPanel(); // the orange next step only ever opens
     }
+
+    /// <summary>Put the cursor in a name, once its panel is on screen.</summary>
+    private void StartRename(TextBox? name) => Dispatcher.BeginInvoke(DispatcherPriority.Input, () =>
+    {
+        name?.Focus();
+        name?.SelectAll();
+    });
 
     // ── The list ──────────────────────────────────────────────────────
 

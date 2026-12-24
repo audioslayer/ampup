@@ -481,6 +481,9 @@ public partial class ButtonsView
     private int V2PanelFaceForSelection() =>
         _v2SelectionKind != V2SelectionKind.LcdKey || V2MissingSetup(V2SelectedButton(), _v2Gesture) != null ? 2 : 0;
 
+    /// <summary>A button whose action has nothing to set. Screen keys always have an icon and text.</summary>
+    private bool V2PanelIsEmpty => _v2SelectionKind != V2SelectionKind.LcdKey && _v2NoOptions?.Visibility == Visibility.Visible;
+
     /// <summary>
     /// A control was clicked: show its settings. Opening moves the device over, so a key that
     /// reacts to a double-click waits until the second click can no longer come.
@@ -489,6 +492,11 @@ public partial class ButtonsView
     {
         _v2OpenPanelTimer?.Stop();
         ShowV2PanelFace(V2PanelFaceForSelection());
+        if (V2PanelIsEmpty)
+        {
+            CloseV2SidePanel();
+            return;
+        }
         if (_v2SidePanelOpen)
         {
             // Another control's settings: start at the top, with a short fade so the change is noticed.
@@ -802,6 +810,11 @@ public partial class ButtonsView
         var selected = turn ? null : V2SelectedButton();
         var missing = V2MissingSetup(selected, _v2Gesture);
         string? change = turn ? "Knob options" : missing != null || selected == null ? null : V2SetupLabels(GetGestureAction(selected))?.Change;
+        bool noOptions = change == null && missing == null;
+        // Open Space and Screenshot show a card of their own.
+        string set = selected == null ? "none" : GetGestureAction(selected);
+        bool emptyPanel = noOptions && set is not ("open_folder" or "screenshot");
+        if (emptyPanel && _v2SelectionKind == V2SelectionKind.SideButton) change = "Rename";
         if (_v2BarSetup != null) _v2BarSetup.Visibility = missing != null ? Visibility.Visible : Visibility.Collapsed;
         if (_v2BarSetupText != null) _v2BarSetupText.Text = missing?.Do ?? "";
         if (_v2BarChangeText != null) _v2BarChangeText.Text = change ?? "";
@@ -810,7 +823,6 @@ public partial class ButtonsView
             _v2BarChange.Visibility = change != null ? Visibility.Visible : Visibility.Collapsed;
             _v2BarChange.ToolTip = turn ? "Name, sensitivity and range, and whether this Space has its own" : null;
         }
-        bool noOptions = change == null && missing == null;
         // A key whose action has no options goes back to its icon and text.
         if (noOptions && _v2RightTabIndex == 2 && _v2SelectionKind == V2SelectionKind.LcdKey)
         {
@@ -819,11 +831,9 @@ public partial class ButtonsView
         }
         if (_v2NoOptions != null)
         {
-            string action = selected == null ? "none" : GetGestureAction(selected);
-            bool nothing = action is "" or "none";
+            bool nothing = set is "" or "none";
             _v2NoOptions.Text = nothing ? "Nothing is set yet. Pick an action in the bar below." : "This action has nothing else to set.";
-            // These two show a card of their own.
-            _v2NoOptions.Visibility = noOptions && action is not ("open_folder" or "screenshot") ? Visibility.Visible : Visibility.Collapsed;
+            _v2NoOptions.Visibility = emptyPanel ? Visibility.Visible : Visibility.Collapsed;
         }
         // The button whose settings are showing stays lit.
         SetV2BarButtonOn(_v2BarLook, _v2SidePanelOpen && _v2RightTabIndex != 2);
@@ -865,6 +875,7 @@ public partial class ButtonsView
             e.Handled = true;
             CloseV2Catalog();
             onClick();
+            OpenV2PanelForSelection();
         };
         _v2BarGestures!.Children.Add(chip);
     }
@@ -965,6 +976,7 @@ public partial class ButtonsView
         {
             // The orange next step only ever opens: the panel may already be showing it.
             if (!_v2SidePanelOpen || _v2RightTabIndex != 2 || V2MissingSetup(button, _v2Gesture) == null) ToggleV2SidePanel(2);
+            if (_v2SidePanelOpen && V2PanelIsEmpty) StartRename(_v2HeaderBox);
             return;
         }
         if (KeyCaptureDialog.Capture(_v2CommandBar, GetGestureMacroKeys(button)) is { } keys) SaveV2Keys(button, keys);
@@ -1183,7 +1195,9 @@ public partial class ButtonsView
                 ChooseV2Action(item.Value);
                 break;
         }
-        if (_v2SidePanelOpen) ShowV2PanelFace(V2PanelFaceForSelection()); // follow the new action
+        // Follow the new action
+        if (_v2SelectionKind != V2SelectionKind.LcdKey && !V2EditsKnobTurn) OpenV2PanelForSelection();
+        else if (_v2SidePanelOpen) ShowV2PanelFace(V2PanelFaceForSelection());
     }
 
     private void ChooseV2KnobTarget(string target)

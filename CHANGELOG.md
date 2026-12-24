@@ -27,6 +27,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   - The page fills the window, and outlines stay sharp at any size.
 - **Turn Up Buttons page redesigned** to match. Your Turn Up sits in the middle with its real light colors and knob positions, and a card under each button says what Tap, Double press and Hold do. Click one and its settings slide in; click an empty spot to close them. It has the same bar and **All actions** list as the N3 page.
   - An action that still needs something says so in orange, including the two that need a knob chosen (Mute app group and Add focused app to group).
+  - The panel only opens when the action has something to set. Otherwise the bar has a **Rename** button.
   - Type text now has a field for the text. It also works on Double press and Hold, on both the Turn Up and the N3; before, those typed nothing.
 - Overview shows the same Turn Up drawing as the Buttons page, with live lights and what each button does, and uses the same action and app names.
 - **Turn Up Mixer redesigned** to match: your Turn Up at the top, and a card under each knob to pick what it controls, with its live volume. Click a card for its name, apps, curve and volume range.
