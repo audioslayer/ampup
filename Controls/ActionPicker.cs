@@ -130,8 +130,8 @@ public class ActionPicker : System.Windows.Controls.Border
         ["signalrgb_blackout"]      = (MaterialIconKind.LightbulbOff, "SignalRGB blackout", "Turn all SignalRGB lighting black"),
         ["signalrgb_restore"]       = (MaterialIconKind.Restore, "SignalRGB restore", "Bring back the last SignalRGB effect"),
         // Stream Controller
-        ["sc_page_next"]            = (MaterialIconKind.ChevronRight, "Next page", "Go to the next Stream Controller page"),
-        ["sc_page_prev"]            = (MaterialIconKind.ChevronLeft, "Previous page", "Go to the previous Stream Controller page"),
+        ["sc_page_next"]            = (MaterialIconKind.ChevronRight, "Next page", "Go to the next N3 page"),
+        ["sc_page_prev"]            = (MaterialIconKind.ChevronLeft, "Previous page", "Go to the previous N3 page"),
         ["sc_page_home"]            = (MaterialIconKind.Home, "First page", "Jump back to page 1"),
         ["sc_go_to_page"]           = (MaterialIconKind.Numeric, "Go to page", "Jump to a specific page number"),
         // Advanced

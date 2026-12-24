@@ -1101,7 +1101,7 @@ public partial class ButtonsView
         new("Apps", MaterialIconKind.AppsBox, Color.FromRgb(0x44, 0x8A, 0xFF)),
         new("Devices", MaterialIconKind.MonitorShimmer, Color.FromRgb(0xFF, 0xA7, 0x26)),
         new("Lights & Integrations", MaterialIconKind.LightbulbOutline, Color.FromRgb(0xFF, 0xD5, 0x4F)),
-        new("Stream Controller", MaterialIconKind.ViewDashboardOutline, Color.FromRgb(0x26, 0xC6, 0xDA)),
+        new("N3", MaterialIconKind.ViewDashboardOutline, Color.FromRgb(0x26, 0xC6, 0xDA)),
     };
 
     private const string V2SpacePrefix = "space:";

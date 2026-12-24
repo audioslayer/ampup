@@ -168,7 +168,7 @@ public partial class MixerView
             if (!_loading) SaveScSensitivity(idx);
         };
         _scSensitivitySliders[idx] = sensitivity;
-        ui.Settings.Children.Add(_scSensitivityCards[idx] = MakeSectionCard("SENSITIVITY", sensitivity, amount));
+        ui.Settings.Children.Add(_scSensitivityCards[idx] = MakeSectionCard("Sensitivity", sensitivity, amount));
         ui.Settings.Children.Add(_scRangeCards[idx] = MakeKnobRange(() => SaveScRange(idx), out _scRangeSliders[idx]));
     }
 
@@ -247,7 +247,7 @@ public partial class MixerView
                 parts.Add($"{_scSensitivitySliders[i].Value:F1}% per click");
             }
             else parts.Add(target == "sc_space_cycle" ? "One click = next Space" : target == "sc_page_cycle" ? "One click = next page" : "Pick what this knob controls");
-            SetKnobDetail(ui, KnobApps(target, ScKnob(i)), parts);
+            SetKnobDetail(ui, _scTargetPickers[i], KnobApps(target, ScKnob(i)), parts);
             _scStage.Paint(i);
         }
         RefreshTargets();

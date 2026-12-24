@@ -94,7 +94,7 @@ public partial class MainWindow : FluentWindow
             NavigateTo(_mixerView, NavMixer);
             _mixerView.ShowN3Knob(knob);
         };
-        _bindingsView.N3Level = knob => _mixerView.N3Level(knob).Volume;
+        _settingsView.N3Level = _bindingsView.N3Level = knob => _mixerView.N3Level(knob).Volume;
         _mixerView.OnDeviceTab = _buttonsView.OnDeviceTab = SwitchDevice;
         _bindingsView.OnDuplicateProfile = profileName =>
         {
@@ -702,6 +702,13 @@ public partial class MainWindow : FluentWindow
         double gap = ContentHost.Padding.Right;
         sv.Margin = new Thickness(sv.Margin.Left, sv.Margin.Top, sv.Margin.Right - gap, sv.Margin.Bottom);
         sv.Padding = new Thickness(sv.Padding.Left, sv.Padding.Top, sv.Padding.Right + gap, sv.Padding.Bottom);
+        // The bar takes its place out of that gap, or the page and its tabs would shift when one shows
+        var padding = sv.Padding;
+        void KeepWidth(object? s, EventArgs e) => sv.Padding = new Thickness(padding.Left, padding.Top,
+            padding.Right - (sv.ComputedVerticalScrollBarVisibility == Visibility.Visible ? 8 : 0), padding.Bottom);
+        System.ComponentModel.DependencyPropertyDescriptor.FromProperty(System.Windows.Controls.ScrollViewer.ComputedVerticalScrollBarVisibilityProperty,
+            typeof(System.Windows.Controls.ScrollViewer)).AddValueChanged(sv, KeepWidth);
+        KeepWidth(null, EventArgs.Empty);
     }
 
     private static System.Windows.Controls.ScrollViewer? FindOutermostScrollViewer(DependencyObject root)

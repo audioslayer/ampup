@@ -344,10 +344,11 @@ public partial class RoomView : UserControl
         int lanDevices = _config.Ambience.GoveeDevices.Count;
         int cloudDevices = _cloudDevices.Count;
 
-        if (cloudEnabled && cloudDevices > 0)
-            parts.Add(GoveeCount(cloudDevices));
-        else if (lanEnabled && lanDevices > 0)
+        // The lights on this page; the cloud also counts groups and lights that were removed here
+        if ((lanEnabled || cloudEnabled) && lanDevices > 0)
             parts.Add(GoveeCount(lanDevices));
+        else if (cloudEnabled && cloudDevices > 0)
+            parts.Add(GoveeCount(cloudDevices));
 
         // Corsair status
         if (_config.Corsair.Enabled && _corsairSync?.IsAvailable == true)

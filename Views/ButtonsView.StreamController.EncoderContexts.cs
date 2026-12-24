@@ -44,7 +44,7 @@ public partial class ButtonsView
 
         var content = new StackPanel();
 
-        content.Children.Add(MakeEncoderEditorLabel("EDIT BINDING FOR"));
+        content.Children.Add(MakeEncoderEditorLabel("Edit binding for"));
         _v2EncoderScopePicker = new SegmentedControl
         {
             HorizontalAlignment = HorizontalAlignment.Left,
@@ -77,7 +77,7 @@ public partial class ButtonsView
         _v2EncoderOverrideCheck.Toggled += on => ToggleV2EncoderOverride(on);
         content.Children.Add(_v2EncoderOverrideCheck);
 
-        content.Children.Add(MakeEncoderEditorLabel("CONTROL TARGET"));
+        content.Children.Add(MakeEncoderEditorLabel("Control target"));
         _v2EncoderTargetPicker = new GridPicker
         {
             Margin = new Thickness(0, 0, 0, 8),
@@ -93,13 +93,13 @@ public partial class ButtonsView
         _v2EncoderCustomTargetBox.LostFocus += (_, _) => SaveV2EncoderCustomTarget();
         content.Children.Add(_v2EncoderCustomTargetBox);
 
-        content.Children.Add(MakeEncoderEditorLabel("OSD LABEL"));
+        content.Children.Add(MakeEncoderEditorLabel("OSD label"));
         _v2EncoderLabelBox = MakeEditorTextBox("Displayed while turning the encoder");
         _v2EncoderLabelBox.Margin = new Thickness(0, 0, 0, 10);
         _v2EncoderLabelBox.LostFocus += (_, _) => SaveV2EncoderLabel();
         content.Children.Add(_v2EncoderLabelBox);
 
-        _v2EncoderSensitivityLabel = MakeEncoderEditorLabel("SENSITIVITY: 3.2% PER CLICK");
+        _v2EncoderSensitivityLabel = MakeEncoderEditorLabel("Sensitivity: 3.2% per click");
         content.Children.Add(_v2EncoderSensitivityLabel);
         _v2EncoderSensitivitySlider = new StyledSlider
         {
@@ -114,7 +114,7 @@ public partial class ButtonsView
         _v2EncoderSensitivitySlider.ValueChanged += (_, _) => SaveV2EncoderSensitivity();
         content.Children.Add(_v2EncoderSensitivitySlider);
 
-        _v2EncoderRangeLabel = MakeEncoderEditorLabel("VOLUME RANGE: 0-100%");
+        _v2EncoderRangeLabel = MakeEncoderEditorLabel("Volume range: 0-100%");
         content.Children.Add(_v2EncoderRangeLabel);
         _v2EncoderRangeSlider = new RangeSlider
         {
@@ -187,7 +187,7 @@ public partial class ButtonsView
         picker.AddItem("Discord input volume", App.DiscordInputVolumeTarget, MaterialIconKind.Microphone, Color.FromRgb(0x58, 0x65, 0xF2), "Discord's mic input volume over Discord RPC");
         picker.AddItem("Discord output volume", App.DiscordOutputVolumeTarget, MaterialIconKind.Headset, Color.FromRgb(0x58, 0x65, 0xF2), "Discord's output volume (center = 100%) over Discord RPC");
 
-        picker.AddCategory("Stream Controller");
+        picker.AddCategory("N3");
         picker.AddItem("Switch Spaces", "sc_space_cycle", MaterialIconKind.ViewDashboardOutline, teal, "Twist to move between Home and your Spaces");
         picker.AddItem("Switch pages", "sc_page_cycle", MaterialIconKind.BookOpenPageVariantOutline, orange, "Twist to flip pages in the current Space");
     }
@@ -230,7 +230,7 @@ public partial class ButtonsView
         };
         titleStack.Children.Add(new TextBlock
         {
-            Text = "ROTATION",
+            Text = "Rotation",
             FontSize = 12,
             FontWeight = FontWeights.SemiBold,
             Foreground = FindBrush("TextPrimaryBrush"),
@@ -521,7 +521,7 @@ public partial class ButtonsView
         if (knob == null) return;
         knob.EncoderStep = Math.Clamp((int)Math.Round(_v2EncoderSensitivitySlider.Value * 10), 1, 128);
         if (_v2EncoderSensitivityLabel != null)
-            _v2EncoderSensitivityLabel.Text = $"SENSITIVITY: {_v2EncoderSensitivitySlider.Value:F1}% PER CLICK";
+            _v2EncoderSensitivityLabel.Text = $"Sensitivity: {_v2EncoderSensitivitySlider.Value:F1}% per click";
         QueueSave();
     }
 
@@ -590,7 +590,7 @@ public partial class ButtonsView
                 _v2EncoderSensitivitySlider.IsEnabled = editable;
             }
             if (_v2EncoderSensitivityLabel != null)
-                _v2EncoderSensitivityLabel.Text = $"SENSITIVITY: {Math.Clamp((shown.EncoderStep > 0 ? shown.EncoderStep : 32) / 10.0, 0.1, 12.8):F1}% PER CLICK";
+                _v2EncoderSensitivityLabel.Text = $"Sensitivity: {Math.Clamp((shown.EncoderStep > 0 ? shown.EncoderStep : 32) / 10.0, 0.1, 12.8):F1}% per click";
             if (_v2EncoderRangeSlider != null)
             {
                 _v2EncoderRangeSlider.LowerValue = Math.Clamp(shown.MinVolume, 0, 100);
@@ -673,7 +673,7 @@ public partial class ButtonsView
 
     private static string GetN3EncoderRangeName(string? target)
     {
-        if (string.IsNullOrWhiteSpace(target)) return "VALUE RANGE";
+        if (string.IsNullOrWhiteSpace(target)) return "Value range";
         string normalized = target.ToLowerInvariant();
         return normalized == "room_lights"
                || normalized == "led_brightness"
@@ -681,8 +681,8 @@ public partial class ButtonsView
                || normalized == "govee"
                || normalized.StartsWith("govee:", StringComparison.Ordinal)
                || normalized.StartsWith("group:", StringComparison.Ordinal)
-            ? "BRIGHTNESS RANGE"
-            : "VOLUME RANGE";
+            ? "Brightness range"
+            : "Volume range";
     }
 
     private void RefreshV2EncoderRotationAccent()

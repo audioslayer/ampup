@@ -66,7 +66,7 @@ public partial class MixerView : UserControl
 
     /// <summary>Old auto-generated title-case name ("Active Window", "Master") — used to detect
     /// labels that were persisted from the previous naming so they upgrade to the friendly name.</summary>
-    private static string LegacyTargetName(string target)
+    internal static string LegacyTargetName(string target)
     {
         if (string.IsNullOrEmpty(target) || target == "none") return "None";
         var legacy = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
@@ -879,7 +879,7 @@ public partial class MixerView : UserControl
 
         if (includeN3Nav)
         {
-            picker.AddCategory("Stream Controller");
+            picker.AddCategory("N3");
             picker.AddItem("Switch Spaces", "sc_space_cycle", MaterialIconKind.ViewDashboardOutline, clrTeal,
                 "Twist to move between Home and your Spaces", keywords: "cycle spaces folders");
             picker.AddItem("Switch pages", "sc_page_cycle", MaterialIconKind.BookOpenPageVariantOutline, clrOrange,
@@ -983,7 +983,7 @@ public partial class MixerView : UserControl
         }
         // Custom process name — add it dynamically
         picker.SelectedIndex = picker.AddItemToCategory("Apps", AppPathPicker.NameFor(target), target,
-            MaterialIconKind.Application, Color.FromRgb(0x26, 0xC6, 0xDA), "Custom app", GetAppIcon(target));
+            MaterialIconKind.Application, Color.FromRgb(0x26, 0xC6, 0xDA), "Volume of this app", GetAppIcon(target));
         if (picker.Tag is TextBlock d)
             d.Text = FormatTargetName(target);
     }

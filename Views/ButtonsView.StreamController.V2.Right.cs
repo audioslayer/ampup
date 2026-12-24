@@ -191,20 +191,19 @@ public partial class ButtonsView
 
         var iconButtonStack = side;
 
-        var chooseIconInlineBtn = MakeEditorButton("Choose Icon", (_, _) => ChooseStreamControllerIcon());
+        var chooseIconInlineBtn = MakeEditorButton("Choose icon", (_, _) => ChooseStreamControllerIcon(), Material.Icons.MaterialIconKind.ImageOutline);
         chooseIconInlineBtn.HorizontalAlignment = HorizontalAlignment.Stretch;
         iconButtonStack.Children.Add(chooseIconInlineBtn);
 
         if (_scClearIconButton == null)
         {
-            _scClearIconButton = MakeEditorButton("Clear Icon", (_, _) =>
+            _scClearIconButton = MakeEditorButton("Clear icon", (_, _) =>
             {
                 if (_loading || _config == null) return;
                 ClearSelectedStreamControllerIcon();
             });
         }
         DetachFromParent(_scClearIconButton);
-        _scClearIconButton.Content = "Clear Icon";
         _scClearIconButton.Margin = new Thickness(0, 6, 0, 0);
         _scClearIconButton.HorizontalAlignment = HorizontalAlignment.Stretch;
         iconButtonStack.Children.Add(_scClearIconButton);
@@ -234,7 +233,7 @@ public partial class ButtonsView
         FrameworkElement? typeCaption = null, typeTiles = null, typePickerHost = null;
         if (_scDisplayTypePicker != null)
         {
-            typeCaption = MakeEditorLabel("DISPLAY TYPE");
+            typeCaption = MakeEditorLabel("Display type");
             designContent.Children.Add(typeCaption);
             // Icon tiles are the visible control; the segmented picker stays as the
             // hidden backing control so all existing load / save code keeps working.
@@ -252,7 +251,7 @@ public partial class ButtonsView
             designContent.Children.Add(_scHardwarePanel);
         }
 
-        _v2TitleLabel = MakeEditorLabel("TITLE");
+        _v2TitleLabel = MakeEditorLabel("Title");
         designContent.Children.Add(_v2TitleLabel);
         if (_scTitleBox == null)
         {
@@ -275,7 +274,7 @@ public partial class ButtonsView
         // Font picker — writes to key.FontFamily so the device-JPEG renderer
         // can switch typeface per key. Populated with a curated list of
         // fonts that ship on Windows + a few stylistic extras.
-        var fontLabel = MakeEditorLabel("FONT");
+        var fontLabel = MakeEditorLabel("Font");
         fontLabel.Margin = new Thickness(0, 10, 0, 4);
         designContent.Children.Add(fontLabel);
         if (_v2FontPicker == null)
@@ -343,8 +342,9 @@ public partial class ButtonsView
         _v2BrightnessRow.Margin = new Thickness(0, 4, 0, 6);
         designContent.Children.Add(_v2BrightnessRow);
 
-        _v2TextPositionLabel = MakeEditorLabel("TEXT POSITION");
+        _v2TextPositionLabel = MakeEditorLabel("Text position");
         designContent.Children.Add(_v2TextPositionLabel);
+        _v2TextPositionLabel.Margin = new Thickness(0, 10, 0, 4);
         if (_scTextPositionPicker == null)
         {
             _scTextPositionPicker = new SegmentedControl { HorizontalAlignment = HorizontalAlignment.Left };
@@ -387,7 +387,7 @@ public partial class ButtonsView
         }
 
         if (_scTextColorLabel == null)
-            _scTextColorLabel = MakeEditorLabel("TEXT COLOR");
+            _scTextColorLabel = MakeEditorLabel("Text color");
         DetachFromParent(_scTextColorLabel);
         designContent.Children.Add(_scTextColorLabel);
         if (_scTextColorSwatchPanel == null) _scTextColorSwatchPanel = new WrapPanel();
@@ -399,7 +399,7 @@ public partial class ButtonsView
         // ICON COLOR swatches — only meaningful when a preset vector icon
         // is in use. Hidden at build time; RefreshV2RightPanel shows it
         // when the selected key has a PresetIconKind (not a user bitmap).
-        var iconColorLabel = MakeEditorLabel("ICON COLOR");
+        var iconColorLabel = MakeEditorLabel("Icon color");
         iconColorLabel.Margin = new Thickness(0, 10, 0, 4);
         designContent.Children.Add(iconColorLabel);
         if (_scIconColorSwatchPanel == null) _scIconColorSwatchPanel = new WrapPanel();
@@ -411,7 +411,7 @@ public partial class ButtonsView
         // GLOW COLOR swatches — drives the radial accent glow behind the
         // icon. Same preset visibility rule as ICON COLOR (no meaning for
         // bitmap images since the glow only renders for preset icons).
-        var glowColorLabel = MakeEditorLabel("GLOW COLOR");
+        var glowColorLabel = MakeEditorLabel("Glow color");
         glowColorLabel.Margin = new Thickness(0, 10, 0, 4);
         designContent.Children.Add(glowColorLabel);
         if (_scGlowColorSwatchPanel == null) _scGlowColorSwatchPanel = new WrapPanel();
@@ -464,7 +464,7 @@ public partial class ButtonsView
             _v2SpotifyTabContent.Children.Clear();
 
             var spotifyContent = new StackPanel();
-            spotifyContent.Children.Add(MakeEditorLabel("ALBUM ART SPAN"));
+            spotifyContent.Children.Add(MakeEditorLabel("Album art span"));
             if (_v2SpotifyArtLayoutPicker == null)
             {
                 _v2SpotifyArtLayoutPicker = new SegmentedControl
@@ -503,7 +503,7 @@ public partial class ButtonsView
             DetachFromParent(_v2SpotifyArtHelpText);
             spotifyContent.Children.Add(_v2SpotifyArtHelpText);
 
-            _v2SpotifyTabContent.Children.Add(MakeV2CommonFieldCard("SPOTIFY ALBUM ART", spotifyContent));
+            _v2SpotifyTabContent.Children.Add(MakeV2CommonFieldCard("Spotify album art", spotifyContent));
         }
 
         // _v2CommonFieldsPanel is NOT added to _v2PreviewPanel — the
@@ -1036,7 +1036,7 @@ public partial class ButtonsView
             if (_scTextSizeLabel != null) _scTextSizeLabel.Visibility = Visibility.Visible;
             if (_scTextColorLabel != null)
             {
-                _scTextColorLabel.Text = isHardwareMonitor ? "VALUE COLOR" : "TEXT COLOR";
+                _scTextColorLabel.Text = isHardwareMonitor ? "Value color" : "Text color";
                 _scTextColorLabel.Visibility = Visibility.Visible;
             }
             if (_scTextColorSwatchPanel != null) _scTextColorSwatchPanel.Visibility = Visibility.Visible;
@@ -1187,9 +1187,9 @@ public partial class ButtonsView
             {
                 _v2GlowColorLabel.Text = key.DisplayType switch
                 {
-                    DisplayKeyType.Solid => "SOLID COLOR",
-                    DisplayKeyType.HardwareMonitor => "BACKGROUND COLOR",
-                    _ => "GLOW COLOR",
+                    DisplayKeyType.Solid => "Solid color",
+                    DisplayKeyType.HardwareMonitor => "Background color",
+                    _ => "Glow color",
                 };
                 _v2GlowColorLabel.Visibility = showGlowRow ? Visibility.Visible : Visibility.Collapsed;
             }
@@ -1317,7 +1317,7 @@ public partial class ButtonsView
             AddHardwareEditorElement(_scHardwareLabelColorSwatchPanel, bottomMargin: 10);
 
             if (_scTextColorLabel != null)
-                _scTextColorLabel.Text = "VALUE COLOR";
+                _scTextColorLabel.Text = "Value color";
             if (_scTextSizeLabel != null && _scTextSizeSlider != null)
                 _scTextSizeLabel.Text = $"Value Size: {(int)Math.Round(_scTextSizeSlider.Value)}";
             _scHardwarePanel.Visibility = Visibility.Visible;

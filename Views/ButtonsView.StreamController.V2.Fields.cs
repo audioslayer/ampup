@@ -48,55 +48,55 @@ public partial class ButtonsView
         _v2ActionFieldsPanel.Children.Clear();
 
         // 1. Path / URL / keystroke-chain card — dynamic label, default "PATH".
-        _v2PathCard = MakeV2SectionCard("PATH", out _v2PathCardLabel, _scPathPanel);
+        _v2PathCard = MakeV2SectionCard("Path", out _v2PathCardLabel, _scPathPanel);
         _v2ActionFieldsPanel.Children.Add(_v2PathCard);
 
         // 2. Macro keys textbox.
-        _v2MacroCard = MakeV2SectionCard("MACRO", out _, _scMacroPanel);
+        _v2MacroCard = MakeV2SectionCard("Macro", out _, _scMacroPanel);
         _v2ActionFieldsPanel.Children.Add(_v2MacroCard);
 
         // 3. Text snippet (multi-line type-text).
-        _v2TextSnippetCard = MakeV2SectionCard("TEXT TO TYPE", out _, _scTextSnippetPanel);
+        _v2TextSnippetCard = MakeV2SectionCard("Text to type", out _, _scTextSnippetPanel);
         _v2ActionFieldsPanel.Children.Add(_v2TextSnippetCard);
 
         // 4. Screenshot info blurb.
-        _v2ScreenshotCard = MakeV2SectionCard("SCREENSHOT", out _, _scScreenshotInfoPanel);
+        _v2ScreenshotCard = MakeV2SectionCard("Screenshot", out _, _scScreenshotInfoPanel);
         _v2ActionFieldsPanel.Children.Add(_v2ScreenshotCard);
 
         // 5. Device picker (select_output / select_input / mute_device / mute_input_device).
-        _v2DeviceCard = MakeV2SectionCard("DEVICE", out _, _scDevicePanel);
+        _v2DeviceCard = MakeV2SectionCard("Device", out _, _scDevicePanel);
         _v2ActionFieldsPanel.Children.Add(_v2DeviceCard);
 
-        _v2HaCard = MakeV2SectionCard("HOME ASSISTANT ENTITY", out _, _scHaPanel);
+        _v2HaCard = MakeV2SectionCard("Home Assistant entity", out _, _scHaPanel);
         _v2ActionFieldsPanel.Children.Add(_v2HaCard);
 
         // Govee device picker (govee_toggle / govee_white_toggle / govee_color)
-        _v2GoveeCard = MakeV2SectionCard("GOVEE DEVICE", out _, _scGoveePanel);
+        _v2GoveeCard = MakeV2SectionCard("Govee device", out _, _scGoveePanel);
         _v2ActionFieldsPanel.Children.Add(_v2GoveeCard);
 
-        _v2RoomEffectCard = MakeV2SectionCard("ROOM EFFECT", out _, _scRoomEffectPanel);
+        _v2RoomEffectCard = MakeV2SectionCard("Room effect", out _, _scRoomEffectPanel);
         _v2ActionFieldsPanel.Children.Add(_v2RoomEffectCard);
 
-        _v2SignalRgbEffectCard = MakeV2SectionCard("SIGNALRGB EFFECT", out _, _scSignalRgbEffectPanel);
+        _v2SignalRgbEffectCard = MakeV2SectionCard("SignalRGB effect", out _, _scSignalRgbEffectPanel);
         _v2ActionFieldsPanel.Children.Add(_v2SignalRgbEffectCard);
 
-        _v2SignalRgbCycleCard = MakeV2SectionCard("SIGNALRGB CYCLE", out _, _scSignalRgbCyclePanel);
+        _v2SignalRgbCycleCard = MakeV2SectionCard("SignalRGB cycle", out _, _scSignalRgbCyclePanel);
         _v2ActionFieldsPanel.Children.Add(_v2SignalRgbCycleCard);
 
         // 6. Linked Turn Up knob (app-group actions).
-        _v2KnobCard = MakeV2SectionCard("LINKED TURN UP KNOB", out _, _scKnobPanel);
+        _v2KnobCard = MakeV2SectionCard("Linked Turn Up knob", out _, _scKnobPanel);
         _v2ActionFieldsPanel.Children.Add(_v2KnobCard);
 
         // 7. A / B toggle editor.
-        _v2ToggleCard = MakeV2SectionCard("A / B TOGGLE", out _, _scTogglePanel);
+        _v2ToggleCard = MakeV2SectionCard("A / B toggle", out _, _scTogglePanel);
         _v2ActionFieldsPanel.Children.Add(_v2ToggleCard);
 
         // 8. Multi-action sequence editor.
-        _v2MultiActionCard = MakeV2SectionCard("MULTI-ACTION", out _, _scMultiActionPanel);
+        _v2MultiActionCard = MakeV2SectionCard("Multi-action", out _, _scMultiActionPanel);
         _v2ActionFieldsPanel.Children.Add(_v2MultiActionCard);
 
         // 9. Folder picker (open_folder).
-        _v2FolderCard = MakeV2SectionCard("SPACE", out _, _scFolderPanel);
+        _v2FolderCard = MakeV2SectionCard("Space", out _, _scFolderPanel);
         _v2ActionFieldsPanel.Children.Add(_v2FolderCard);
 
         // 10. Profile picker (switch_profile).
@@ -123,7 +123,7 @@ public partial class ButtonsView
             QueueSave();
             RefreshV2LeftPanel();
         };
-        _v2ProfileCard = MakeV2SectionCard("PROFILE TO SWITCH TO", out _, _v2ProfilePicker);
+        _v2ProfileCard = MakeV2SectionCard("Profile to switch to", out _, _v2ProfilePicker);
         _v2ActionFieldsPanel.Children.Add(_v2ProfileCard);
 
         // Start everything hidden — visibility gets driven by the action picker.
@@ -220,11 +220,11 @@ public partial class ButtonsView
         {
             if (action == "sc_go_to_page")
             {
-                _scPathLabel.Text = "PAGE NUMBER";
+                _scPathLabel.Text = "Page number";
                 _scPathBox.Tag = "Page number (1-based)";
                 _scBrowsePathButton.Visibility = Visibility.Collapsed;
                 _scPickPathButton.Visibility = Visibility.Collapsed;
-                SetPathHeader("PAGE NUMBER");
+                SetPathHeader("Page number");
                 _scPathBox.Visibility = Visibility.Visible;
                 _scAppChip.Visibility = Visibility.Collapsed;
             }
@@ -314,7 +314,7 @@ public partial class ButtonsView
         // Quiet grey sub-header (matches UiKit.SectionHeader) — no accent bar.
         headerLabel = new TextBlock
         {
-            Text = label.ToUpperInvariant(),
+            Text = label,
             FontSize = 12,
             FontWeight = FontWeights.SemiBold,
             Margin = new Thickness(0, 0, 0, 8),
@@ -420,7 +420,7 @@ public partial class ButtonsView
     private void SetPathHeader(string header)
     {
         if (_v2PathCardLabel != null)
-            _v2PathCardLabel.Text = header.ToUpperInvariant();
+            _v2PathCardLabel.Text = header;
     }
 
     /// <summary>
@@ -430,22 +430,22 @@ public partial class ButtonsView
     private static string HeaderTextForAction(string action, string fallback) => action switch
     {
         "open_url"       => "URL",
-        "sc_go_to_page"  => "PAGE NUMBER",
-        "ha_service"     => "SERVICE CALL",
-        "ha_color"       => "COLOR",
-        "ha_color_temp"  => "COLOR TEMPERATURE",
-        "govee_color"    => "DEVICE / COLOR",
-        "obs_scene"      => "OBS SCENE",
-        "signalrgb_effect" => "SIGNALRGB EFFECT",
-        "signalrgb_effect_cycle" => "SIGNALRGB CYCLE",
-        "obs_mute"       => "OBS SOURCE",
-        "obs_source_toggle" => "OBS SCENE | SOURCE",
-        "obs_filter_toggle" => "OBS SOURCE | FILTER",
-        "vm_mute_strip"  => "VOICEMEETER STRIP",
-        "vm_mute_bus"    => "VOICEMEETER BUS",
-        "launch_exe"     => "PATH",
-        "close_program"  => "PROCESS NAME",
-        "mute_program"   => "PROCESS NAME",
+        "sc_go_to_page"  => "Page number",
+        "ha_service"     => "Service call",
+        "ha_color"       => "Color",
+        "ha_color_temp"  => "Color temperature",
+        "govee_color"    => "Device / color",
+        "obs_scene"      => "OBS scene",
+        "signalrgb_effect" => "SignalRGB effect",
+        "signalrgb_effect_cycle" => "SignalRGB cycle",
+        "obs_mute"       => "OBS source",
+        "obs_source_toggle" => "OBS scene | source",
+        "obs_filter_toggle" => "OBS source | filter",
+        "vm_mute_strip"  => "VoiceMeeter strip",
+        "vm_mute_bus"    => "VoiceMeeter bus",
+        "launch_exe"     => "Path",
+        "close_program"  => "Process name",
+        "mute_program"   => "Process name",
         _                => fallback,
     };
 }

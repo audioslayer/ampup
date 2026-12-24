@@ -87,7 +87,7 @@ public partial class MixerView
         };
         curve.SelectionChanged += (_, _) => { if (!_loading) QueueSave(); };
         _curvePickers[idx] = curve;
-        ui.Settings.Children.Add(MakeSectionCard("CURVE", curve));
+        ui.Settings.Children.Add(MakeSectionCard("Curve", curve));
         ui.Settings.Children.Add(MakeKnobRange(QueueSave, out _rangeSliders[idx]));
     }
 
@@ -127,7 +127,7 @@ public partial class MixerView
                 ResponseCurve.Exponential2 => "Exp\u00B2 curve",
                 _ => "Linear curve",
             });
-            SetKnobDetail(ui, KnobApps(GetSelectedTarget(_targetPickers[i]), _config?.Knobs.FirstOrDefault(k => k.Idx == i)), parts);
+            SetKnobDetail(ui, _targetPickers[i], KnobApps(GetSelectedTarget(_targetPickers[i]), _config?.Knobs.FirstOrDefault(k => k.Idx == i)), parts);
             _tuStage.Paint(i);
         }
         RefreshTargets();

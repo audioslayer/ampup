@@ -144,6 +144,16 @@ public sealed class DevScreenshotServer : IDisposable
             btn.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
         }
 
+        // tab=0, 1, ...: the page's header tabs, as clicking them would. "device" is the Turn Up / N3 pair.
+        await Dispatcher.Yield(DispatcherPriority.ContextIdle);
+        foreach (var (key, last) in new[] { ("device", true), ("tab", false) })
+        {
+            if (!q.TryGetValue(key, out var ts) || !int.TryParse(ts, out var tab)) continue;
+            var docks = FindDocks(_window.ContentArea).ToList();
+            (last ? docks.LastOrDefault() : docks.FirstOrDefault())?.SelectAndNotify(tab);
+            await Dispatcher.Yield(DispatcherPriority.ContextIdle);
+        }
+
         // Let layout, data loading and the nav / fade animations settle.
         await Dispatcher.Yield(DispatcherPriority.ContextIdle);
         await Task.Delay(q.TryGetValue("delay", out var ds) && int.TryParse(ds, out var d) ? Math.Clamp(d, 0, 5000) : 450);
@@ -187,6 +197,16 @@ public sealed class DevScreenshotServer : IDisposable
         using var ms = new MemoryStream();
         encoder.Save(ms);
         return ms.ToArray();
+    }
+
+    private static IEnumerable<AmpUp.Controls.IconDock> FindDocks(DependencyObject node)
+    {
+        for (int i = 0; i < VisualTreeHelper.GetChildrenCount(node); i++)
+        {
+            var child = VisualTreeHelper.GetChild(node, i);
+            if (child is AmpUp.Controls.IconDock { IsVisible: true } dock) yield return dock;
+            else foreach (var inner in FindDocks(child)) yield return inner;
+        }
     }
 
     private static ScrollViewer? FindScrollViewer(DependencyObject? node)

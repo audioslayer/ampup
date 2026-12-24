@@ -609,7 +609,7 @@ public partial class ButtonsView : UserControl
             if (btn == null) continue;
 
             // Header label — use button label, fall back to knob label, then default
-            if (!string.IsNullOrWhiteSpace(btn.Label))
+            if (!string.IsNullOrWhiteSpace(btn.Label) && !IsKnobName(btn.Label, i))
             {
                 _headers[i].Text = btn.Label;
                 _headers[i].Foreground = FindBrush("TextSecBrush");
@@ -804,7 +804,7 @@ public partial class ButtonsView : UserControl
             var tapCombo = MakeActionCombo();
             _tapCombos[i] = tapCombo;
 
-            var (pathPanel, pathLabel, pathBox, browseBtn, pickBtn, appChip) = MakePathRow("PROCESS NAME", "discord");
+            var (pathPanel, pathLabel, pathBox, browseBtn, pickBtn, appChip) = MakePathRow("Process name", "discord");
             pathBox.TextChanged += (_, _) => { if (!_loading) QueueSave(); };
             _tapPathPanels[i] = pathPanel;
             _tapPathLabels[i] = pathLabel;
@@ -816,7 +816,7 @@ public partial class ButtonsView : UserControl
             pickBtn.Click += (_, _) => ShowProcessPicker(pickBtn, pathBox, GetComboActionValue(_tapCombos[idx]));
             tapSection.Children.Add(pathPanel);
 
-            var (macroPanel, macroBox) = MakeTextBoxRow("MACRO KEYS", "ctrl+shift+m");
+            var (macroPanel, macroBox) = MakeTextBoxRow("Macro keys", "ctrl+shift+m");
             macroBox.TextChanged += (_, _) => { if (!_loading) QueueSave(); };
             _tapMacroPanels[i] = macroPanel;
             _tapMacroBoxes[i] = macroBox;
@@ -860,7 +860,7 @@ public partial class ButtonsView : UserControl
             var dblCombo = MakeActionCombo();
             _dblCombos[i] = dblCombo;
 
-            var (dblPathPanel, dblPathLabel, dblPathBox, dblBrowseBtn, dblPickBtn, dblAppChip) = MakePathRow("PROCESS NAME", "discord");
+            var (dblPathPanel, dblPathLabel, dblPathBox, dblBrowseBtn, dblPickBtn, dblAppChip) = MakePathRow("Process name", "discord");
             dblPathBox.TextChanged += (_, _) => { if (!_loading) QueueSave(); };
             _dblPathPanels[i] = dblPathPanel;
             _dblPathLabels[i] = dblPathLabel;
@@ -872,7 +872,7 @@ public partial class ButtonsView : UserControl
             dblPickBtn.Click += (_, _) => ShowProcessPicker(dblPickBtn, dblPathBox, GetComboActionValue(_dblCombos[idx]));
             dblSection.Children.Add(dblPathPanel);
 
-            var (dblMacroPanel, dblMacroBox) = MakeTextBoxRow("MACRO KEYS", "ctrl+shift+m");
+            var (dblMacroPanel, dblMacroBox) = MakeTextBoxRow("Macro keys", "ctrl+shift+m");
             dblMacroBox.TextChanged += (_, _) => { if (!_loading) QueueSave(); };
             _dblMacroPanels[i] = dblMacroPanel;
             _dblMacroBoxes[i] = dblMacroBox;
@@ -916,7 +916,7 @@ public partial class ButtonsView : UserControl
             var holdCombo = MakeActionCombo();
             _holdCombos[i] = holdCombo;
 
-            var (holdPathPanel, holdPathLabel, holdPathBox, holdBrowseBtn, holdPickBtn, holdAppChip) = MakePathRow("PROCESS NAME", "discord");
+            var (holdPathPanel, holdPathLabel, holdPathBox, holdBrowseBtn, holdPickBtn, holdAppChip) = MakePathRow("Process name", "discord");
             holdPathBox.TextChanged += (_, _) => { if (!_loading) QueueSave(); };
             _holdPathPanels[i] = holdPathPanel;
             _holdPathLabels[i] = holdPathLabel;
@@ -928,7 +928,7 @@ public partial class ButtonsView : UserControl
             holdPickBtn.Click += (_, _) => ShowProcessPicker(holdPickBtn, holdPathBox, GetComboActionValue(_holdCombos[idx]));
             holdSection.Children.Add(holdPathPanel);
 
-            var (holdMacroPanel, holdMacroBox) = MakeTextBoxRow("MACRO KEYS", "ctrl+shift+m");
+            var (holdMacroPanel, holdMacroBox) = MakeTextBoxRow("Macro keys", "ctrl+shift+m");
             holdMacroBox.TextChanged += (_, _) => { if (!_loading) QueueSave(); };
             _holdMacroPanels[i] = holdMacroPanel;
             _holdMacroBoxes[i] = holdMacroBox;
@@ -1065,126 +1065,126 @@ public partial class ButtonsView : UserControl
         switch (action)
         {
             case "mute_program":
-                label.Text = "PROCESS NAME";
+                label.Text = "Process name";
                 SetPlaceholderText("discord, spotify, chrome");
                 if (box != null) box.ToolTip = "Enter part of the process name (e.g. discord, spotify). No full path needed.";
                 browseBtn.Visibility = Visibility.Collapsed;
                 pickBtn.Visibility = Visibility.Visible;
                 break;
             case "close_program":
-                label.Text = "PROCESS NAME";
+                label.Text = "Process name";
                 SetPlaceholderText("notepad, chrome");
                 if (box != null) box.ToolTip = "Enter part of the process name to close (e.g. notepad, chrome)";
                 browseBtn.Visibility = Visibility.Collapsed;
                 pickBtn.Visibility = Visibility.Visible;
                 break;
             case "launch_exe":
-                label.Text = "APP";
+                label.Text = "App";
                 SetPlaceholderText("C:\\Path\\To\\App.exe");
                 if (box != null) box.ToolTip = "Full path to the executable to launch, or use the app picker";
                 browseBtn.Visibility = Visibility.Visible;
                 pickBtn.Visibility = Visibility.Collapsed;
                 break;
             case "ha_service":
-                label.Text = "SERVICE CALL";
+                label.Text = "Service call";
                 SetPlaceholderText("light.turn_on:light.office");
                 if (box != null) box.ToolTip = "Format: domain.service:entity_id (e.g. light.turn_on:light.office)";
                 browseBtn.Visibility = Visibility.Collapsed;
                 pickBtn.Visibility = Visibility.Collapsed;
                 break;
             case "ha_color":
-                label.Text = "HEX COLOR";
+                label.Text = "Hex color";
                 SetPlaceholderText("Optional hex color, e.g. FF0080");
                 if (box != null) box.ToolTip = "Hex color to set (e.g. FF0080 for pink, 00FF00 for green)";
                 browseBtn.Visibility = Visibility.Visible;
                 pickBtn.Visibility = Visibility.Collapsed;
                 break;
             case "ha_color_temp":
-                label.Text = "KELVIN";
+                label.Text = "Kelvin";
                 SetPlaceholderText("2700");
                 if (box != null) box.ToolTip = "Color temperature in Kelvin, usually 2000-9000";
                 browseBtn.Visibility = Visibility.Collapsed;
                 pickBtn.Visibility = Visibility.Collapsed;
                 break;
             case "govee_color":
-                label.Text = "HEX COLOR";
+                label.Text = "Hex color";
                 SetPlaceholderText("FF0080");
                 if (box != null) box.ToolTip = "Hex color to set (e.g. FF0080 for pink, 00FF00 for green)";
                 browseBtn.Visibility = Visibility.Visible;
                 pickBtn.Visibility = Visibility.Collapsed;
                 break;
             case "discord_join_voice":
-                label.Text = "VOICE CHANNEL ID";
+                label.Text = "Voice channel ID";
                 SetPlaceholderText("123456789012345678");
                 if (box != null) box.ToolTip = "In Discord enable Developer Mode (Settings > Advanced), right-click the voice channel, Copy Channel ID";
                 browseBtn.Visibility = Visibility.Collapsed;
                 pickBtn.Visibility = Visibility.Collapsed;
                 break;
             case "obs_scene":
-                label.Text = "SCENE NAME";
+                label.Text = "Scene name";
                 SetPlaceholderText("Gaming");
                 if (box != null) box.ToolTip = "OBS scene to switch to — pick from the list or type the name";
                 browseBtn.Visibility = Visibility.Collapsed;
                 pickBtn.Visibility = Visibility.Visible;
                 break;
             case "obs_source_toggle":
-                label.Text = "SCENE | SOURCE";
+                label.Text = "Scene | source";
                 SetPlaceholderText("Gaming|Webcam");
                 if (box != null) box.ToolTip = "Scene|Source to show or hide. Leave out the scene (just Webcam) to use whichever scene is live.";
                 browseBtn.Visibility = Visibility.Collapsed;
                 pickBtn.Visibility = Visibility.Visible;
                 break;
             case "obs_filter_toggle":
-                label.Text = "SOURCE | FILTER";
+                label.Text = "Source | filter";
                 SetPlaceholderText("Mic/Aux|Noise Suppression");
                 if (box != null) box.ToolTip = "Source|Filter to turn on or off — pick from the list or type it";
                 browseBtn.Visibility = Visibility.Collapsed;
                 pickBtn.Visibility = Visibility.Visible;
                 break;
             case "obs_mute":
-                label.Text = "SOURCE NAME";
+                label.Text = "Source name";
                 SetPlaceholderText("Mic/Aux");
                 if (box != null) box.ToolTip = "OBS audio source to mute or unmute — pick from the list or type the name";
                 browseBtn.Visibility = Visibility.Collapsed;
                 pickBtn.Visibility = Visibility.Visible;
                 break;
             case "vm_mute_strip":
-                label.Text = "STRIP INDEX";
+                label.Text = "Strip index";
                 SetPlaceholderText("0");
                 if (box != null) box.ToolTip = "VoiceMeeter strip index (Potato supports 0-7)";
                 browseBtn.Visibility = Visibility.Collapsed;
                 pickBtn.Visibility = Visibility.Collapsed;
                 break;
             case "vm_mute_bus":
-                label.Text = "BUS INDEX";
+                label.Text = "Bus index";
                 SetPlaceholderText("0");
                 if (box != null) box.ToolTip = "VoiceMeeter bus index (Potato supports 0-7)";
                 browseBtn.Visibility = Visibility.Collapsed;
                 pickBtn.Visibility = Visibility.Collapsed;
                 break;
             case "signalrgb_effect":
-                label.Text = "EFFECT NAME";
+                label.Text = "Effect name";
                 SetPlaceholderText("Dark Matter");
                 if (box != null) box.ToolTip = "SignalRGB effect name, e.g. Dark Matter. Installed effects may also appear in the action flyout.";
                 browseBtn.Visibility = Visibility.Collapsed;
                 pickBtn.Visibility = Visibility.Collapsed;
                 break;
             case "signalrgb_effect_cycle":
-                label.Text = "EFFECT CYCLE";
+                label.Text = "Effect cycle";
                 SetPlaceholderText("Dark Matter | Neon Shift | Aurora");
                 if (box != null) box.ToolTip = "SignalRGB effect names separated with | or ;. Example: Dark Matter | Neon Shift | Aurora.";
                 browseBtn.Visibility = Visibility.Collapsed;
                 pickBtn.Visibility = Visibility.Collapsed;
                 break;
             case "signalrgb_restore":
-                label.Text = "FALLBACK EFFECT";
+                label.Text = "Fallback effect";
                 SetPlaceholderText("Optional fallback effect");
                 if (box != null) box.ToolTip = "Optional fallback effect to apply when AmpUp has not applied a previous SignalRGB effect yet.";
                 browseBtn.Visibility = Visibility.Collapsed;
                 pickBtn.Visibility = Visibility.Collapsed;
                 break;
             default:
-                label.Text = "PROCESS NAME";
+                label.Text = "Process name";
                 SetPlaceholderText("Path or process");
                 if (box != null) box.ToolTip = "Enter part of the process name";
                 browseBtn.Visibility = Visibility.Collapsed;
@@ -1219,7 +1219,7 @@ public partial class ButtonsView : UserControl
 
             // Save button label (empty string = default "Button N")
             var labelText = _headers[i].Text.Trim();
-            btn.Label = labelText == $"Button {i + 1}" ? "" : labelText;
+            btn.Label = labelText == $"Button {i + 1}" || IsKnobName(labelText, i) ? "" : labelText;
 
             btn.Action = GetComboActionValue(_tapCombos[i]);
             btn.Path = GetActionPath(_tapCombos[i], _tapPathBoxes[i]);
@@ -1389,8 +1389,8 @@ public partial class ButtonsView : UserControl
         { "signalrgb_effect_cycle", "Cycle through SignalRGB effects listed on this button" },
         { "signalrgb_blackout", "Apply SignalRGB Solid Color black using the free signalrgb:// URL handler" },
         { "signalrgb_restore",  "Restore the last SignalRGB effect AmpUp applied, or the configured fallback effect" },
-        { "sc_page_next",       "Navigate to the next Stream Controller page" },
-        { "sc_page_prev",       "Navigate to the previous Stream Controller page" },
+        { "sc_page_next",       "Navigate to the next N3 page" },
+        { "sc_page_prev",       "Navigate to the previous N3 page" },
         { "sc_page_home",       "Jump back to page 1 (home page)" },
         { "sc_go_to_page",      "Jump to a specific page number (enter page number in path)" },
         { "multi_action",       "Run a sequence of actions with optional delays" },
@@ -1505,7 +1505,7 @@ public partial class ButtonsView : UserControl
         ("Power",           new[] { "power_sleep", "power_lock", "power_off", "power_restart", "power_logoff", "power_hibernate" }),
         ("Room",            new[] { "room_toggle", "room_effect", "room_screen_sync", "room_vu_fill", "room_music_reactive", "room_game_mode" }),
         ("Integrations",    new[] { "group_toggle", "ha_toggle", "ha_scene", "ha_color", "ha_color_temp", "ha_service", "corsair_toggle", "govee_toggle", "govee_color", "govee_white_toggle", "obs_record", "obs_stream", "obs_scene", "obs_mute", "obs_replay_save", "obs_replay_buffer", "obs_virtualcam", "obs_record_pause", "obs_record_chapter", "obs_studio_transition", "obs_source_toggle", "obs_filter_toggle", "vm_mute_strip", "vm_mute_bus", "spotify_play_pause", "spotify_next", "spotify_prev", "spotify_shuffle", "spotify_like", "pocketcasts_open", "pocketcasts_play_pause", "pocketcasts_skip_back", "pocketcasts_skip_forward", "discord_toggle_mute", "discord_toggle_deafen", "discord_mute_on", "discord_mute_off", "discord_deafen_on", "discord_deafen_off", "discord_join_voice", "discord_leave_voice", "discord_toggle_noise_suppression", "discord_toggle_ptt", "discord_toggle_agc", "discord_toggle_echo_cancellation", "signalrgb_effect", "signalrgb_effect_cycle", "signalrgb_blackout", "signalrgb_restore" }),
-        ("Stream Controller", new[] { "sc_page_next", "sc_page_prev", "sc_page_home", "sc_go_to_page" }),
+        ("N3", new[] { "sc_page_next", "sc_page_prev", "sc_page_home", "sc_go_to_page" }),
     };
 
     private static readonly Dictionary<string, (string Display, string Value)> ActionLookup =
@@ -1530,7 +1530,7 @@ public partial class ButtonsView : UserControl
             ("System", Get("System")),
             ("Power", Get("Power")),
             ("Integrations", Get("Room").Concat(Get("Integrations")).ToArray()),
-            ("Stream Controller", Get("Stream Controller")),
+            ("N3", Get("N3")),
             ("Advanced", Get("Advanced")),
         };
     }
@@ -2103,7 +2103,7 @@ public partial class ButtonsView : UserControl
     private (StackPanel panel, SegmentedControl segment) MakeCycleTypeRow()
     {
         var container = new StackPanel { Visibility = Visibility.Collapsed, Margin = new Thickness(0, 0, 0, 8) };
-        container.Children.Add(MakeLabel("DEVICE TYPE"));
+        container.Children.Add(MakeLabel("Device type"));
         var segment = new SegmentedControl
         {
             HorizontalAlignment = HorizontalAlignment.Stretch,
@@ -2116,6 +2116,10 @@ public partial class ButtonsView : UserControl
         container.Children.Add(segment);
         return (container, segment);
     }
+
+    /// <summary>A button without its own name shows its knob's. That one isn't stored, or it would stay after the knob gets another.</summary>
+    private bool IsKnobName(string label, int i) => _config?.Knobs.FirstOrDefault(k => k.Idx == i) is { } knob
+        && (label.Equals(knob.Label, StringComparison.OrdinalIgnoreCase) || label.Equals(MixerView.LegacyTargetName(knob.Target), StringComparison.OrdinalIgnoreCase));
 
     private TextBlock MakeLabel(string text)
     {

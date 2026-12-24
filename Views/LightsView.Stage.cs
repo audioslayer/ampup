@@ -190,7 +190,7 @@ public partial class LightsView
         _globalReactiveModeCombo = MakeReactiveModePicker("Each knob shows the live OBS level of the OBS source it controls");
         _globalReactiveModePanel = new StackPanel { Visibility = Visibility.Collapsed };
         _globalReactiveModePanel.Children.Add(_globalReactiveModeCombo);
-        _globalSettings.Children.Add(MakeConditionalCard("REACTIVE MODE", _globalReactiveModePanel));
+        _globalSettings.Children.Add(MakeConditionalCard("Reactive mode", _globalReactiveModePanel));
 
         _globalPaletteEditor = new PaletteEditorControl { Margin = new Thickness(0, 4, 0, 0) };
         _globalPaletteEditor.PaletteChanged += palette =>
@@ -215,7 +215,7 @@ public partial class LightsView
             dialog.ShowDialog();
             _globalPaletteEditor.ClearSelection();
         };
-        _globalPaletteCard = MakeSectionCard("COLORS", _globalPaletteEditor);
+        _globalPaletteCard = MakeSectionCard("Colors", _globalPaletteEditor);
         _globalSettings.Children.Add(_globalPaletteCard);
 
         _globalSpeedSlider = new StyledSlider { Minimum = 1, Maximum = 100, Value = 50, ShowLabel = false, Height = 28, AccentColor = ThemeManager.Accent, ToolTip = "Animation speed. Higher = faster." };
@@ -225,7 +225,7 @@ public partial class LightsView
             if (_config != null) _config.GlobalLight.EffectSpeed = (int)_globalSpeedSlider.Value;
             QueueSave();
         };
-        _globalSettings.Children.Add(MakeSliderCard(("SPEED", _globalSpeedSlider)));
+        _globalSettings.Children.Add(MakeSliderCard(("Speed", _globalSpeedSlider)));
 
         _globalIdleEffectPicker = new EffectPickerControl(showGlobal: true, showFavorites: false);
         _globalIdleEffectPicker.SelectionChanged += (_, _) =>
@@ -236,7 +236,7 @@ public partial class LightsView
         };
         _globalIdleEffectPanel = new StackPanel { Visibility = Visibility.Collapsed };
         _globalIdleEffectPanel.Children.Add(_globalIdleEffectPicker);
-        _globalSettings.Children.Add(MakeConditionalCard("WHEN NO MUSIC IS PLAYING", _globalIdleEffectPanel));
+        _globalSettings.Children.Add(MakeConditionalCard("When no music is playing", _globalIdleEffectPanel));
 
         BuildCalibrationPanel(_calibrationHost);
     }

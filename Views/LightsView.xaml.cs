@@ -336,7 +336,7 @@ public partial class LightsView : UserControl
                 double dur = Math.Clamp(light.ActivityDurationSec <= 0f ? 1.0 : light.ActivityDurationSec, 0.25, 5.0);
                 _activityDurationSliders[i].Value = dur;
                 if (_activityDurationLabels[i] != null)
-                    _activityDurationLabels[i].Text = $"DURATION: {dur:0.00}s";
+                    _activityDurationLabels[i].Text = $"Duration: {dur:0.00}s";
             }
 
             // Populate DeviceSelect device pickers, then update visibility (which may re-populate),
@@ -396,7 +396,7 @@ public partial class LightsView : UserControl
         saveBtn.VerticalAlignment = VerticalAlignment.Top;
         DockPanel.SetDock(saveBtn, Dock.Right);
         headerRow.Children.Add(saveBtn);
-        headerRow.Children.Add(UiKit.SectionHeader("SAVED LOOKS", null, out _presetCountText));
+        headerRow.Children.Add(UiKit.SectionHeader("Saved looks", null, out _presetCountText));
         panel.Children.Add(headerRow);
 
         // Category filter tabs
@@ -727,7 +727,7 @@ public partial class LightsView : UserControl
         offSwatch.MouseLeftButtonDown += (_, _) => ClearCalibPreview();
         testRow.Children.Add(offSwatch);
         testContent.Children.Add(testRow);
-        calib.Children.Add(MakeSectionCard("TEST COLORS", testContent));
+        calib.Children.Add(MakeSectionCard("Test colors", testContent));
 
         // ── MUTE DIM LEVEL card ──
         var muteContent = new StackPanel();
@@ -765,7 +765,7 @@ public partial class LightsView : UserControl
             QueueSave();
         };
         muteContent.Children.Add(_sldMuteBrightness);
-        calib.Children.Add(MakeSectionCard("MUTE DIM LEVEL", muteContent));
+        calib.Children.Add(MakeSectionCard("Mute dim level", muteContent));
 
         // ── GAMMA card ──
         var gammaContent = new StackPanel();
@@ -842,7 +842,7 @@ public partial class LightsView : UserControl
             if (_sldGammaB != null) _sldGammaB.Value = 1.0;
         };
         gammaContent.Children.Add(resetBtn);
-        calib.Children.Add(MakeSectionCard("GAMMA", gammaContent));
+        calib.Children.Add(MakeSectionCard("Gamma", gammaContent));
 
         _calibrationPanel = calib;
         host.Children.Add(calib);
@@ -1211,7 +1211,7 @@ public partial class LightsView : UserControl
             _presetColorRows[i] = presetRow;
             colorSection.Children.Add(presetRow);
 
-            var colorCard = MakeSectionCard("COLORS", colorSection);
+            var colorCard = MakeSectionCard("Colors", colorSection);
             _colorSections[i] = colorCard;
 
             // Reactive mode picker (only visible for AudioReactive)
@@ -1222,7 +1222,7 @@ public partial class LightsView : UserControl
             reactiveContainer.Children.Add(modeCombo);
             reactiveContainer.Visibility = Visibility.Collapsed;
             _reactiveModePanels[idx] = reactiveContainer;
-            panel.Children.Add(MakeConditionalCard("REACTIVE MODE", reactiveContainer));
+            panel.Children.Add(MakeConditionalCard("Reactive mode", reactiveContainer));
 
             // App picker (visible for app-aware status effects)
             var programNameContainer = new StackPanel();
@@ -1231,7 +1231,7 @@ public partial class LightsView : UserControl
             _programAppChips[idx] = appChip;
             programNameContainer.Children.Add(appChip);
 
-            programNameContainer.Children.Add(MakeLabel("PROCESS NAME"));
+            programNameContainer.Children.Add(MakeLabel("Process name"));
             var programNameBox = new TextBox
             {
                 Background = FindBrush("InputBgBrush"),
@@ -1251,26 +1251,26 @@ public partial class LightsView : UserControl
             programNameContainer.Children.Add(programNameBox);
             programNameContainer.Visibility = Visibility.Collapsed;
             _programNamePanels[idx] = programNameContainer;
-            panel.Children.Add(MakeConditionalCard("WATCH APP", programNameContainer));
+            panel.Children.Add(MakeConditionalCard("Watch app", programNameContainer));
 
             var statusEffectContainer = new StackPanel { Visibility = Visibility.Collapsed };
             var unmutedPicker = MakeProgramStatusEffectPicker("What to show while the app is running and unmuted");
             unmutedPicker.Select(LightEffect.PositionBlend.ToString());
-            statusEffectContainer.Children.Add(MakeStatusEffectRow("UNMUTED", unmutedPicker));
+            statusEffectContainer.Children.Add(MakeStatusEffectRow("Unmuted", unmutedPicker));
             _programStatusUnmutedPickers[idx] = unmutedPicker;
 
             var mutedPicker = MakeProgramStatusEffectPicker("What to show while the app is muted");
             mutedPicker.Select(LightEffect.SingleColor.ToString());
-            statusEffectContainer.Children.Add(MakeStatusEffectRow("MUTED", mutedPicker));
+            statusEffectContainer.Children.Add(MakeStatusEffectRow("Muted", mutedPicker));
             _programStatusMutedPickers[idx] = mutedPicker;
 
             var notRunningPicker = MakeProgramStatusEffectPicker("What to show while the app process is not running");
             notRunningPicker.Select(LightEffect.SingleColor.ToString());
-            statusEffectContainer.Children.Add(MakeStatusEffectRow("NOT RUNNING", notRunningPicker));
+            statusEffectContainer.Children.Add(MakeStatusEffectRow("Not running", notRunningPicker));
             _programStatusNotRunningPickers[idx] = notRunningPicker;
 
             _programStatusEffectPanels[idx] = statusEffectContainer;
-            panel.Children.Add(MakeConditionalCard("APP STATUS EFFECTS", statusEffectContainer));
+            panel.Children.Add(MakeConditionalCard("App status effects", statusEffectContainer));
 
             // Per-state effects for the two-state mute reactives (Mic / Device
             // Mute / App Mute / Group). "Solid" = the classic constant state color.
@@ -1281,7 +1281,7 @@ public partial class LightsView : UserControl
             {
                 if (!_loading) UpdateVisibility(idx, _effectPickers[idx].SelectedEffect);
             };
-            muteStatusContainer.Children.Add(MakeStatusEffectRow("UNMUTED", stateUnmutedPicker));
+            muteStatusContainer.Children.Add(MakeStatusEffectRow("Unmuted", stateUnmutedPicker));
             _muteStatusUnmutedPickers[idx] = stateUnmutedPicker;
 
             var stateMutedPicker = MakeProgramStatusEffectPicker("Effect shown while muted. Solid = the classic constant color. Two-color effects use the MUTED + MUTED 2 colors.");
@@ -1290,11 +1290,11 @@ public partial class LightsView : UserControl
             {
                 if (!_loading) UpdateVisibility(idx, _effectPickers[idx].SelectedEffect);
             };
-            muteStatusContainer.Children.Add(MakeStatusEffectRow("MUTED", stateMutedPicker));
+            muteStatusContainer.Children.Add(MakeStatusEffectRow("Muted", stateMutedPicker));
             _muteStatusMutedPickers[idx] = stateMutedPicker;
 
             _muteStatusEffectPanels[idx] = muteStatusContainer;
-            panel.Children.Add(MakeConditionalCard("STATE EFFECTS", muteStatusContainer));
+            panel.Children.Add(MakeConditionalCard("State effects", muteStatusContainer));
 
             // Activity flash — temporary effect while this knob is turned or its
             // button is pressed; reverts to the normal effect when the timer runs out.
@@ -1307,10 +1307,10 @@ public partial class LightsView : UserControl
             {
                 if (!_loading) UpdateVisibility(idx, _effectPickers[idx].SelectedEffect);
             };
-            activityContainer.Children.Add(MakeStatusEffectRow("ON INPUT", activityPicker));
+            activityContainer.Children.Add(MakeStatusEffectRow("On input", activityPicker));
             _activityPickers[idx] = activityPicker;
 
-            var activityDurationLabel = MakeLabel("DURATION: 1.0s");
+            var activityDurationLabel = MakeLabel("Duration: 1.0s");
             activityDurationLabel.Margin = new Thickness(0, 2, 0, 2);
             _activityDurationLabels[idx] = activityDurationLabel;
             activityContainer.Children.Add(activityDurationLabel);
@@ -1328,12 +1328,12 @@ public partial class LightsView : UserControl
             activityDurationSlider.ValueChanged += (_, _) =>
             {
                 if (_activityDurationLabels[idx] != null)
-                    _activityDurationLabels[idx].Text = $"DURATION: {activityDurationSlider.Value:0.00}s";
+                    _activityDurationLabels[idx].Text = $"Duration: {activityDurationSlider.Value:0.00}s";
                 if (!_loading) QueueSave();
             };
             _activityDurationSliders[idx] = activityDurationSlider;
             activityContainer.Children.Add(activityDurationSlider);
-            var flashCard = MakeSectionCardWithHelp("ACTIVITY FLASH",
+            var flashCard = MakeSectionCardWithHelp("Activity flash",
                 "While you turn this knob or press its button, this effect temporarily replaces the knob's normal effect. "
                 + "The normal effect comes back when the duration runs out.\n\n"
                 + "None turns it off, so the knob always shows its normal effect.",
@@ -1404,9 +1404,9 @@ public partial class LightsView : UserControl
             }
 
             _deviceSelectPanels[idx] = deviceSelectContainer;
-            panel.Children.Add(MakeConditionalCard("DEVICE COLORS", deviceSelectContainer));
+            panel.Children.Add(MakeConditionalCard("Device colors", deviceSelectContainer));
             panel.Children.Add(colorCard);
-            panel.Children.Add(MakeSliderCard(("BRIGHTNESS", brightSlider), ("SPEED", speedSlider)));
+            panel.Children.Add(MakeSliderCard(("Brightness", brightSlider), ("Speed", speedSlider)));
             panel.Children.Add(flashCard);
         }
     }
@@ -1635,10 +1635,10 @@ public partial class LightsView : UserControl
     {
         var (label, tooltip) = slot switch
         {
-            2 => ("SECONDARY", "Secondary color (accent/contrast for animated effects)"),
-            3 => ("MUTED", "ProgramStatus color while the watched app is muted"),
-            4 => ("NOT RUNNING", "ProgramStatus color while the watched app process is not running"),
-            _ => ("PRIMARY", "Primary LED color"),
+            2 => ("Secondary", "Secondary color (accent/contrast for animated effects)"),
+            3 => ("Muted", "ProgramStatus color while the watched app is muted"),
+            4 => ("Not running", "ProgramStatus color while the watched app process is not running"),
+            _ => ("Primary", "Primary LED color"),
         };
 
         return MakeColorPill(label, Colors.Black, tooltip, () => OnPickColor(idx, slot));
@@ -2095,53 +2095,53 @@ public partial class LightsView : UserControl
         // Pill labels follow what the colors mean for the selected effect
         if (effect == LightEffect.ObsLive)
         {
-            SetSwatchLabel(_color1Swatches[idx], "OBS OFF AIR", "Color while OBS isn't streaming or recording");
-            SetSwatchLabel(_color2Swatches[idx], "OBS LIVE", "Color while OBS is streaming or recording");
-            SetSwatchLabel(_color3Swatches[idx], "OBS OFF AIR 2", "Second color for the off-air state effect");
-            SetSwatchLabel(_color4Swatches[idx], "OBS LIVE 2", "Second color for the live state effect");
+            SetSwatchLabel(_color1Swatches[idx], "OBS off air", "Color while OBS isn't streaming or recording");
+            SetSwatchLabel(_color2Swatches[idx], "OBS live", "Color while OBS is streaming or recording");
+            SetSwatchLabel(_color3Swatches[idx], "OBS off air 2", "Second color for the off-air state effect");
+            SetSwatchLabel(_color4Swatches[idx], "OBS live 2", "Second color for the live state effect");
         }
         else if (isMuteStatus)
         {
             if (IsLeftRightEffect(GetPickerEffect(_muteStatusUnmutedPickers[idx])))
             {
-                SetSwatchLabel(_color1Swatches[idx], "UNMUTED · LEFT", "Left-side color of the unmuted gradient");
-                SetSwatchLabel(_color3Swatches[idx], "UNMUTED · RIGHT", "Right-side color of the unmuted gradient");
+                SetSwatchLabel(_color1Swatches[idx], "Unmuted · left", "Left-side color of the unmuted gradient");
+                SetSwatchLabel(_color3Swatches[idx], "Unmuted · right", "Right-side color of the unmuted gradient");
             }
             else
             {
-                SetSwatchLabel(_color1Swatches[idx], "UNMUTED", "Color while unmuted (primary for the unmuted state effect)");
-                SetSwatchLabel(_color3Swatches[idx], "UNMUTED 2", "Second color for the unmuted state effect");
+                SetSwatchLabel(_color1Swatches[idx], "Unmuted", "Color while unmuted (primary for the unmuted state effect)");
+                SetSwatchLabel(_color3Swatches[idx], "Unmuted 2", "Second color for the unmuted state effect");
             }
 
             if (IsLeftRightEffect(GetPickerEffect(_muteStatusMutedPickers[idx])))
             {
-                SetSwatchLabel(_color2Swatches[idx], "MUTED · LEFT", "Left-side color of the muted gradient");
-                SetSwatchLabel(_color4Swatches[idx], "MUTED · RIGHT", "Right-side color of the muted gradient");
+                SetSwatchLabel(_color2Swatches[idx], "Muted · left", "Left-side color of the muted gradient");
+                SetSwatchLabel(_color4Swatches[idx], "Muted · right", "Right-side color of the muted gradient");
             }
             else
             {
-                SetSwatchLabel(_color2Swatches[idx], "MUTED", "Color while muted (primary for the muted state effect)");
-                SetSwatchLabel(_color4Swatches[idx], "MUTED 2", "Second color for the muted state effect");
+                SetSwatchLabel(_color2Swatches[idx], "Muted", "Color while muted (primary for the muted state effect)");
+                SetSwatchLabel(_color4Swatches[idx], "Muted 2", "Second color for the muted state effect");
             }
         }
         else if (needsProgramStatusColors)
         {
-            SetSwatchLabel(_color1Swatches[idx], "PRIMARY", "Primary LED color");
-            SetSwatchLabel(_color2Swatches[idx], "SECONDARY", "Secondary color (accent/contrast for animated effects)");
-            SetSwatchLabel(_color3Swatches[idx], "MUTED", "ProgramStatus color while the watched app is muted");
-            SetSwatchLabel(_color4Swatches[idx], "NOT RUNNING", "ProgramStatus color while the watched app process is not running");
+            SetSwatchLabel(_color1Swatches[idx], "Primary", "Primary LED color");
+            SetSwatchLabel(_color2Swatches[idx], "Secondary", "Secondary color (accent/contrast for animated effects)");
+            SetSwatchLabel(_color3Swatches[idx], "Muted", "ProgramStatus color while the watched app is muted");
+            SetSwatchLabel(_color4Swatches[idx], "Not running", "ProgramStatus color while the watched app process is not running");
         }
         else if (IsLeftRightEffect(effect))
         {
-            SetSwatchLabel(_color1Swatches[idx], "LEFT", "Left-side color of the gradient");
-            SetSwatchLabel(_color2Swatches[idx], "RIGHT", "Right-side color of the gradient");
+            SetSwatchLabel(_color1Swatches[idx], "Left", "Left-side color of the gradient");
+            SetSwatchLabel(_color2Swatches[idx], "Right", "Right-side color of the gradient");
         }
         else
         {
-            SetSwatchLabel(_color1Swatches[idx], noColors ? "FLASH" : "PRIMARY",
+            SetSwatchLabel(_color1Swatches[idx], noColors ? "Flash" : "Primary",
                 noColors ? "Color of the activity flash" : "Primary LED color");
             bool flashOnly2 = noColors || !needsColor2;
-            SetSwatchLabel(_color2Swatches[idx], flashOnly2 ? "FLASH 2" : "SECONDARY",
+            SetSwatchLabel(_color2Swatches[idx], flashOnly2 ? "Flash 2" : "Secondary",
                 flashOnly2 ? "Second color of the activity flash" : "Secondary color (accent/contrast for animated effects)");
         }
 
@@ -2545,7 +2545,7 @@ public partial class LightsView : UserControl
         icon.Margin = new Thickness(0, 0, 6, 0);
         var title = new TextBlock
         {
-            Text = "ALL KNOBS", FontSize = 12, FontWeight = FontWeights.SemiBold,
+            Text = "All knobs", FontSize = 12, FontWeight = FontWeights.SemiBold,
             VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 4, 0),
         };
         title.SetResourceReference(TextBlock.ForegroundProperty, "TextDimBrush");
@@ -2681,7 +2681,7 @@ public partial class LightsView : UserControl
 
     private Border MakeGlobalColorSwatch(Color initial, bool isColor2)
     {
-        var label = isColor2 ? "SECONDARY" : "PRIMARY";
+        var label = isColor2 ? "Secondary" : "Primary";
         return MakeColorPill(label, initial, isColor2 ? "Secondary color — click to change" : "Primary color — click to change",
             () => OnPickGlobalColor(isColor2));
     }

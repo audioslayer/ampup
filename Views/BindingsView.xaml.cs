@@ -206,7 +206,7 @@ public class BindingsView : UserControl
         if (!showTurnUp && !showSc)
         {
             _root.Children.Add(UiKit.EmptyState(MaterialIconKind.Devices, "No device selected",
-                "Pick Turn Up or Stream Controller in Settings \u203A Devices to see what it does here."));
+                "Pick Turn Up or N3 in Settings \u203A Devices to see what it does here."));
             return;
         }
 
@@ -364,7 +364,7 @@ public class BindingsView : UserControl
             _device.PaintKey(i, false, false);
 
             string name = string.IsNullOrEmpty(knob.Label) || knob.Label == "None" ? $"Knob {i + 1}" : knob.Label;
-            _knobParts[i] = KnobPart(knob, name, IsKnobAssigned(knob) ? FormatTarget(knob) : "Nothing set", on => _device.PaintKnob(i, false, on), () => OnEditKnob?.Invoke(i));
+            _knobParts[i] = KnobPart(knob, name, !IsKnobAssigned(knob) ? "Nothing set" : FormatTarget(knob) is var does && does.Equals(name, StringComparison.OrdinalIgnoreCase) ? $"Knob {i + 1}" : does, on => _device.PaintKnob(i, false, on), () => OnEditKnob?.Invoke(i));
             var lines = Gestures(button, b => "");
             _buttonParts[i] = MakePart(ButtonsView.BlueprintActionIcon(MainAction(button)) ?? MaterialIconKind.Plus, null, ActionColor(MainAction(button)), lines[0],
                 lines.Count > 1 ? lines.Skip(1) : new[] { $"Button {i + 1}" }, HasAnyAction(button), on => _device.PaintKey(i, false, on), () => OnEditButton?.Invoke(i));
@@ -427,7 +427,7 @@ public class BindingsView : UserControl
         layout.Children.Add(_n3Box);
         layout.Children.Add(parts);
         const double shape = N3DeviceDrawing.DrawingWidth / N3DeviceDrawing.DrawingHeight;
-        return (BuildStage("Stream Controller", () => _streamControllerConnected, CountStreamControllerAssigned(_config), 12, layout), (width, height) =>
+        return (BuildStage("N3 stream controller", () => _streamControllerConnected, CountStreamControllerAssigned(_config), 12, layout), (width, height) =>
         {
             bool beside = width >= 860;
             double room = width - 34;
@@ -643,28 +643,28 @@ public class BindingsView : UserControl
         return t switch
         {
             "none" or "" => "—",
-            "master" => "Master Volume",
+            "master" => "Master volume",
             "mic" => "Microphone",
-            "system" => "System Sounds",
-            "any" => "Any Active",
-            "active_window" => "Active Window",
+            "system" => "System sounds",
+            "any" => "Next playing app",
+            "active_window" => "Focused app",
             "apps" => knob.Apps.Count > 0
                 ? string.Join(", ", knob.Apps.Select(FormatAppName))
-                : "App Group",
-            "output_device" => "Output Device",
-            "input_device" => "Input Device",
-            "monitor" => "Monitor Brightness",
-            "led_brightness" => "LED Brightness",
-            "discord_input_volume" => "Discord Input Volume",
-            "discord_output_volume" => "Discord Output Volume",
+                : "App group",
+            "output_device" => "Speaker / headset",
+            "input_device" => "Mic device",
+            "monitor" => "Monitor brightness",
+            "led_brightness" => "Turn Up LED brightness",
+            "discord_input_volume" => "Discord input volume",
+            "discord_output_volume" => "Discord output volume",
             _ when t.StartsWith("ha_") => FormatHATarget(t),
             _ when t.StartsWith("govee:") => "Govee",
             _ when t == "govee" => "Govee",
             _ when t.StartsWith("vm_strip:") => $"VM Strip {t.Split(':')[1]}",
             _ when t.StartsWith("vm_bus:") => $"VM Bus {t.Split(':')[1]}",
             _ when t.StartsWith("obs:") => $"OBS · {t.Substring(4)}",
-            "corsair_pump_fan" => "Corsair Pump Fan",
-            "corsair_case_fan" => "Corsair Case Fans",
+            "corsair_pump_fan" => "Corsair pump fan",
+            "corsair_case_fan" => "Corsair case fans",
             _ => FormatAppName(t)
         };
     }

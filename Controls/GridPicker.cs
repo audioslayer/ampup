@@ -440,6 +440,19 @@ public class GridPicker : System.Windows.Controls.Border
 
     // ── Trigger ───────────────────────────────────────────────────
 
+    private string? _triggerNote;
+
+    /// <summary>Shown under the selected name in place of its description, like the apps of a group.</summary>
+    public string? TriggerNote
+    {
+        set
+        {
+            if (_triggerNote == value) return;
+            _triggerNote = value;
+            UpdateTrigger();
+        }
+    }
+
     private void UpdateTrigger()
     {
         if (_selectedIndex < 0 || _selectedIndex >= _items.Count)
@@ -453,11 +466,11 @@ public class GridPicker : System.Windows.Controls.Border
         var e = _items[_selectedIndex];
         _label.Text = _labelOverride ?? _selectedSubItem?.Display ?? e.Display;
         _label.SetResourceReference(TextBlock.ForegroundProperty, "TextPrimaryBrush");
-        ToolTipService.SetToolTip(_label, e.Subtitle);
+        ToolTipService.SetToolTip(_label, _triggerNote ?? e.Subtitle);
 
         var s = _selectedSubItem;
         // Sub-selection (a specific device / entity): show which kind of target it is underneath.
-        string? subText = s != null ? e.Display : e.Subtitle;
+        string? subText = _triggerNote ?? (s != null ? e.Display : e.Subtitle);
         _triggerSub.Text = subText ?? "";
         _triggerSub.Visibility = string.IsNullOrWhiteSpace(subText) || _labelOverride != null && subText == _label.Text
             ? Visibility.Collapsed : Visibility.Visible;

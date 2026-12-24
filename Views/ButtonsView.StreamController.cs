@@ -537,7 +537,7 @@ public partial class ButtonsView
 
         // Quick controls — mirrors physical hardware layout:
         // Bottom buttons (under LCD grid) on the left, knobs on the right
-        left.Children.Add(MakeStreamHeader("HARDWARE CONTROLS", "Physical buttons and encoder knobs"));
+        left.Children.Add(MakeStreamHeader("Hardware controls", "Physical buttons and encoder knobs"));
 
         var hwLayout = new Grid { Margin = new Thickness(0, 8, 0, 0) };
         hwLayout.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(3, GridUnitType.Star) });
@@ -547,7 +547,7 @@ public partial class ButtonsView
         var btnColumn = new StackPanel();
         btnColumn.Children.Add(new TextBlock
         {
-            Text = "BUTTONS",
+            Text = "Buttons",
             FontSize = 10,
             FontWeight = FontWeights.SemiBold,
             Foreground = FindBrush("TextDimBrush"),
@@ -573,7 +573,7 @@ public partial class ButtonsView
         var knobColumn = new StackPanel { Margin = new Thickness(10, 0, 0, 0) };
         knobColumn.Children.Add(new TextBlock
         {
-            Text = "ENCODERS",
+            Text = "Encoders",
             FontSize = 10,
             FontWeight = FontWeights.SemiBold,
             Foreground = FindBrush("TextDimBrush"),
@@ -669,15 +669,15 @@ public partial class ButtonsView
         _scTitleBox.TextChanged += (_, _) => { if (!_loading) { UpdateEditorPreviewOnly(); QueueSave(); } };
         _scIconBox = MakeEditorTextBox("No icon selected");
         _scIconBox.IsReadOnly = true;
-        _scChooseIconButton = MakeEditorButton("Choose Icon", (_, _) => ChooseStreamControllerIcon());
-        _scClearIconButton = MakeEditorButton("Clear", (_, _) =>
+        _scChooseIconButton = MakeEditorButton("Choose icon", (_, _) => ChooseStreamControllerIcon());
+        _scClearIconButton = MakeEditorButton("Clear icon", (_, _) =>
         {
             if (_loading || _config == null) return;
             ClearSelectedStreamControllerIcon();
         });
 
         // ── Display Type (Normal / Clock / Dynamic) ────────────────────
-        var displayTypeLabel = MakeEditorLabel("DISPLAY TYPE");
+        var displayTypeLabel = MakeEditorLabel("Display type");
         _scDisplayTabContent.Children.Add(displayTypeLabel);
         _scDisplayTypePicker = new SegmentedControl
         {
@@ -709,7 +709,7 @@ public partial class ButtonsView
 
         // Clock-type editors
         _scClockPanel = new StackPanel { Visibility = Visibility.Collapsed };
-        _scClockPanel.Children.Add(MakeEditorLabel("CLOCK FORMAT"));
+        _scClockPanel.Children.Add(MakeEditorLabel("Clock format"));
         _scClockFormatBox = MakeEditorTextBox("HH:mm");
         _scClockFormatBox.TextChanged += (_, _) =>
         {
@@ -732,7 +732,7 @@ public partial class ButtonsView
         // Dynamic-type editors
         _scDynamicPanel = new StackPanel { Visibility = Visibility.Collapsed };
         var stateSourceHeader = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 4) };
-        var stateSourceLabel = MakeEditorLabel("STATE SOURCE");
+        var stateSourceLabel = MakeEditorLabel("State source");
         stateSourceLabel.Margin = new Thickness(0, 0, 4, 0);
         stateSourceLabel.VerticalAlignment = VerticalAlignment.Center;
         stateSourceHeader.Children.Add(stateSourceLabel);
@@ -751,7 +751,7 @@ public partial class ButtonsView
         _scDynamicSourceLabel.SetResourceReference(TextBlock.BackgroundProperty, "InputBgBrush");
         _scDynamicPanel.Children.Add(_scDynamicSourceLabel);
 
-        _scDynamicPanel.Children.Add(MakeEditorLabel("ACTIVE ICON"));
+        _scDynamicPanel.Children.Add(MakeEditorLabel("Active icon"));
         _scDynamicActiveIconBox = MakeEditorTextBox("No active icon");
         _scDynamicActiveIconBox.IsReadOnly = true;
         _scDynamicPanel.Children.Add(_scDynamicActiveIconBox);
@@ -759,7 +759,7 @@ public partial class ButtonsView
         _scDynamicChooseIconButton.Margin = new Thickness(0, 6, 0, 10);
         _scDynamicPanel.Children.Add(_scDynamicChooseIconButton);
 
-        _scDynamicPanel.Children.Add(MakeEditorLabel("ACTIVE TITLE"));
+        _scDynamicPanel.Children.Add(MakeEditorLabel("Active title"));
         _scDynamicActiveTitleBox = MakeEditorTextBox("Active label");
         _scDynamicActiveTitleBox.TextChanged += (_, _) =>
         {
@@ -772,7 +772,7 @@ public partial class ButtonsView
         _scDynamicPanel.Children.Add(_scDynamicActiveTitleBox);
 
         // Dim-state controls — when does the key render dimmed?
-        _scDynamicPanel.Children.Add(MakeEditorLabel("DIM WHEN"));
+        _scDynamicPanel.Children.Add(MakeEditorLabel("Dim when"));
         _scDynamicDimWhenPicker = new SegmentedControl
         {
             HorizontalAlignment = HorizontalAlignment.Left,
@@ -820,7 +820,7 @@ public partial class ButtonsView
         };
         _scDynamicPanel.Children.Add(_scDynamicDimSlider);
 
-        _scDynamicPanel.Children.Add(MakeEditorLabel("GLOW COLOR (ACTIVE)"));
+        _scDynamicPanel.Children.Add(MakeEditorLabel("Glow color when active"));
         _scDynamicGlowSwatchPanel = new WrapPanel
         {
             Orientation = Orientation.Horizontal,
@@ -831,7 +831,7 @@ public partial class ButtonsView
         _scDisplayTabContent.Children.Add(_scDynamicPanel);
 
         _scHardwarePanel = new StackPanel { Visibility = Visibility.Collapsed };
-        _scHardwareMetricHeaderLabel = MakeEditorLabel("HARDWARE METRIC");
+        _scHardwareMetricHeaderLabel = MakeEditorLabel("Hardware metric");
         _scHardwarePanel.Children.Add(_scHardwareMetricHeaderLabel);
         _scHardwareMetricPicker = new ListPicker
         {
@@ -867,7 +867,7 @@ public partial class ButtonsView
         };
         _scHardwarePanel.Children.Add(_scHardwareSourceHint);
 
-        _scHardwareCustomLabelLabel = MakeEditorLabel("DISPLAY LABEL");
+        _scHardwareCustomLabelLabel = MakeEditorLabel("Display label");
         _scHardwarePanel.Children.Add(_scHardwareCustomLabelLabel);
         _scHardwareLabelBox = MakeEditorTextBox("CPU");
         _scHardwareLabelBox.Margin = new Thickness(0, 0, 0, 10);
@@ -882,7 +882,7 @@ public partial class ButtonsView
         };
         _scHardwarePanel.Children.Add(_scHardwareLabelBox);
 
-        _scHardwareLayoutLabel = MakeEditorLabel("LAYOUT");
+        _scHardwareLayoutLabel = MakeEditorLabel("Layout");
         _scHardwarePanel.Children.Add(_scHardwareLayoutLabel);
         _scHardwareLayoutPicker = new SegmentedControl
         {
@@ -898,7 +898,7 @@ public partial class ButtonsView
         _scHardwareLayoutPicker.AddSegment("Gauge", HardwareMetricLayout.Gauge);
 
         // Gauge options — full-scale override + traffic-light coloring (Gauge layout only)
-        _scGaugeMaxLabel = MakeEditorLabel("GAUGE MAX — EMPTY = AUTO");
+        _scGaugeMaxLabel = MakeEditorLabel("Gauge max (empty = auto)");
         _scGaugeMaxBox = MakeEditorTextBox("Auto");
         _scGaugeMaxBox.Margin = new Thickness(0, 0, 0, 10);
         _scGaugeMaxBox.TextChanged += (_, _) =>
@@ -939,7 +939,7 @@ public partial class ButtonsView
         _scHardwarePanel.Children.Add(_scGaugeMaxBox);
         _scHardwarePanel.Children.Add(_scGaugeColorCheck);
 
-        _scHardwareSizeHeaderLabel = MakeEditorLabel("SIZE");
+        _scHardwareSizeHeaderLabel = MakeEditorLabel("Size");
         _scHardwarePanel.Children.Add(_scHardwareSizeHeaderLabel);
         _scHardwareLabelSizeLabel = new TextBlock
         {
@@ -974,21 +974,21 @@ public partial class ButtonsView
         };
         _scHardwarePanel.Children.Add(_scHardwareLabelSizeSlider);
 
-        _scHardwareColorHeaderLabel = MakeEditorLabel("COLORS");
+        _scHardwareColorHeaderLabel = MakeEditorLabel("Colors");
         _scHardwarePanel.Children.Add(_scHardwareColorHeaderLabel);
-        _scHardwareLabelColorLabel = MakeEditorLabel("LABEL COLOR");
+        _scHardwareLabelColorLabel = MakeEditorLabel("Label color");
         _scHardwarePanel.Children.Add(_scHardwareLabelColorLabel);
         _scHardwareLabelColorSwatchPanel = new WrapPanel { Margin = new Thickness(0, 0, 0, 10) };
         _scHardwarePanel.Children.Add(_scHardwareLabelColorSwatchPanel);
         _scDisplayTabContent.Children.Add(_scHardwarePanel);
 
-        var titleLabel = MakeEditorLabel("TITLE");
+        var titleLabel = MakeEditorLabel("Title");
         _scDisplayTabContent.Children.Add(titleLabel);
         _scDisplayTabContent.Children.Add(_scTitleBox);
         _scNormalOnlyRows.Add(titleLabel);
         _scNormalOnlyRows.Add(_scTitleBox);
         // Text position picker
-        var textPositionLabel = MakeEditorLabel("TEXT POSITION");
+        var textPositionLabel = MakeEditorLabel("Text position");
         _scDisplayTabContent.Children.Add(textPositionLabel);
         _scNormalOnlyRows.Add(textPositionLabel);
         _scTextPositionPicker = new SegmentedControl
@@ -1039,7 +1039,7 @@ public partial class ButtonsView
         _scNormalOnlyRows.Add(_scTextSizeSlider);
 
         // Text color palette
-        _scTextColorLabel = MakeEditorLabel("TEXT COLOR");
+        _scTextColorLabel = MakeEditorLabel("Text color");
         _scDisplayTabContent.Children.Add(_scTextColorLabel);
         _scNormalOnlyRows.Add(_scTextColorLabel);
         _scTextColorSwatch = new Border(); // placeholder for tracking
@@ -1048,7 +1048,7 @@ public partial class ButtonsView
         _scDisplayTabContent.Children.Add(textColorWrap);
         _scNormalOnlyRows.Add(textColorWrap);
 
-        var iconLabel = MakeEditorLabel("ICON");
+        var iconLabel = MakeEditorLabel("Icon");
         _scDisplayTabContent.Children.Add(iconLabel);
         _scDisplayTabContent.Children.Add(_scIconBox);
         _scNormalOnlyRows.Add(iconLabel);
@@ -1065,7 +1065,7 @@ public partial class ButtonsView
         // ── Action tab content ──────────────────────────────────────────
         _scActionTabContent = new StackPanel { Visibility = Visibility.Collapsed };
 
-        _scActionTabContent.Children.Add(MakeEditorLabel("ACTION"));
+        _scActionTabContent.Children.Add(MakeEditorLabel("Action"));
         _scActionPicker = MakeActionCombo(showN3CompositeActions: true);
         _scActionPicker.SelectionChanged += (_, _) =>
         {
@@ -1424,14 +1424,9 @@ public partial class ButtonsView
         };
     }
 
-    private static Button MakeEditorButton(string text, RoutedEventHandler onClick)
+    private static Button MakeEditorButton(string text, RoutedEventHandler onClick, Material.Icons.MaterialIconKind? icon = null)
     {
-        var button = new Button
-        {
-            Content = text,
-            MinHeight = 32,
-            Padding = new Thickness(12, 5, 12, 5)
-        };
+        var button = new DialogButton(text, () => { }, icon) { Height = 32 };
         button.Click += onClick;
         return button;
     }
@@ -1494,7 +1489,7 @@ public partial class ButtonsView
     private (StackPanel panel, TextBox box, TextBlock label, Button browse, Button pick, Border appChip) MakeStreamPathRow()
     {
         var panel = new StackPanel { Visibility = Visibility.Collapsed, Margin = new Thickness(0, 10, 0, 0) };
-        var label = MakeEditorLabel("PROCESS NAME");
+        var label = MakeEditorLabel("Process name");
         panel.Children.Add(label);
 
         var box = MakeEditorTextBox("Path or process");
@@ -1529,7 +1524,7 @@ public partial class ButtonsView
     private (StackPanel panel, TextBox box) MakeStreamMacroRow()
     {
         var panel = new StackPanel { Visibility = Visibility.Collapsed, Margin = new Thickness(0, 10, 0, 0) };
-        panel.Children.Add(MakeEditorLabel("MACRO"));
+        panel.Children.Add(MakeEditorLabel("Macro"));
         var box = MakeEditorTextBox("ctrl+shift+m  or  f13");
         box.TextChanged += (_, _) => { if (!_loading) QueueSave(); };
 
@@ -1541,7 +1536,7 @@ public partial class ButtonsView
     private (StackPanel panel, TextBox box) MakeStreamTextSnippetRow()
     {
         var panel = new StackPanel { Visibility = Visibility.Collapsed, Margin = new Thickness(0, 10, 0, 0) };
-        panel.Children.Add(MakeEditorLabel("TEXT TO TYPE"));
+        panel.Children.Add(MakeEditorLabel("Text to type"));
         var box = MakeEditorTextBox("Text to type (use line breaks for Enter)");
         box.AcceptsReturn = true;
         box.TextWrapping = TextWrapping.Wrap;
@@ -1584,7 +1579,7 @@ public partial class ButtonsView
     private (StackPanel panel, ListPicker picker) MakeStreamDeviceRow()
     {
         var panel = new StackPanel { Visibility = Visibility.Collapsed, Margin = new Thickness(0, 10, 0, 0) };
-        panel.Children.Add(MakeEditorLabel("DEVICE"));
+        panel.Children.Add(MakeEditorLabel("Device"));
         var picker = new ListPicker();
         picker.SelectionChanged += (_, _) => { if (!_loading) QueueSave(); };
         panel.Children.Add(picker);
@@ -1598,7 +1593,7 @@ public partial class ButtonsView
     private (StackPanel panel, ListPicker picker) MakeStreamHaRow()
     {
         var panel = new StackPanel { Visibility = Visibility.Collapsed, Margin = new Thickness(0, 10, 0, 0) };
-        panel.Children.Add(MakeEditorLabel("HOME ASSISTANT ENTITY"));
+        panel.Children.Add(MakeEditorLabel("Home Assistant entity"));
         var picker = new ListPicker();
         picker.SelectionChanged += (_, _) =>
         {
@@ -1646,7 +1641,7 @@ public partial class ButtonsView
         panel.Children.Add(picker);
 
         _scHaColorTempPanel = new StackPanel { Visibility = Visibility.Collapsed, Margin = new Thickness(0, 10, 0, 0) };
-        _scHaColorTempLabel = MakeEditorLabel("COLOR TEMPERATURE: 2700K");
+        _scHaColorTempLabel = MakeEditorLabel("Color temperature: 2700K");
         _scHaColorTempPanel.Children.Add(_scHaColorTempLabel);
         _scHaColorTempSlider = new StyledSlider
         {
@@ -1662,7 +1657,7 @@ public partial class ButtonsView
         _scHaColorTempSlider.ValueChanged += (_, _) =>
         {
             if (_scHaColorTempLabel != null)
-                _scHaColorTempLabel.Text = $"COLOR TEMPERATURE: {GetSelectedHaKelvin()}K";
+                _scHaColorTempLabel.Text = $"Color temperature: {GetSelectedHaKelvin()}K";
             if (_loading || _config == null) return;
             SaveSelectedHaColorTemperature();
         };
@@ -1734,7 +1729,7 @@ public partial class ButtonsView
     private (StackPanel panel, ListPicker picker) MakeStreamGoveeRow()
     {
         var panel = new StackPanel { Visibility = Visibility.Collapsed, Margin = new Thickness(0, 10, 0, 0) };
-        panel.Children.Add(MakeEditorLabel("GOVEE DEVICE"));
+        panel.Children.Add(MakeEditorLabel("Govee device"));
         var picker = new ListPicker();
         picker.SelectionChanged += (_, _) =>
         {
@@ -1793,7 +1788,7 @@ public partial class ButtonsView
     private (StackPanel panel, ListPicker picker) MakeStreamRoomEffectRow()
     {
         var panel = new StackPanel { Visibility = Visibility.Collapsed, Margin = new Thickness(0, 10, 0, 0) };
-        panel.Children.Add(MakeEditorLabel("ROOM EFFECT"));
+        panel.Children.Add(MakeEditorLabel("Room effect"));
         var picker = new ListPicker();
         picker.SelectionChanged += (_, _) =>
         {
@@ -1825,7 +1820,7 @@ public partial class ButtonsView
     private (StackPanel panel, ListPicker picker) MakeStreamSignalRgbEffectRow()
     {
         var panel = new StackPanel { Visibility = Visibility.Collapsed, Margin = new Thickness(0, 10, 0, 0) };
-        panel.Children.Add(MakeEditorLabel("SIGNALRGB EFFECT"));
+        panel.Children.Add(MakeEditorLabel("SignalRGB effect"));
         var picker = new ListPicker();
         picker.SelectionChanged += (_, _) =>
         {
@@ -1875,7 +1870,7 @@ public partial class ButtonsView
     private StackPanel MakeStreamSignalRgbCycleRow()
     {
         var panel = new StackPanel { Visibility = Visibility.Collapsed, Margin = new Thickness(0, 10, 0, 0) };
-        panel.Children.Add(MakeEditorLabel("SIGNALRGB CYCLE"));
+        panel.Children.Add(MakeEditorLabel("SignalRGB cycle"));
 
         var buttonRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 8) };
         buttonRow.Children.Add(MakeEditorButton("Select All", (_, _) => SetSignalRgbCycleSelection(all: true)));
@@ -2053,7 +2048,7 @@ public partial class ButtonsView
     private (StackPanel panel, ListPicker picker) MakeStreamKnobRow()
     {
         var panel = new StackPanel { Visibility = Visibility.Collapsed, Margin = new Thickness(0, 10, 0, 0) };
-        panel.Children.Add(MakeEditorLabel("LINKED TURN UP KNOB"));
+        panel.Children.Add(MakeEditorLabel("Linked Turn Up knob"));
         var picker = new ListPicker();
         picker.SelectionChanged += (_, _) => { if (!_loading) QueueSave(); };
         panel.Children.Add(picker);
@@ -2064,7 +2059,7 @@ public partial class ButtonsView
     private (StackPanel panel, ListPicker picker, Button newButton) MakeStreamFolderRow()
     {
         var panel = new StackPanel { Visibility = Visibility.Collapsed, Margin = new Thickness(0, 10, 0, 0) };
-        panel.Children.Add(MakeEditorLabel("SPACE"));
+        panel.Children.Add(MakeEditorLabel("Space"));
 
         var picker = new ListPicker();
         picker.SelectionChanged += (_, _) =>
@@ -2389,7 +2384,7 @@ public partial class ButtonsView
         };
         panel.Children.Add(headerA);
 
-        panel.Children.Add(MakeEditorLabel("ACTION A"));
+        panel.Children.Add(MakeEditorLabel("Action A"));
         _scToggleActionAPicker = MakeFilteredActionCombo(ToggleSubActionBlocklist);
         _scToggleActionAPicker.SelectionChanged += (_, _) =>
         {
@@ -2399,7 +2394,7 @@ public partial class ButtonsView
         };
         panel.Children.Add(_scToggleActionAPicker);
 
-        (_scTogglePathAPanel, _scTogglePathALabel, _scTogglePathABox) = MakeStreamToggleInnerPath("PATH A");
+        (_scTogglePathAPanel, _scTogglePathALabel, _scTogglePathABox) = MakeStreamToggleInnerPath("Path A");
         _scTogglePathABox.TextChanged += (_, _) =>
         {
             if (_loading) return;
@@ -2426,7 +2421,7 @@ public partial class ButtonsView
         };
         panel.Children.Add(headerB);
 
-        panel.Children.Add(MakeEditorLabel("ACTION B"));
+        panel.Children.Add(MakeEditorLabel("Action B"));
         _scToggleActionBPicker = MakeFilteredActionCombo(ToggleSubActionBlocklist);
         _scToggleActionBPicker.SelectionChanged += (_, _) =>
         {
@@ -2436,7 +2431,7 @@ public partial class ButtonsView
         };
         panel.Children.Add(_scToggleActionBPicker);
 
-        (_scTogglePathBPanel, _scTogglePathBLabel, _scTogglePathBBox) = MakeStreamToggleInnerPath("PATH B");
+        (_scTogglePathBPanel, _scTogglePathBLabel, _scTogglePathBBox) = MakeStreamToggleInnerPath("Path B");
         _scTogglePathBBox.TextChanged += (_, _) =>
         {
             if (_loading) return;
@@ -2464,23 +2459,23 @@ public partial class ButtonsView
 
     private static string GetTogglePathLabelText(string action) => action switch
     {
-        "mute_program" or "close_program" => "PROCESS NAME",
-        "launch_exe" => "APP PATH",
-        "sc_go_to_page" => "PAGE NUMBER",
+        "mute_program" or "close_program" => "Process name",
+        "launch_exe" => "App path",
+        "sc_go_to_page" => "Page number",
         "open_url" => "URL",
-        "ha_service" => "SERVICE CALL",
-        "ha_color" => "HEX COLOR",
-        "ha_color_temp" => "KELVIN",
-        "govee_color" => "HEX COLOR",
-        "obs_scene" => "SCENE NAME",
-        "signalrgb_effect" => "EFFECT NAME",
-        "signalrgb_effect_cycle" => "EFFECT LIST",
-        "obs_mute" => "SOURCE NAME",
-        "obs_source_toggle" => "SCENE | SOURCE",
-        "obs_filter_toggle" => "SOURCE | FILTER",
-        "vm_mute_strip" => "STRIP INDEX",
-        "vm_mute_bus" => "BUS INDEX",
-        _ => "PATH",
+        "ha_service" => "Service call",
+        "ha_color" => "Hex color",
+        "ha_color_temp" => "Kelvin",
+        "govee_color" => "Hex color",
+        "obs_scene" => "Scene name",
+        "signalrgb_effect" => "Effect name",
+        "signalrgb_effect_cycle" => "Effect list",
+        "obs_mute" => "Source name",
+        "obs_source_toggle" => "Scene | source",
+        "obs_filter_toggle" => "Source | filter",
+        "vm_mute_strip" => "Strip index",
+        "vm_mute_bus" => "Bus index",
+        _ => "Path",
     };
 
     private void SaveStreamControllerToggleToConfig()
@@ -2684,7 +2679,7 @@ public partial class ButtonsView
                 _scTextSizeLabel.Text = $"{prefix}: {Math.Clamp(key.TextSize, 6, 28)}";
             }
             if (_scTextColorLabel != null)
-                _scTextColorLabel.Text = key.DisplayType == DisplayKeyType.HardwareMonitor ? "VALUE COLOR" : "TEXT COLOR";
+                _scTextColorLabel.Text = key.DisplayType == DisplayKeyType.HardwareMonitor ? "Value color" : "Text color";
             BuildTextColorSwatches();
 
             // Display Type + Clock / Dynamic fields
@@ -2832,7 +2827,7 @@ public partial class ButtonsView
             {
                 _scHaColorTempSlider.Value = pendingHaKelvin;
                 if (_scHaColorTempLabel != null)
-                    _scHaColorTempLabel.Text = $"COLOR TEMPERATURE: {pendingHaKelvin}K";
+                    _scHaColorTempLabel.Text = $"Color temperature: {pendingHaKelvin}K";
             }
             finally
             {
@@ -2947,7 +2942,7 @@ public partial class ButtonsView
         {
             if (action == "sc_go_to_page")
             {
-                _scPathLabel.Text = "PAGE NUMBER";
+                _scPathLabel.Text = "Page number";
                 _scPathBox.Tag = "Page number (1-based)";
                 _scBrowsePathButton.Visibility = Visibility.Collapsed;
                 _scPickPathButton.Visibility = Visibility.Collapsed;
@@ -3252,8 +3247,8 @@ public partial class ButtonsView
             _ => "",
         };
         _scGaugeMaxLabel.Text = string.IsNullOrEmpty(unit)
-            ? "GAUGE MAX — EMPTY = AUTO"
-            : $"GAUGE MAX ({unit}) — EMPTY = AUTO";
+            ? "Gauge max (empty = auto)"
+            : $"Gauge max in {unit} (empty = auto)";
     }
 
     /// <summary>Index of a metric source in the picker by tag, or -1.</summary>
@@ -4221,7 +4216,7 @@ public partial class ButtonsView
         if (_scHardwarePanel != null)
             _scHardwarePanel.Visibility = dt == DisplayKeyType.HardwareMonitor ? Visibility.Visible : Visibility.Collapsed;
         if (_scTextColorLabel != null)
-            _scTextColorLabel.Text = dt == DisplayKeyType.HardwareMonitor ? "VALUE COLOR" : "TEXT COLOR";
+            _scTextColorLabel.Text = dt == DisplayKeyType.HardwareMonitor ? "Value color" : "Text color";
         if (_scTextSizeLabel != null && _scTextSizeSlider != null)
         {
             string prefix = dt == DisplayKeyType.HardwareMonitor ? "Value Size" : "Font Size";
@@ -4342,7 +4337,7 @@ public partial class ButtonsView
             Margin = new Thickness(0, 10, 0, 0)
         };
 
-        panel.Children.Add(MakeEditorLabel("SEQUENCE"));
+        panel.Children.Add(MakeEditorLabel("Sequence"));
 
         _scMultiActionEmptyHint = new TextBlock
         {
@@ -4460,7 +4455,7 @@ public partial class ButtonsView
 
         var stepLabel = new TextBlock
         {
-            Text = $"STEP {idx + 1}",
+            Text = $"Step {idx + 1}",
             FontSize = 12,
             FontWeight = FontWeights.Bold,
             Foreground = new SolidColorBrush(ThemeManager.Accent),
@@ -4550,7 +4545,7 @@ public partial class ButtonsView
         var actionStack = new StackPanel { Orientation = Orientation.Vertical };
         actionStack.Children.Add(new TextBlock
         {
-            Text = "ACTION",
+            Text = "Action",
             FontSize = 12,
             FontWeight = FontWeights.SemiBold,
             Foreground = FindBrush("TextDimBrush"),
@@ -4564,7 +4559,7 @@ public partial class ButtonsView
         var pathPanel = new StackPanel { Margin = new Thickness(0, 6, 0, 0) };
         var pathLabel = new TextBlock
         {
-            Text = "PATH",
+            Text = "Path",
             FontSize = 12,
             FontWeight = FontWeights.SemiBold,
             Foreground = FindBrush("TextDimBrush"),
@@ -4597,7 +4592,7 @@ public partial class ButtonsView
         var macroPanel = new StackPanel { Margin = new Thickness(0, 6, 0, 0) };
         macroPanel.Children.Add(new TextBlock
         {
-            Text = "MACRO",
+            Text = "Macro",
             FontSize = 12,
             FontWeight = FontWeights.SemiBold,
             Foreground = FindBrush("TextDimBrush"),
@@ -4628,7 +4623,7 @@ public partial class ButtonsView
         macroPanel.Children.Add(KeyCaptureDialog.MakeRecorder(macroBox));
 
         var devicePanel = new StackPanel { Margin = new Thickness(0, 6, 0, 0) };
-        devicePanel.Children.Add(MakeEditorLabel("DEVICE"));
+        devicePanel.Children.Add(MakeEditorLabel("Device"));
         var devicePicker = new ListPicker();
         devicePicker.SelectionChanged += (_, _) =>
         {
@@ -4657,22 +4652,22 @@ public partial class ButtonsView
             pathPanel.Visibility = MultiActionStepPathActions.Contains(currentAction) ? Visibility.Visible : Visibility.Collapsed;
             pathLabel.Text = currentAction switch
             {
-                "launch_exe" => "APP PATH",
-                "close_program" or "mute_program" => "PROCESS NAME",
+                "launch_exe" => "App path",
+                "close_program" or "mute_program" => "Process name",
                 "open_url" => "URL",
-                "sc_go_to_page" => "PAGE NUMBER",
-                "ha_service" => "ENTITY ID",
+                "sc_go_to_page" => "Page number",
+                "ha_service" => "Entity ID",
                 "ha_color" => "ENTITY|HEX",
-                "ha_color_temp" => "ENTITY|KELVIN",
-                "govee_color" => "DEVICE IP / NAME",
-                "obs_scene" => "SCENE NAME",
-                "signalrgb_effect" => "EFFECT NAME",
-                "signalrgb_effect_cycle" => "EFFECT LIST",
-                "obs_mute" => "SOURCE NAME",
-                "obs_source_toggle" => "SCENE | SOURCE",
-                "obs_filter_toggle" => "SOURCE | FILTER",
-                "vm_mute_strip" or "vm_mute_bus" => "INDEX",
-                _ => "PATH"
+                "ha_color_temp" => "Entity | kelvin",
+                "govee_color" => "Device IP / name",
+                "obs_scene" => "Scene name",
+                "signalrgb_effect" => "Effect name",
+                "signalrgb_effect_cycle" => "Effect list",
+                "obs_mute" => "Source name",
+                "obs_source_toggle" => "Scene | source",
+                "obs_filter_toggle" => "Source | filter",
+                "vm_mute_strip" or "vm_mute_bus" => "Index",
+                _ => "Path"
             };
             macroPanel.Visibility = currentAction is "macro" or "macro_hold" ? Visibility.Visible : Visibility.Collapsed;
         }

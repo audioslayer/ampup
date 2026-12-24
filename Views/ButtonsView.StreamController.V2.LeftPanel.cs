@@ -285,7 +285,7 @@ public partial class ButtonsView
 
         row.Children.Add(new TextBlock
         {
-            Text = "PAGES",
+            Text = "Pages",
             FontSize = 9,
             FontWeight = FontWeights.SemiBold,
             Foreground = FindBrush("TextDimBrush"),

@@ -19,7 +19,7 @@ public partial class SettingsView
         (HardwareMode.Auto, "Automatic", "Whatever is plugged in", MaterialIconKind.Autorenew),
         (HardwareMode.TurnUpOnly, "Turn Up only", "The 5-knob mixer", MaterialIconKind.Knob),
         (HardwareMode.StreamControllerOnly, "N3 only", "The stream controller", MaterialIconKind.ViewGridOutline),
-        (HardwareMode.DualMode, "Both", "Both at the same time", MaterialIconKind.LinkVariant),
+        (HardwareMode.DualMode, "Both", "Turn Up and N3 together", MaterialIconKind.LinkVariant),
     };
 
     private HardwareMode _mode;
@@ -97,9 +97,13 @@ public partial class SettingsView
         for (int i = 0; i < 3; i++) _n3Drawing.PaintKnob(i, false, false);
     }
 
+    /// <summary>The level of an N3 knob, as Mixer shows it.</summary>
+    public Func<KnobConfig, float>? N3Level { get; set; }
+
     private void ShowN3Knobs()
     {
-        for (int i = 0; i < 3; i++) _n3Drawing.SetLevel(i, App.StreamControllerKnobPositions[i]);
+        for (int i = 0; i < 3; i++)
+            _n3Drawing.SetLevel(i, _config?.N3.Knobs.FirstOrDefault(k => k.Idx == i) is { } knob && N3Level != null ? N3Level(knob) : App.StreamControllerKnobPositions[i]);
     }
 
     /// <summary>What's on the N3's Home keys and buttons. Only draws the keys that changed.</summary>

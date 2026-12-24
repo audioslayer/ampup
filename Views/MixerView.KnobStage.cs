@@ -124,7 +124,7 @@ public partial class MixerView
     {
         list = new WrapPanel();
         var apps = new StackPanel { Visibility = Visibility.Collapsed };
-        apps.Children.Add(MakeSectionCard("APPS", list));
+        apps.Children.Add(MakeSectionCard("Apps", list));
         return apps;
     }
 
@@ -141,7 +141,7 @@ public partial class MixerView
         limits.Children.Add(min);
         limits.Children.Add(max);
         slider = range;
-        return MakeSectionCard("VOLUME RANGE", range, limits);
+        return MakeSectionCard("Volume range", range, limits);
     }
 
     /// <summary>A name that only repeated the old target follows the new one.</summary>
@@ -166,12 +166,13 @@ public partial class MixerView
         target != "apps" ? null
         : AppGroupSync.Find(_config!, knob?.AppGroup ?? "")?.Apps ?? knob?.Apps ?? new List<string>();
 
-    /// <summary>Small line under the level: the apps, then the other settings.</summary>
-    private static void SetKnobDetail(KnobUi ui, List<string>? apps, IEnumerable<string> settings)
+    /// <summary>Small line under the level. The apps of a group are named in the box above it.</summary>
+    private static void SetKnobDetail(KnobUi ui, GridPicker picker, List<string>? apps, IEnumerable<string> settings)
     {
         bool missing = apps is { Count: 0 };
         var parts = missing ? new List<string> { "No apps chosen yet" }
-            : (apps == null ? Enumerable.Empty<string>() : new[] { string.Join(", ", apps.Select(AppPathPicker.NameFor)) }).Concat(settings).ToList();
+            : settings.ToList();
+        picker.TriggerNote = apps is { Count: > 0 } ? string.Join(", ", apps.Select(AppPathPicker.NameFor)) : null;
         ui.Detail.Text = string.Join(" \u00B7 ", parts);
         ui.Detail.ToolTip = ui.Detail.Text;
         if (missing) ui.Detail.Foreground = new SolidColorBrush(KnobStage.MissingColor);

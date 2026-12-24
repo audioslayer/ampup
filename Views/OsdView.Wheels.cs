@@ -685,7 +685,7 @@ public partial class OsdView
 
     /// <summary>A wheel icon on buttons that open one, otherwise what the button does.</summary>
     private MaterialIconKind? TriggerIcon(Trigger t) =>
-        _wheels.FirstOrDefault(w => Uses(w, t) && (w.Enabled || w == Wheel)) is { } w ? ModeOf(w.Mode).Icon : ButtonsView.BlueprintActionIcon(ButtonOf(t)?.Action);
+        _wheels.FirstOrDefault(w => Uses(w, t) && (w.Enabled || w == Wheel)) is { } w ? ModeOf(w.Mode).Icon : ButtonsView.N3ActionIcon(ButtonOf(t));
 
     private void PaintTrigger(Trigger t, bool hover)
     {

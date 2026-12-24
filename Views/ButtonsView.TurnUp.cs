@@ -397,6 +397,9 @@ public partial class ButtonsView
         for (int i = 0; i < 5; i++)
         {
             var ui = _tuColumns[i];
+            if (_config.Buttons.FirstOrDefault(b => b.Idx == i) is { } named && (named.Label.Length == 0 || IsKnobName(named.Label, i))
+                && _config.Knobs.FirstOrDefault(k => k.Idx == i) is { Label.Length: > 0 } knob && !_headers[i].IsKeyboardFocusWithin)
+                _headers[i].Text = knob.Label; // may have been renamed in Mixer
             ui.Name.Text = _headers[i].Text;
             for (int g = 0; g < 3; g++)
             {
@@ -452,14 +455,14 @@ public partial class ButtonsView
         {
             _tuChoiceLabel.Text = action switch
             {
-                "switch_profile" => "PROFILE",
-                "group_toggle" => "DEVICE GROUP",
-                "ha_scene" => "SCENE",
-                "signalrgb_effect_cycle" => "ADD AN EFFECT",
-                "signalrgb_effect" or "signalrgb_restore" or "room_effect" => "EFFECT",
-                "ha_color" or "ha_color_temp" or "govee_toggle" or "govee_color" => "LIGHT",
-                "mute_mic" => "MICROPHONE",
-                _ => "DEVICE",
+                "switch_profile" => "Profile",
+                "group_toggle" => "Device group",
+                "ha_scene" => "Scene",
+                "signalrgb_effect_cycle" => "Add an effect",
+                "signalrgb_effect" or "signalrgb_restore" or "room_effect" => "Effect",
+                "ha_color" or "ha_color_temp" or "govee_toggle" or "govee_color" => "Light",
+                "mute_mic" => "Microphone",
+                _ => "Device",
             };
             _tuFillingChoices = true;
             _tuChoice.ClearItems();
@@ -601,7 +604,7 @@ public partial class ButtonsView
         body.Children.Add(_tuChoicePanel);
 
         _tuTextPanel = new StackPanel { Margin = new Thickness(0, 0, 0, 12) };
-        _tuTextPanel.Children.Add(MakeLabel("TEXT TO TYPE"));
+        _tuTextPanel.Children.Add(MakeLabel("Text to type"));
         _tuTextBox = new TextBox { AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 70, FontSize = 12, Padding = new Thickness(8, 6, 8, 6) };
         _tuTextBox.SetResourceReference(Control.BackgroundProperty, "InputBgBrush");
         _tuTextBox.SetResourceReference(Control.ForegroundProperty, "TextPrimaryBrush");

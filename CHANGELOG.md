@@ -65,6 +65,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   - Effects have full names (Position Blend instead of PosBlend), and one that needs an app or device says so in orange and opens the panel to choose it.
 
 ### Fixed
+- Buttons: a button kept showing its knob's old name after the knob was renamed in Mixer.
+- Room no longer counts Govee groups and removed lights as lights.
 - A new overlay could disappear right away when the one before it was fading out.
 - Quick Wheel opened off-center on screens with display scaling.
 - A Quick Wheel's button no longer changes by itself when its controller is turned off in Settings.
