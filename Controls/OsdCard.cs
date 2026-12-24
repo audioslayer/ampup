@@ -29,6 +29,12 @@ public sealed class OsdCard : Grid
     private readonly DropShadowEffect _barGlow = new() { BlurRadius = 12, Opacity = 0.35, ShadowDepth = 0 };
     private readonly System.Windows.Controls.Border _barTrack = new() { CornerRadius = new CornerRadius(3) };
     private readonly Grid _bindings = new() { Margin = new Thickness(0, 11, 0, 1), Visibility = Visibility.Collapsed };
+    private readonly MaterialIcon _arrowIcon = new() { Width = 18, Height = 18 };
+    private readonly System.Windows.Controls.Border _arrow;
+    private readonly StackPanel _head = new() { Background = Brushes.Transparent }; // the whole top is the button, not just the arrow
+    private readonly StackPanel _body = new();
+    private FrameworkElement? _more;
+    private bool _canOpen, _openUp = true;
 
     public OsdCard()
     {
@@ -46,19 +52,33 @@ public sealed class OsdCard : Grid
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         row.Children.Add(_icon);
         SetColumn(text, 1);
         row.Children.Add(text);
         SetColumn(_value, 2);
         row.Children.Add(_value);
+        _arrow = new System.Windows.Controls.Border { Width = 26, Height = 26, CornerRadius = new CornerRadius(8), Margin = new Thickness(8, 0, -4, 0), VerticalAlignment = VerticalAlignment.Center, Child = _arrowIcon };
+        _arrow.SetResourceReference(System.Windows.Controls.Border.BackgroundProperty, "InputBgBrush");
+        _arrowIcon.SetResourceReference(MaterialIcon.ForegroundProperty, "TextSecBrush");
+        SetColumn(_arrow, 3);
+        row.Children.Add(_arrow);
+        _head.MouseEnter += (_, _) => PaintArrow(true);
+        _head.MouseLeave += (_, _) => PaintArrow(false);
+        _head.MouseLeftButtonUp += (_, e) =>
+        {
+            if (!_canOpen || OpenClicked == null) return;
+            e.Handled = true;
+            OpenClicked();
+        };
 
         _bar.Children.Add(_barTrack);
         _bar.Children.Add(_barFill);
-        var body = new StackPanel();
-        body.Children.Add(row);
-        body.Children.Add(_bar);
-        body.Children.Add(_bindings);
-        _panel.Child = body;
+        _head.Children.Add(row);
+        _head.Children.Add(_bar);
+        _body.Children.Add(_head);
+        _body.Children.Add(_bindings);
+        _panel.Child = _body;
         Children.Add(_glow);
         Children.Add(_panel);
         PaintAccent();
@@ -84,12 +104,49 @@ public sealed class OsdCard : Grid
         _barGlow.Color = a;
     }
 
+    // ── The part that opens ───────────────────────────────────────────
+
+    /// <summary>A click on the volume card, to open or close the app volumes. Without it the arrow is only a picture.</summary>
+    public Action? OpenClicked { get; set; }
+
+    /// <summary>Which way the card grows; the arrow points there.</summary>
+    public bool OpenUp
+    {
+        get => _openUp;
+        set { _openUp = value; PaintArrow(false); }
+    }
+
+    /// <summary>Adds <paramref name="content"/> on the side the card grows to, or takes it away with null.</summary>
+    public void ShowMore(FrameworkElement? content)
+    {
+        if (_more != null) _body.Children.Remove(_more);
+        _more = content;
+        if (content != null)
+        {
+            content.Margin = _openUp ? new Thickness(-6, -5, -8, 11) : new Thickness(-6, 12, -8, -5);
+            if (_openUp) _body.Children.Insert(0, content);
+            else _body.Children.Add(content);
+        }
+        PaintArrow(_head.IsMouseOver);
+    }
+
+    private void PaintArrow(bool hover)
+    {
+        _arrowIcon.Kind = _openUp == (_more == null) ? MaterialIconKind.ChevronUp : MaterialIconKind.ChevronDown;
+        bool usable = _canOpen && OpenClicked != null;
+        _head.Cursor = usable ? System.Windows.Input.Cursors.Hand : null;
+        _head.ToolTip = !usable ? null : _more == null ? "Show every app's volume" : "Close";
+        _arrowIcon.SetResourceReference(MaterialIcon.ForegroundProperty, usable && hover ? "AccentBrush" : "TextSecBrush");
+    }
+
     private void Fill(string kind, string title, string symbol, Color color)
     {
         _kind.Text = kind;
         _title.Text = title;
         _icon.Content = UiKit.IconTile(color, Enum.TryParse<MaterialIconKind>(symbol, out var k) ? k : MaterialIconKind.VolumeHigh, 40);
-        _value.Visibility = _bar.Visibility = _bindings.Visibility = Visibility.Collapsed;
+        _value.Visibility = _bar.Visibility = _bindings.Visibility = _arrow.Visibility = Visibility.Collapsed;
+        _canOpen = false;
+        PaintArrow(false);
         Width = SmallWidth;
     }
 
@@ -98,7 +155,9 @@ public sealed class OsdCard : Grid
     {
         Fill("Volume", label, symbolName, ThemeManager.Accent);
         _value.Text = $"{percent}%";
-        _value.Visibility = _bar.Visibility = Visibility.Visible;
+        _value.Visibility = _bar.Visibility = _arrow.Visibility = Visibility.Visible;
+        _canOpen = true;
+        PaintArrow(_head.IsMouseOver);
 
         // The bar's width is known after layout
         Dispatcher.InvokeAsync(() =>

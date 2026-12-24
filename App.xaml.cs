@@ -601,7 +601,7 @@ public partial class App : Application
         SetupTrayIcon();
 
         // Pre-warm app icon cache on background thread so first tray popup open is instant
-        TrayMixerPopup.PreWarmIconCache();
+        VolumeRows.PreWarmIconCache();
 
         // Listen for display configuration changes (e.g. monitor on/off) — tray icon
         // handle can become invalid when Explorer restarts or display settings change.
@@ -3947,6 +3947,7 @@ public partial class App : Application
           .Append(key.TextSize).Append('|')
           .Append(key.TextColor).Append('|')
           .Append(key.IconColor).Append('|')
+          .Append(key.ImageColor).Append('|')
           .Append(key.FontFamily).Append('|')
           .Append(key.Brightness);
 
@@ -5065,6 +5066,7 @@ public partial class App : Application
 
         _osdOverlay ??= new OsdOverlay();
         _osdOverlay.SetPosition(_config.Osd.Position, ResolveOsdMonitorIndex());
+        _osdOverlay.Settings = _config;
         _osdOverlay.VolumeDuration = _config.Osd.VolumeDuration;
         _osdOverlay.ProfileDuration = _config.Osd.ProfileDuration;
         _osdOverlay.DeviceDuration = _config.Osd.DeviceDuration;

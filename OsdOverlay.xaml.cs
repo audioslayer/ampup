@@ -1,4 +1,7 @@
 using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Threading;
 using AmpUp.Controls;
@@ -6,7 +9,10 @@ using Material.Icons;
 
 namespace AmpUp;
 
-/// <summary>Shows an <see cref="OsdCard"/> over whatever is on the screen, then fades it out.</summary>
+/// <summary>
+/// Shows an <see cref="OsdCard"/> over whatever is on the screen, then fades it out. A click on the volume card
+/// opens every app's volume in it; then it stays until a click somewhere else.
+/// </summary>
 public partial class OsdOverlay : Window
 {
     private readonly OsdCard _card = new();
@@ -15,6 +21,16 @@ public partial class OsdOverlay : Window
     private bool _closing;
     private OsdPosition _position = OsdPosition.BottomRight;
     private int _monitorIndex; // 0 = primary
+
+    // The opened volume card
+    private readonly StackPanel _appList = new();
+    private readonly ScrollViewer _appScroll;
+    private readonly VolumeRows _volumes;
+    private bool _open;
+    private System.Drawing.Point _mouse; // where the mouse was, to tell a move from the card appearing under it
+
+    /// <summary>Hidden and pinned apps come from here.</summary>
+    public AppConfig? Settings { get; set; }
 
     // Configurable durations (seconds)
     public double VolumeDuration { get; set; } = 2.0;
@@ -25,9 +41,41 @@ public partial class OsdOverlay : Window
     {
         InitializeComponent();
         RootPanel.Children.Add(_card);
+        _card.OpenClicked = () =>
+        {
+            if (_open) CloseApps();
+            else OpenApps();
+        };
+        _volumes = new VolumeRows(_appList);
+        _appScroll = new ScrollViewer
+        {
+            Content = _appList, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Focusable = false,
+        };
+        // Reaching for the card keeps it a little longer; a mouse that just happens to be there doesn't
+        MouseMove += (_, _) =>
+        {
+            var at = System.Windows.Forms.Cursor.Position;
+            if (at == _mouse) return;
+            _mouse = at;
+            if (_open || _closing) return;
+            _dismissTimer!.Stop();
+            _dismissTimer.Start();
+        };
+        Deactivated += (_, _) => { if (_open) Dismiss(); };
+        PreviewKeyDown += (_, e) =>
+        {
+            if (!_open || e.Key != Key.Escape) return;
+            e.Handled = true;
+            Dismiss();
+        };
 
         _fadeOut = (Storyboard)FindResource("FadeOut");
-        _fadeOut.Completed += (_, _) => { if (_closing) Hide(); };
+        _fadeOut.Completed += (_, _) =>
+        {
+            if (!_closing) return;
+            Hide();
+            RemoveApps();
+        };
 
         _dismissTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
         _dismissTimer.Tick += (_, _) =>
@@ -54,7 +102,7 @@ public partial class OsdOverlay : Window
 
     /// <summary>Volume change: name, percentage and a bar.</summary>
     public void ShowVolume(string label, int percent, string symbolName = "VolumeHigh")
-        => Display(VolumeDuration, () => _card.ShowVolume(label, percent, symbolName));
+        => Display(VolumeDuration, () => _card.ShowVolume(label, percent, symbolName), keepsOpen: true);
 
     /// <summary>Profile switch: icon and name, and with a config what its knobs and buttons do.</summary>
     public void ShowProfileSwitch(string profileName, ProfileIconConfig iconCfg, AppConfig? config = null)
@@ -68,14 +116,69 @@ public partial class OsdOverlay : Window
     public void ShowNotice(string category, string title, string symbolName, string colorHex, double seconds)
         => Display(Math.Max(0.5, seconds), () => _card.ShowNotice(category, title, symbolName, colorHex));
 
-    private void Display(double seconds, Action fill)
+    private void Display(double seconds, Action fill, bool keepsOpen = false)
     {
+        if (_open && keepsOpen)
+        {
+            fill();
+            return;
+        }
+        _open = false;
+        RemoveApps();
         _dismissTimer.Stop();
+        _mouse = System.Windows.Forms.Cursor.Position;
+        _card.OpenUp = _position is OsdPosition.BottomLeft or OsdPosition.BottomCenter or OsdPosition.BottomRight;
         fill();
         Width = _card.Width + 32; // the margin around the card, where its glow shows
         PositionAndShow();
         _dismissTimer.Interval = TimeSpan.FromSeconds(seconds);
         _dismissTimer.Start();
+    }
+
+    // ── App volumes ───────────────────────────────────────────────────
+
+    /// <summary>Grows the card away from the screen edge, so the part under the mouse stays where it is.</summary>
+    private void OpenApps()
+    {
+        _dismissTimer.Stop();
+        _open = true;
+        _volumes.Clear();
+        _appList.Children.Clear();
+        _volumes.Load(Settings);
+        _appScroll.MaxHeight = Math.Clamp(SystemParameters.WorkArea.Height * 0.55, 200, 460);
+        _card.ShowMore(_appScroll);
+        PositionAndShow();
+        Activate(); // so a click somewhere else closes it
+        _volumes.Start();
+
+        var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
+        var slide = new TranslateTransform();
+        _appScroll.RenderTransform = slide;
+        _appScroll.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(220)) { EasingFunction = ease });
+        slide.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(_card.OpenUp ? 18 : -18, 0, TimeSpan.FromMilliseconds(220)) { EasingFunction = ease });
+    }
+
+    /// <summary>Back to the small card, which then fades as usual.</summary>
+    private void CloseApps()
+    {
+        _open = false;
+        RemoveApps();
+        PositionAndShow();
+        _dismissTimer.Start();
+    }
+
+    private void Dismiss()
+    {
+        _open = false;
+        AnimateOut(); // the apps go once it's gone
+    }
+
+    private void RemoveApps()
+    {
+        _volumes.Stop();
+        _volumes.Clear();
+        _card.ShowMore(null);
+        _appList.Children.Clear();
     }
 
     internal static MaterialIconKind? GetTargetIcon(string target) => target switch

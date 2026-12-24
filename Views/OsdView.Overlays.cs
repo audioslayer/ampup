@@ -83,7 +83,7 @@ public partial class OsdView
 
         var monitor = BuildMonitor();
         _popups[0] = BuildPopupCard(Popup.Volume, "Volume", "When the volume changes", MaterialIconKind.VolumeHigh, Color.FromRgb(0x42, 0xA5, 0xF5),
-            "Shows the knob's name and new level while you turn it.",
+            "Shows the knob's name and new level while you turn it. Click it to open the volume of every app, like the tray mixer. It then stays until you click somewhere else.",
             o => o.ShowVolume, (o, on) => o.ShowVolume = on, o => o.VolumeDuration, (o, s) => o.VolumeDuration = s);
         AddKeyboardRow();
         _popups[1] = BuildPopupCard(Popup.Profile, "Profile", "When you switch profiles", MaterialIconKind.AccountSwitchOutline, Color.FromRgb(0xBA, 0x68, 0xC8),
@@ -519,6 +519,7 @@ public partial class OsdView
         var osd = _config.Osd;
         _realPopup ??= new OsdOverlay();
         _realPopup.SetPosition(osd.Position, DisplayMonitorResolver.ResolveOsdMonitorIndex(osd));
+        _realPopup.Settings = _config;
         (_realPopup.VolumeDuration, _realPopup.ProfileDuration, _realPopup.DeviceDuration) = (osd.VolumeDuration, osd.ProfileDuration, osd.DeviceDuration);
         if (_popup == Popup.Volume) _realPopup.ShowVolume("Master volume", 75);
         else if (_popup == Popup.Profile) _realPopup.ShowProfileSwitch(_config.ActiveProfile, ActiveProfileIcon(), _config);
