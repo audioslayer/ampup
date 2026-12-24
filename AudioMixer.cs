@@ -394,8 +394,12 @@ public class AudioMixer : IDisposable
     private static float ComputeVolume(int rawValue, KnobConfig knob)
         => VolumePipeline.ComputeVolume(rawValue, knob);
 
+    /// <summary>Goes along with every volume AmpUp sets, so its listener can tell them from keyboard keys and Windows.</summary>
+    internal static readonly Guid OwnVolumeChange = new("6f0a5c1e-3b7d-4c59-9a43-0d1c6e8f2ab7");
+
     internal static void SetRenderEndpointVolume(AudioEndpointVolume endpointVolume, float volume)
     {
+        endpointVolume.NotificationGuid = OwnVolumeChange;
         endpointVolume.MasterVolumeLevelScalar = volume;
 
         // Some Bluetooth endpoints flip endpoint mute when volume reaches 0 and

@@ -56,6 +56,8 @@ public partial class OsdView
     private readonly PopupCard[] _popups = new PopupCard[3];
     private readonly StackPanel _popupColumn = new() { VerticalAlignment = VerticalAlignment.Center };
     private Action<bool> _setFullscreenSwitch = _ => { };
+    private Action<bool> _setKeyboardSwitch = _ => { };
+    private readonly Grid _keyboardRow = new() { Margin = new Thickness(2, 4, 0, 2) };
     private Border _overlayStage = null!, _screensCard = null!;
     private readonly UniformGrid _monitorTiles = TileGrid(250, 3);
 
@@ -80,9 +82,10 @@ public partial class OsdView
         };
 
         var monitor = BuildMonitor();
-        _popups[0] = BuildPopupCard(Popup.Volume, "Volume", "When you turn a knob", MaterialIconKind.VolumeHigh, Color.FromRgb(0x42, 0xA5, 0xF5),
+        _popups[0] = BuildPopupCard(Popup.Volume, "Volume", "When the volume changes", MaterialIconKind.VolumeHigh, Color.FromRgb(0x42, 0xA5, 0xF5),
             "Shows the knob's name and new level while you turn it.",
             o => o.ShowVolume, (o, on) => o.ShowVolume = on, o => o.VolumeDuration, (o, s) => o.VolumeDuration = s);
+        AddKeyboardRow();
         _popups[1] = BuildPopupCard(Popup.Profile, "Profile", "When you switch profiles", MaterialIconKind.AccountSwitchOutline, Color.FromRgb(0xBA, 0x68, 0xC8),
             "Shows the new profile and what its knobs and buttons do, when you switch by button or automatically.",
             o => o.ShowProfileSwitch, (o, on) => o.ShowProfileSwitch = on, o => o.ProfileDuration, (o, s) => o.ProfileDuration = s);
@@ -271,6 +274,26 @@ public partial class OsdView
         return p;
     }
 
+    /// <summary>On the Volume card: also show it when a keyboard changes the volume.</summary>
+    private void AddKeyboardRow()
+    {
+        var name = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+        name.Children.Add(Text("Keyboard volume keys too", 11.5, "TextSecBrush"));
+        name.Children.Add(UiKit.HelpTip("Also shows the overlay when the Windows volume is changed without AmpUp: keyboard keys, a headset or another app.\n\n" +
+            "Windows shows its own volume popup for keyboard keys, so you may see both.", "Keyboard volume keys"));
+        var toggle = UiKit.Switch(false, on =>
+        {
+            if (_config == null) return;
+            _config.Osd.ShowVolumeFromKeyboard = on;
+            QueueSave();
+            SelectPopup(Popup.Volume);
+        }, out _setKeyboardSwitch, "Show the volume overlay for keyboard volume keys");
+        toggle.HorizontalAlignment = HorizontalAlignment.Right;
+        _keyboardRow.Children.Add(name);
+        _keyboardRow.Children.Add(toggle);
+        ((StackPanel)_popups[0].Card.Child).Children.Add(_keyboardRow);
+    }
+
     // ── Load ──────────────────────────────────────────────────────────
 
     private void LoadOverlays()
@@ -283,6 +306,7 @@ public partial class OsdView
             p.TimeText.Text = $"{p.Seconds(osd):F1} s";
         }
         _setFullscreenSwitch(osd.HideInFullscreen);
+        _setKeyboardSwitch(osd.ShowVolumeFromKeyboard);
         RefreshMonitors();
         RefreshPopupCards();
         RestPopup();
@@ -513,6 +537,8 @@ public partial class OsdView
             _popups[i].TimeRow.IsHitTestVisible = on;
             PaintPopupCard((Popup)i, _popups[i].Card.IsMouseOver);
         }
+        _keyboardRow.Opacity = _popups[0].TimeRow.Opacity;
+        _keyboardRow.IsHitTestVisible = _popups[0].TimeRow.IsHitTestVisible;
         PaintSpots();
     }
 
@@ -553,6 +579,8 @@ public partial class OsdView
             foreach (var p in _popups) { bool on = p.IsOn(_config.Osd); p.SetSwitch(!on); p.SetSwitch(on); }
             _setFullscreenSwitch(!_config.Osd.HideInFullscreen);
             _setFullscreenSwitch(_config.Osd.HideInFullscreen);
+            _setKeyboardSwitch(!_config.Osd.ShowVolumeFromKeyboard);
+            _setKeyboardSwitch(_config.Osd.ShowVolumeFromKeyboard);
         }
         _demo.PaintAccent();
         RefreshPopupCards();

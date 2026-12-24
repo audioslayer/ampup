@@ -9,6 +9,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ## [Unreleased] - 2.0.0
 
 ### Added
+- On-Screen Display: the volume overlay can also show when you use your keyboard's volume keys. Turn on **Keyboard volume keys too** on the Volume card.
 - Discord: Join Voice Channel button action (tester preview). Enter the voice channel ID in the action path (Discord Developer Mode > right-click the channel > Copy Channel ID).
 - Support for the Mirabox / VSDinside N3E Stream Dock (VID 0x6603, PID 0x1003); it uses the same layout and protocol as the N3. Confirmed working on real hardware by the reporter of #34.
 - N3 editor: double-click a key that opens a Space to go into that Space. Double-click the Back key, or a key set to open Home, to return.

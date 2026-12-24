@@ -617,6 +617,9 @@ public enum ProfileTransition
 public class OsdConfig
 {
     public bool ShowVolume { get; set; } = true;
+    /// <summary>Show the volume overlay for changes AmpUp didn't make: keyboard keys, a headset, Windows.
+    /// Off by default because Windows shows its own popup for them.</summary>
+    public bool ShowVolumeFromKeyboard { get; set; } = false;
     public bool ShowProfileSwitch { get; set; } = true;
     public bool ShowDeviceSwitch { get; set; } = true;
     public double VolumeDuration { get; set; } = 2.0;

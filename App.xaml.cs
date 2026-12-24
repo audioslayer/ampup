@@ -5207,9 +5207,22 @@ public partial class App : Application
         {
             _rgb.SetMasterMuted(data.Muted);
             SetDirectTargetMuteState("master", data.Muted);
+            bool changed = data.Muted != _trayMuted || Math.Abs(data.MasterVolume - _trayVolume) > 0.001f;
             UpdateTrayIconVolume(data.MasterVolume, data.Muted);
+            if (changed && data.EventContext != AudioMixer.OwnVolumeChange) ShowOutsideVolumeOsd(data.MasterVolume, data.Muted);
         }
         catch { }
+    }
+
+    /// <summary>The Windows volume was changed by keyboard keys, a headset or another app.</summary>
+    private void ShowOutsideVolumeOsd(float volume, bool muted)
+    {
+        if (!_config.Osd.ShowVolume || !_config.Osd.ShowVolumeFromKeyboard) return;
+        Dispatcher.BeginInvoke(() =>
+        {
+            if (!EnsureOsd()) return;
+            _osdOverlay!.ShowVolume(muted ? "Muted" : "Master volume", (int)Math.Round(volume * 100), muted ? "VolumeOff" : "VolumeHigh");
+        });
     }
 
     private void OnMicVolumeNotification(NAudio.CoreAudioApi.AudioVolumeNotificationData data)
