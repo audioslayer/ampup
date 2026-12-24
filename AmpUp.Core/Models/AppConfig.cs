@@ -599,6 +599,9 @@ public enum VuFillMode
     Drip,         // Gravimeter — gravity-driven fill with a falling peak dot
 }
 
+/// <summary>Room lighting that follows the sound.</summary>
+public enum RoomAudioMode { None, MusicReactive, VuFill }
+
 public enum MusicReactiveStyle
 {
     BassFlash,    // The whole room flashes on each bass hit and ignores everything else
@@ -795,6 +798,10 @@ public class AmbienceConfig
     public bool SyncRoomToTurnUp { get; set; } = false;
     /// <summary>Turn Up LEDs keep their own effects and pulse to the beat while Music Reactive or VU Fill is on.</summary>
     public bool PulseTurnUpToMusic { get; set; } = false;
+    /// <summary>The audio mode the user left on, started again with the app. Stays set while Game Mode or
+    /// all-white pauses it.</summary>
+    [JsonConverter(typeof(StringEnumConverter))]
+    public RoomAudioMode AudioMode { get; set; } = RoomAudioMode.None;
     public int MusicSensitivity { get; set; } = 50; // 1-100, controls music reactive intensity
     [JsonConverter(typeof(StringEnumConverter))]
     public MusicReactiveStyle MusicStyle { get; set; } = MusicReactiveStyle.BassFlash;

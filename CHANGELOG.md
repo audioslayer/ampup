@@ -35,7 +35,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   - Click a knob on the Buttons page or Overview to open its settings here.
 - **N3 Mixer redesigned** the same way: your N3 with its live knobs and Home keys, and a card wired to each knob. Click one for its name, apps, sensitivity and volume range.
   - Click a key or round button to open its settings on the Buttons page. Round buttons show the icon of what they do.
-- **What a knob controls is picked from tiles** below the device in Mixer, like the effects on Lights, with categories and search. Click a knob, then a tile. Speakers, monitors and smart lights open their own list in the same place.
+- **What a knob controls is picked from tiles** below the device in Mixer, like the effects on Lights, with categories and search. Click a knob to open them, then a tile; they stay out of the way until then. Speakers, monitors and smart lights open their own list in the same place.
   - **App group** opens a list of your apps to tick: playing now, open and not running, or type a name. AmpUp makes and names the group for you, and saved groups are one click away. A knob on a single app keeps it as the first one.
 - **Overview** redesigned: both controllers drawn as they are on your desk, with what every knob, button and key does next to them. Point at one to light up the other, click to edit it. The N3 shows its real keys and knobs instead of a photo and counters. Profiles are tiles at the top; preview, duplicate and move are in their "…" menu.
 - **Room redesigned.** Your lights are drawn at the top, playing the effect live. Hover an effect to preview it there, and click to play it. On Devices, every light has its own card with live colors, power, brightness and sync. Screen Sync shows your monitor in its real shape, and you pick the part each light follows from small screen pictures.
@@ -65,6 +65,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   - Effects have full names (Position Blend instead of PosBlend), and one that needs an app or device says so in orange and opens the panel to choose it.
 
 ### Fixed
+- Room: Music Reactive and VU Fill stay on after restarting AmpUp.
 - Buttons: a button kept showing its knob's old name after the knob was renamed in Mixer.
 - Room no longer counts Govee groups and removed lights as lights.
 - A new overlay could disappear right away when the one before it was fading out.

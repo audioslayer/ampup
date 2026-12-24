@@ -450,12 +450,14 @@ public partial class RoomView
             if (on)
             {
                 StopScreenSyncForUserMode();
+                StopCorsairMusicSync();
                 StopVuFill();
                 ResumeAllGoveeSync();
                 StopRoomPattern();
                 _activePattern = "__sync__";
                 _config!.Ambience.LinkToLights = true;
                 _config.Corsair.LightSyncMode = "vu_reactive";
+                RememberAudioMode();
             }
             else
             {
@@ -477,6 +479,7 @@ public partial class RoomView
                 StopCorsairMusicSync();
                 if (_musicOwnsPattern) StopRoomPattern();
             }
+            RememberAudioMode();
         }, MusicPanel);
         Add(MaterialIconKind.Equalizer, VuColor, "VU Fill", "Fill the lights with the music's level", () => _vuFillActive, on =>
         {
@@ -487,6 +490,7 @@ public partial class RoomView
                 StartVuFill();
             }
             else StopVuFill();
+            RememberAudioMode();
         }, VuPanel);
         // Same setting as on the Screen sync tab
         Add(MaterialIconKind.GamepadVariant, Color.FromRgb(0xFF, 0x6B, 0x35), "Game Mode", "Screen Sync while you play a fullscreen game",

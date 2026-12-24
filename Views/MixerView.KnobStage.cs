@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 using System.Windows.Threading;
 using AmpUp.Controls;
 using AmpUp.Core.Models;
@@ -32,7 +33,6 @@ public partial class MixerView
     {
         foreach (var knob in knobs) stage.PanelBody.Children.Add(knob.Settings);
         stage.Selecting = () => { foreach (var other in _knobStages) if (other != stage) other.Close(); };
-        stage.KeepSelection = true; // the choices below are for this knob
         stage.Clicked = idx => SelectKnob(stage, idx);
         stage.Show(content);
         if (_knobStages.Count == 0) KnobStage.HookPage(this, (ScrollViewer)Content, _knobStages);
@@ -54,12 +54,17 @@ public partial class MixerView
         });
     }
 
-    /// <summary>List what the selected knob of the device on screen can control.</summary>
+    /// <summary>While a knob is open, list what it can control. Hidden otherwise, so the page starts with just the device.</summary>
     private void RefreshTargets()
     {
         if (_config == null || _tuStage?.Panel == null || _scStage?.Panel == null) return;
         bool n3 = StreamControllerMixerPanel.Visibility == Visibility.Visible && (TurnUpMixerContent.Visibility != Visibility.Visible || _targetStage == _scStage);
-        int idx = (n3 ? _scStage : _tuStage).Selected;
+        var stage = n3 ? _scStage : _tuStage;
+        bool opening = stage.Open && Targets.Visibility != Visibility.Visible;
+        Targets.Visibility = stage.Open ? Visibility.Visible : Visibility.Collapsed;
+        if (!stage.Open) return;
+        if (opening) Targets.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(180)));
+        int idx = stage.Selected;
         Targets.Show((n3 ? _scTargetPickers : _targetPickers)[idx], (n3 ? _scKnobs : _tuKnobs)[idx].Name.Text);
     }
 

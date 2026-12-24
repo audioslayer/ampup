@@ -91,7 +91,7 @@ public sealed class TargetGallery : System.Windows.Controls.Border
         layout.Children.Add(head);
         layout.Children.Add(_results);
         Child = layout;
-        KnobStage.KeepOpenOnPick(this);
+        MouseLeftButtonUp += (_, e) => e.Handled = true; // missing a tile isn't a click on the background
         SizeChanged += (_, e) =>
         {
             _title.MaxWidth = Math.Max(150, e.NewSize.Width * 0.32);

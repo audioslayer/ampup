@@ -266,7 +266,7 @@ public partial class RoomView : UserControl
         // Restore active room effect on startup (deferred so sync/dreamSync are wired up first).
         // Skip if screen sync is enabled — it has exclusive control of room lights.
         // Refresh actual Govee power state first so stale PoweredOn values do not wake lights.
-        if (!string.IsNullOrEmpty(config.Ambience.RoomEffect)
+        if ((!string.IsNullOrEmpty(config.Ambience.RoomEffect) || config.Ambience.AudioMode != RoomAudioMode.None)
             && HasRoomEffectTarget(config)
             && !config.Ambience.ScreenSync.Enabled)
         {
@@ -610,6 +610,7 @@ public partial class RoomView : UserControl
             case "room_vu_fill":
                 if (_vuFillActive) StopVuFill();
                 else { StopScreenSyncForUserMode(); StopCorsairMusicSync(); StartVuFill(); }
+                RememberAudioMode();
                 QueueSave();
                 break;
             case "room_music_reactive":
@@ -619,6 +620,7 @@ public partial class RoomView : UserControl
                     if (_musicOwnsPattern) StopRoomPattern();
                 }
                 else { StopScreenSyncForUserMode(); StopVuFill(); StartGlobalMusicSync(); }
+                RememberAudioMode();
                 QueueSave();
                 break;
             case "room_game_mode":
@@ -630,6 +632,27 @@ public partial class RoomView : UserControl
         }
         if (_roomTabIndex == 0) RefreshEffectTab();
         else RebuildRoomTabContent();
+    }
+
+    /// <summary>Keep what the user just switched on or off for the next start.</summary>
+    private void RememberAudioMode()
+    {
+        if (_config != null)
+            _config.Ambience.AudioMode = _vuFillActive ? RoomAudioMode.VuFill : IsMusicReactiveOn ? RoomAudioMode.MusicReactive : RoomAudioMode.None;
+    }
+
+    /// <summary>Turn on the audio mode the user left on. Lights that are off stay off.</summary>
+    private void RestoreAudioMode()
+    {
+        if (_config == null || IsScreenSyncOn || _vuFillActive || IsMusicReactiveOn) return;
+        switch (_config.Ambience.AudioMode)
+        {
+            case RoomAudioMode.MusicReactive: StartGlobalMusicSync(wakeLights: false); break;
+            case RoomAudioMode.VuFill: StartVuFill(wakeLights: false); break;
+            default: return;
+        }
+        Logger.Log($"[Room] {_config.Ambience.AudioMode} is on again.");
+        if (_roomTabIndex == 0) RefreshEffectTab();
     }
 
     /// <summary>
@@ -654,6 +677,7 @@ public partial class RoomView : UserControl
             // Stop everything so screen sync has exclusive control
             StopCorsairMusicSync();
             StopVuFill();
+            RememberAudioMode();
             ResumeAllGoveeSync();
             StopRoomPattern();
             _config.Ambience.LinkToLights = false;
@@ -1666,14 +1690,14 @@ public partial class RoomView : UserControl
         stack.Children.Add(speedSlider);
     }
 
-    private void StartGlobalMusicSync()
+    private void StartGlobalMusicSync(bool wakeLights = true)
     {
         StopCorsairMusicSync(); // stop any existing
 
         App.AudioAnalyzer?.Start();
         _musicRenderer = new AmpUp.Core.Engine.MusicReactiveRenderer();
         _musicFrameTimestamp = 0;
-        EnsureGoveeDevicesPoweredForUserMode();
+        if (wakeLights) EnsureGoveeDevicesPoweredForUserMode();
 
         // Marks the mode as on and logs what it hears; OnRoomFrame drives the lights.
         _corsairMusicTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
@@ -1741,14 +1765,14 @@ public partial class RoomView : UserControl
 
     // ── VU FILL MODE ─────────────────────────────────────────────────
 
-    private void StartVuFill()
+    private void StartVuFill(bool wakeLights = true)
     {
         StopVuFill();
         _vuRenderer = new AmpUp.Core.Engine.VuFillRenderer();
         _musicFrameTimestamp = 0;
         _vuFillActive = true;
         App.AudioAnalyzer?.Start();
-        EnsureGoveeDevicesPoweredForUserMode();
+        if (wakeLights) EnsureGoveeDevicesPoweredForUserMode();
 
         // Keep the selected room renderer alive as a moving color source. VU
         // Fill owns brightness and spatial motion, while the chosen effect
@@ -3781,14 +3805,14 @@ public partial class RoomView : UserControl
         {
             var config = _config;
             if (config == null
-                || string.IsNullOrWhiteSpace(config.Ambience.RoomEffect)
+                || string.IsNullOrWhiteSpace(config.Ambience.RoomEffect) && config.Ambience.AudioMode == RoomAudioMode.None
                 || config.Ambience.ScreenSync.Enabled)
                 return;
 
             await RefreshGoveePowerStatesBeforeStartupResumeAsync(config);
 
             if (_config != config
-                || string.IsNullOrWhiteSpace(config.Ambience.RoomEffect)
+                || string.IsNullOrWhiteSpace(config.Ambience.RoomEffect) && config.Ambience.AudioMode == RoomAudioMode.None
                 || config.Ambience.ScreenSync.Enabled)
                 return;
 
@@ -3798,22 +3822,27 @@ public partial class RoomView : UserControl
                 return;
             }
 
-            if (_roomRgb != null
-                && string.Equals(_activePattern, config.Ambience.RoomEffect, StringComparison.OrdinalIgnoreCase))
-                return;
-
-            if (string.Equals(config.Ambience.RoomEffect, RoomTemperaturePatternId, StringComparison.OrdinalIgnoreCase))
-            {
-                SendRoomTemperature(config.Ambience.RoomTemperatureKelvin);
-                return;
-            }
-
-            StartRoomPattern(config.Ambience.RoomEffect);
+            StartSavedRoomEffect(config);
         }
         catch (Exception ex)
         {
             Logger.Log($"[Room] Startup room effect resume failed: {ex.Message}");
         }
+    }
+
+    /// <summary>The saved room effect, with the audio mode that was on.</summary>
+    private void StartSavedRoomEffect(AppConfig config)
+    {
+        string? effect = config.Ambience.RoomEffect;
+        bool playing = _roomRgb != null && string.Equals(_activePattern, effect, StringComparison.OrdinalIgnoreCase);
+        if (!playing && !string.IsNullOrWhiteSpace(effect))
+        {
+            if (string.Equals(effect, RoomTemperaturePatternId, StringComparison.OrdinalIgnoreCase))
+                SendRoomTemperature(config.Ambience.RoomTemperatureKelvin);
+            else
+                StartRoomPattern(effect);
+        }
+        RestoreAudioMode();
     }
 
     private async Task RefreshGoveePowerStatesBeforeStartupResumeAsync(AppConfig config)
@@ -3965,6 +3994,7 @@ public partial class RoomView : UserControl
                 SendRoomTemperature(_config?.Ambience.RoomTemperatureKelvin ?? _roomTemperatureKelvin);
             else if (!string.IsNullOrWhiteSpace(pattern) && pattern != "__sync__")
                 StartRoomPattern(pattern);
+            RestoreAudioMode();
         });
     }
 
@@ -4009,6 +4039,8 @@ public partial class RoomView : UserControl
                 StartVuFill();
             else if (_savedMusicReactive)
                 StartGlobalMusicSync();
+            else
+                RestoreAudioMode();
 
             RebuildRoomTabContent();
         });
@@ -4857,13 +4889,10 @@ public partial class RoomView : UserControl
             if (detectedPoweredOn
                 && _roomRgb == null
                 && !config.Ambience.ScreenSync.Enabled
-                && !string.IsNullOrWhiteSpace(config.Ambience.RoomEffect))
+                && (!string.IsNullOrWhiteSpace(config.Ambience.RoomEffect) || config.Ambience.AudioMode != RoomAudioMode.None))
             {
-                Logger.Log($"[Room] External Govee power-on detected; resuming {config.Ambience.RoomEffect}.");
-                if (string.Equals(config.Ambience.RoomEffect, RoomTemperaturePatternId, StringComparison.OrdinalIgnoreCase))
-                    SendRoomTemperature(config.Ambience.RoomTemperatureKelvin);
-                else
-                    StartRoomPattern(config.Ambience.RoomEffect);
+                Logger.Log($"[Room] External Govee power-on detected; resuming {config.Ambience.RoomEffect ?? config.Ambience.AudioMode.ToString()}.");
+                StartSavedRoomEffect(config);
             }
         }
         catch (Exception ex)
