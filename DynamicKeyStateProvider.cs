@@ -18,7 +18,7 @@ namespace AmpUp;
 ///   discord_mic       — Discord self mute (cached from Discord RPC, polled every 2s)
 ///   discord_deafen / discord_ptt / discord_agc / discord_echo_cancellation / discord_noise_suppression
 /// </summary>
-internal static class DynamicKeyStateProvider
+internal static partial class DynamicKeyStateProvider
 {
     private static readonly MMDeviceEnumerator _enumerator = new();
     private static readonly object _enumLock = new();
@@ -94,11 +94,7 @@ internal static class DynamicKeyStateProvider
                     return AreRoomLightsOn();
 
                 default:
-                    if (source.StartsWith(RoomEffectPrefix, StringComparison.Ordinal))
-                        return IsRoomEffectPlaying(source.Substring(RoomEffectPrefix.Length));
-                    if (source.StartsWith(GoveeOnPrefix, StringComparison.Ordinal))
-                        return IsGoveeDeviceOn(source.Substring(GoveeOnPrefix.Length));
-                    return false;
+                    return IsBoundActive(source, obs) == true;
             }
         }
         catch
@@ -106,16 +102,6 @@ internal static class DynamicKeyStateProvider
             return false;
         }
     }
-
-    // Sources tied to what the key itself controls: "room_effect:<effect>" and
-    // "govee_on:<ip or cloud:deviceId>". They're filled from the bound button at render
-    // time (SyncBoundSource), so changing a key's effect or light keeps its glow right.
-    public const string RoomEffectPrefix = "room_effect:";
-    public const string GoveeOnPrefix = "govee_on:";
-
-    private static bool IsBoundSource(string source) =>
-        source.StartsWith(RoomEffectPrefix, StringComparison.Ordinal)
-        || source.StartsWith(GoveeOnPrefix, StringComparison.Ordinal);
 
     /// <summary>
     /// For a DynamicState key, fill in (or refresh) a source that follows the bound button:
@@ -128,8 +114,9 @@ internal static class DynamicKeyStateProvider
         if (key.DisplayType != AmpUp.Core.Models.DisplayKeyType.DynamicState) return;
         string current = key.DynamicStateSource ?? "";
         if (current.Length > 0 && !IsBoundSource(current)) return;
-        string derived = DeriveSourceFromAction(button?.Action, button?.Path);
-        if (!string.IsNullOrWhiteSpace(derived) && derived != current)
+        if (button == null) return;
+        string derived = DeriveSource(button);
+        if (derived != current)
             key.DynamicStateSource = derived;
     }
 
@@ -211,26 +198,26 @@ internal static class DynamicKeyStateProvider
     /// <summary>Labels for the editor UI. Keep order stable.</summary>
     public static readonly (string Source, string Label)[] Sources =
     {
-        ("mute_master",     "Master Muted"),
-        ("mute_mic",        "Mic Muted"),
-        ("obs_recording",   "OBS Recording"),
-        ("obs_streaming",   "OBS Streaming"),
-        ("obs_virtualcam",  "OBS Virtual Camera On"),
-        ("obs_replay_buffer", "OBS Replay Buffer On"),
-        ("obs_record_paused", "OBS Recording Paused"),
-        ("spotify_playing", "Spotify Playing"),
-        ("discord_mic",     "Discord Mic Muted"),
-        ("discord_deafen",  "Discord Deafened"),
-        ("discord_ptt",     "Discord Push to Talk On"),
-        ("discord_agc",     "Discord Auto Gain Control On"),
-        ("discord_echo_cancellation", "Discord Echo Cancellation On"),
-        ("discord_noise_suppression", "Discord Noise Suppression On"),
-        ("room_lights_on",  "Room Lights On"),
-        ("room_screen_sync", "Screen Sync On"),
-        ("room_vu_fill",    "VU Fill On"),
-        ("room_music_reactive", "Music Reactive On"),
-        ("room_game_mode",  "Game Mode On"),
-        ("corsair_on",      "Corsair Lighting On"),
+        ("mute_master",     "Speakers are muted"),
+        ("mute_mic",        "Mic is muted"),
+        ("obs_recording",   "OBS is recording"),
+        ("obs_streaming",   "OBS is streaming"),
+        ("obs_virtualcam",  "OBS virtual camera is on"),
+        ("obs_replay_buffer", "OBS replay buffer is on"),
+        ("obs_record_paused", "OBS recording is paused"),
+        ("spotify_playing", "Spotify is playing"),
+        ("discord_mic",     "Discord mic is muted"),
+        ("discord_deafen",  "Discord is deafened"),
+        ("discord_ptt",     "Discord push to talk is on"),
+        ("discord_agc",     "Discord auto gain control is on"),
+        ("discord_echo_cancellation", "Discord echo cancellation is on"),
+        ("discord_noise_suppression", "Discord noise suppression is on"),
+        ("room_lights_on",  "Room lights are on"),
+        ("room_screen_sync", "Screen Sync is on"),
+        ("room_vu_fill",    "VU Fill is on"),
+        ("room_music_reactive", "Music Reactive is on"),
+        ("room_game_mode",  "Game Mode is on"),
+        ("corsair_on",      "Corsair lights are on"),
     };
 
     /// <summary>
@@ -246,6 +233,28 @@ internal static class DynamicKeyStateProvider
                 return RoomEffectPrefix + (path ?? "").Trim();
             case "govee_toggle":
                 return GoveeOnPrefix + (path ?? "").Trim();
+            case "launch_exe":
+            case "close_program":
+            case "open_folder":
+                return AppOpen + (path ?? "").Trim();
+            case "mute_program":
+                return AppMuted + (path ?? "").Trim();
+            case "mute_device":
+            case "mute_input_device":
+                return DeviceMuted + (path ?? "").Trim();
+            case "select_output":
+            case "select_input":
+                return DeviceInUse + (path ?? "").Trim();
+            case "switch_profile":
+                return ProfileActive + (path ?? "").Trim();
+            case "obs_scene":
+                return ObsScene + (path ?? "").Trim();
+            case "obs_mute":
+                return ObsMuted + (path ?? "").Trim();
+            case "vm_mute_strip":
+                return StripMuted + (path ?? "").Trim();
+            case "vm_mute_bus":
+                return BusMuted + (path ?? "").Trim();
             case "corsair_toggle":
                 return "corsair_on";
             case "mute_master":
@@ -313,16 +322,6 @@ internal static class DynamicKeyStateProvider
             .GroupBy(p => p.Length == 2 ? p[0] : "", p => p[^1])
             .Select(g => (g.Key.Length > 0 ? g.Key + ": " : "") + string.Join(", ", g));
         return string.Join("\n", lines);
-    }
-
-    /// <summary>Human label for a source key, or empty string if unknown.</summary>
-    public static string GetSourceLabel(string source)
-    {
-        foreach (var (s, l) in Sources)
-            if (s == source) return l;
-        if (source != null && source.StartsWith(RoomEffectPrefix, StringComparison.Ordinal)) return "This Effect Playing";
-        if (source != null && source.StartsWith(GoveeOnPrefix, StringComparison.Ordinal)) return "This Light On";
-        return "";
     }
 
     /// <summary>True when any room light (Govee LAN/Cloud or Corsair)

@@ -9,6 +9,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ## [Unreleased] - 2.0.0
 
 ### Added
+- N3 **Dynamic keys follow much more**: apps (lit while Spotify is open, also on a key that opens a Space named after the app), muted apps and devices, the speaker or mic in use, the active profile, OBS scenes and sources, and VoiceMeeter mutes. The panel says what the key follows and whether that's on right now.
 - On-Screen Display: the volume overlay can also show when you use your keyboard's volume keys. Turn on **Keyboard volume keys too** on the Volume card.
 - Discord: Join Voice Channel button action (tester preview). Enter the voice channel ID in the action path (Discord Developer Mode > right-click the channel > Copy Channel ID).
 - Support for the Mirabox / VSDinside N3E Stream Dock (VID 0x6603, PID 0x1003); it uses the same layout and protocol as the N3. Confirmed working on real hardware by the reporter of #34.
@@ -66,6 +67,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   - Effects have full names (Position Blend instead of PosBlend), and one that needs an app or device says so in orange and opens the panel to choose it.
 
 ### Fixed
+- N3 Dynamic keys no longer dim when their action has nothing to follow, and Dynamic is greyed out for actions that can't be on or off.
 - Room: Music Reactive and VU Fill stay on after restarting AmpUp.
 - Buttons: a button kept showing its knob's old name after the knob was renamed in Mixer.
 - Room no longer counts Govee groups and removed lights as lights.

@@ -53,7 +53,7 @@ public partial class ButtonsView
     {
         (DisplayKeyType.Normal, Material.Icons.MaterialIconKind.ImageOutline, "Normal", "Icon and title"),
         (DisplayKeyType.Clock, Material.Icons.MaterialIconKind.ClockOutline, "Clock", "Live time"),
-        (DisplayKeyType.DynamicState, Material.Icons.MaterialIconKind.ToggleSwitchOutline, "Dynamic", "Shows on / off"),
+        (DisplayKeyType.DynamicState, Material.Icons.MaterialIconKind.ToggleSwitchOutline, "Dynamic", "Lit while it's on"),
         (DisplayKeyType.Solid, Material.Icons.MaterialIconKind.SquareRounded, "Solid", "Flat color"),
         (DisplayKeyType.SpotifyNowPlaying, Material.Icons.MaterialIconKind.Spotify, "Spotify", "Now playing"),
         (DisplayKeyType.HardwareMonitor, Material.Icons.MaterialIconKind.Gauge, "Hardware", "CPU, GPU, temps"),
@@ -603,17 +603,22 @@ public partial class ButtonsView
             tile.MouseLeftButtonUp += (_, e) =>
             {
                 e.Handled = true;
-                if (_scDisplayTypePicker == null) return;
-                for (int i = 0; i < _scDisplayTypePicker.SegmentCount; i++)
-                    if (_scDisplayTypePicker.GetTagAt(i) is DisplayKeyType t && t == dt)
-                        _scDisplayTypePicker.SelectAndNotify(i);
-                PaintV2TypeTiles();
+                if (dt == DisplayKeyType.DynamicState && !CanSelectedKeyBeDynamic()) return;
+                PickV2DisplayType(dt);
             };
             _v2TypeTiles.Add((tile, dt));
             grid.Children.Add(tile);
         }
         PaintV2TypeTiles();
         return grid;
+    }
+
+    private void PickV2DisplayType(DisplayKeyType type)
+    {
+        if (_scDisplayTypePicker == null) return;
+        for (int i = 0; i < _scDisplayTypePicker.SegmentCount; i++)
+            if (_scDisplayTypePicker.GetTagAt(i) is DisplayKeyType t && t == type) _scDisplayTypePicker.SelectAndNotify(i);
+        PaintV2TypeTiles();
     }
 
     private DisplayKeyType? CurrentV2DisplayType() =>
@@ -627,6 +632,15 @@ public partial class ButtonsView
     private void PaintV2TypeTile(Border tile, DisplayKeyType dt, bool hover)
     {
         bool on = CurrentV2DisplayType() == dt;
+        if (dt == DisplayKeyType.DynamicState)
+        {
+            bool usable = on || CanSelectedKeyBeDynamic();
+            tile.Opacity = usable ? 1 : 0.4;
+            tile.Cursor = usable ? Cursors.Hand : null;
+            tile.ToolTip = usable ? "Dynamic: the key is lit while what it controls is on, and dim while it's off"
+                : "Dynamic needs an action that can be on or off, like opening an app, a mute or a light. This key's action can't.";
+            hover &= usable;
+        }
         var a = ThemeManager.Accent;
         if (on)
         {
@@ -764,10 +778,14 @@ public partial class ButtonsView
                 var key = GetSelectedDisplayKeyConfig();
                 if (key != null)
                 {
-                    var derived = DynamicKeyStateProvider.DeriveSourceFromAction(value);
+                    var derived = DynamicKeyStateProvider.DeriveSource(button);
                     if (key.DynamicStateSource != derived)
                         key.DynamicStateSource = derived;
                     UpdateDynamicSourceLabel(derived);
+                    // The new action can't be on or off, so the key goes back to a plain one
+                    if (key.DisplayType == DisplayKeyType.DynamicState && DynamicKeyStateProvider.DeriveSourceFromAction(value).Length == 0)
+                        PickV2DisplayType(DisplayKeyType.Normal);
+                    PaintV2TypeTiles();
                 }
             }
 

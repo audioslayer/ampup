@@ -401,6 +401,12 @@ internal static class StreamControllerDisplayRenderer
 
         if (key.DisplayType == DisplayKeyType.DynamicState)
         {
+            // Nothing to follow: a plain key, not one that's off
+            if (!DynamicKeyStateProvider.HasSource(key.DynamicStateSource))
+            {
+                clone.DynamicStateGlowColor = "";
+                return clone;
+            }
             bool active = false;
             try
             {

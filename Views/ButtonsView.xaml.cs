@@ -1259,6 +1259,7 @@ public partial class ButtonsView : UserControl
             _config.TabSelection.Buttons = surface;
 
         UpdateStreamControllerSelection();
+        RefreshDynamicChoice();
 
         _onSave(_config);
         RefreshTurnUpPage();

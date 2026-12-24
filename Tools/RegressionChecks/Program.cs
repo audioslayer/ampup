@@ -788,10 +788,24 @@ using (var obsRgb = new RgbController())
         "Effect, Govee light and Corsair keys get a live state for what they control");
     var help = (string)provider.GetMethod("BuildTrackableActionsHelp")!.Invoke(null, new object?[]
     {
-        new[] { ("Mute Volume", "mute_master"), ("Mute Mic", "mute_mic"), ("Mute App", "mute_program"),
+        new[] { ("Mute Volume", "mute_master"), ("Mute Mic", "mute_mic"), ("Mute App", "mute_program"), ("Next Track", "media_next"),
                 ("Discord: Toggle Mute", "discord_toggle_mute"), ("Discord: Leave Voice", "discord_leave_voice") }
     })!;
-    Check(help == "Mute Volume, Mute Mic\nDiscord: Toggle Mute", "The Dynamic help lists only actions with an on/off state");
+    Check(help == "Mute Volume, Mute Mic, Mute App\nDiscord: Toggle Mute", "The Dynamic help lists only actions with an on/off state");
+    var process = provider.GetMethod("ProcessOf", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic)!;
+    string App(string command) => (string)process.Invoke(null, new object?[] { command })!;
+    Check(App(@"C:\Users\x\AppData\Roaming\Spotify\Spotify.exe") == "spotify"
+          && App("\"C:\\Program Files\\obs\\obs64.exe\" --minimize") == "obs64"
+          && App(@"C:\x\Discord\Update.exe --processStart Discord.exe") == "discord" && App(@"C:\x\Discord\Update.exe") == "discord"
+          && App("https://a.com/b.exe") == "" && App(@"C:\x\Notes.lnk") == "" && App("") == "",
+        "A launch key follows the app it starts, or nothing when that can't be told");
+    var follow = provider.GetMethod("DeriveSource")!;
+    string Follows(ButtonConfig b) => (string)follow.Invoke(null, new object?[] { b })!;
+    Check(Follows(new ButtonConfig { Action = "launch_exe", Path = "C:\\Spotify.exe" }) == "app_open:spotify"
+          && Follows(new ButtonConfig { Action = "launch_exe" }) == "" && Follows(new ButtonConfig { Action = "media_next" }) == ""
+          && Follows(new ButtonConfig { Action = "select_output", DeviceId = "id1" }) == "device_in_use:id1"
+          && Follows(new ButtonConfig { Action = "switch_profile", ProfileName = "Work" }) == "profile:Work",
+        "A key only gets a live state when there is something to follow");
     var fxKey = new StreamControllerDisplayKeyConfig { DisplayType = DisplayKeyType.DynamicState, DynamicStateSource = "room_effect:Ocean" };
     sync.Invoke(null, new object?[] { fxKey, new ButtonConfig { Action = "room_effect", Path = "Aurora" } });
     Check(fxKey.DynamicStateSource == "room_effect:Aurora", "Changing a key's effect moves its glow to the new effect");

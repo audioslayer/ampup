@@ -697,6 +697,11 @@ public partial class ButtonsView
             if (key != null && _scDisplayTypePicker.SelectedTag is DisplayKeyType dt)
             {
                 key.DisplayType = dt;
+                if (dt == DisplayKeyType.DynamicState)
+                {
+                    DynamicKeyStateProvider.SyncBoundSource(key, SelectedN3KeyButton());
+                    UpdateDynamicSourceLabel(key.DynamicStateSource);
+                }
                 if (dt == DisplayKeyType.Solid && !string.IsNullOrWhiteSpace(key.AccentColor))
                     key.BackgroundColor = key.AccentColor;
             }
@@ -732,7 +737,7 @@ public partial class ButtonsView
         // Dynamic-type editors
         _scDynamicPanel = new StackPanel { Visibility = Visibility.Collapsed };
         var stateSourceHeader = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 4) };
-        var stateSourceLabel = MakeEditorLabel("State source");
+        var stateSourceLabel = MakeEditorLabel("Lights up while");
         stateSourceLabel.Margin = new Thickness(0, 0, 4, 0);
         stateSourceLabel.VerticalAlignment = VerticalAlignment.Center;
         stateSourceHeader.Children.Add(stateSourceLabel);
@@ -751,16 +756,16 @@ public partial class ButtonsView
         _scDynamicSourceLabel.SetResourceReference(TextBlock.BackgroundProperty, "InputBgBrush");
         _scDynamicPanel.Children.Add(_scDynamicSourceLabel);
 
-        _scDynamicPanel.Children.Add(MakeEditorLabel("Active icon"));
-        _scDynamicActiveIconBox = MakeEditorTextBox("No active icon");
+        _scDynamicPanel.Children.Add(MakeEditorLabel("Icon while on"));
+        _scDynamicActiveIconBox = MakeEditorTextBox("Same icon");
         _scDynamicActiveIconBox.IsReadOnly = true;
         _scDynamicPanel.Children.Add(_scDynamicActiveIconBox);
-        _scDynamicChooseIconButton = MakeEditorButton("Choose Active Icon", (_, _) => ChooseStreamControllerDynamicActiveIcon());
+        _scDynamicChooseIconButton = MakeEditorButton("Choose icon", (_, _) => ChooseStreamControllerDynamicActiveIcon());
         _scDynamicChooseIconButton.Margin = new Thickness(0, 6, 0, 10);
         _scDynamicPanel.Children.Add(_scDynamicChooseIconButton);
 
-        _scDynamicPanel.Children.Add(MakeEditorLabel("Active title"));
-        _scDynamicActiveTitleBox = MakeEditorTextBox("Active label");
+        _scDynamicPanel.Children.Add(MakeEditorLabel("Title while on"));
+        _scDynamicActiveTitleBox = MakeEditorTextBox("Same title");
         _scDynamicActiveTitleBox.TextChanged += (_, _) =>
         {
             if (_loading || _config == null) return;
@@ -778,8 +783,8 @@ public partial class ButtonsView
             HorizontalAlignment = HorizontalAlignment.Left,
             Margin = new Thickness(0, 0, 0, 10),
         };
-        _scDynamicDimWhenPicker.AddSegment("Off / Inactive", false);
-        _scDynamicDimWhenPicker.AddSegment("On / Active", true);
+        _scDynamicDimWhenPicker.AddSegment("Off", false);
+        _scDynamicDimWhenPicker.AddSegment("On", true);
         _scDynamicDimWhenPicker.SelectionChanged += (_, _) =>
         {
             if (_loading || _config == null) return;
@@ -820,7 +825,7 @@ public partial class ButtonsView
         };
         _scDynamicPanel.Children.Add(_scDynamicDimSlider);
 
-        _scDynamicPanel.Children.Add(MakeEditorLabel("Glow color when active"));
+        _scDynamicPanel.Children.Add(MakeEditorLabel("Glow while on"));
         _scDynamicGlowSwatchPanel = new WrapPanel
         {
             Orientation = Orientation.Horizontal,
@@ -1465,13 +1470,38 @@ public partial class ButtonsView
         return stack;
     }
 
+    /// <summary>What the key follows, and whether that's on right now.</summary>
     private void UpdateDynamicSourceLabel(string source)
     {
         if (_scDynamicSourceLabel == null) return;
         string label = DynamicKeyStateProvider.GetSourceLabel(source);
-        _scDynamicSourceLabel.Text = string.IsNullOrEmpty(label)
-            ? "No source: this key's action has no on/off state. Hover the ? for actions that do."
-            : $"Auto: {label}";
+        if (label.Length == 0)
+        {
+            _scDynamicSourceLabel.Text = DynamicKeyStateProvider.DeriveSourceFromAction(SelectedN3KeyButton()?.Action).Length > 0
+                ? "First choose what this key controls, in the bar below."
+                : "Nothing to follow: this key's action has no on/off state. Hover the ? for actions that do.";
+            _scDynamicSourceLabel.SetResourceReference(TextBlock.ForegroundProperty, "TextSecBrush");
+            return;
+        }
+        bool on = StreamControllerDisplayRenderer.DynamicStateResolver?.Invoke(source) ?? false;
+        _scDynamicSourceLabel.Text = $"{label} \u00B7 {(on ? "on now" : "off now")}";
+        _scDynamicSourceLabel.SetResourceReference(TextBlock.ForegroundProperty, on ? "AccentBrush" : "TextSecBrush");
+    }
+
+    /// <summary>The saved button behind the selected LCD key, or null.</summary>
+    private ButtonConfig? SelectedN3KeyButton() =>
+        GetActiveN3ButtonList().FirstOrDefault(b => b.Idx == _scSelectedButtonIdx);
+
+    /// <summary>Dynamic is only offered for a key with something to follow.</summary>
+    private bool CanSelectedKeyBeDynamic() => DynamicKeyStateProvider.DeriveSource(SelectedN3KeyButton()).Length > 0;
+
+    /// <summary>The key's action or its app was changed: follow the new one.</summary>
+    private void RefreshDynamicChoice()
+    {
+        if (GetSelectedDisplayKeyConfig() is not { } key) return;
+        DynamicKeyStateProvider.SyncBoundSource(key, SelectedN3KeyButton());
+        UpdateDynamicSourceLabel(key.DynamicStateSource);
+        PaintV2TypeTiles();
     }
 
     private TextBlock MakeEditorLabel(string text)
@@ -2731,7 +2761,7 @@ public partial class ButtonsView
                 _scClockFormatBox.Text = string.IsNullOrWhiteSpace(key.ClockFormat) ? "HH:mm" : key.ClockFormat;
             UpdateDynamicSourceLabel(key.DynamicStateSource ?? "");
             if (_scDynamicActiveIconBox != null)
-                _scDynamicActiveIconBox.Text = string.IsNullOrWhiteSpace(key.DynamicStateActiveIcon) ? "No active icon" : key.DynamicStateActiveIcon;
+                _scDynamicActiveIconBox.Text = string.IsNullOrWhiteSpace(key.DynamicStateActiveIcon) ? "Same icon" : key.DynamicStateActiveIcon;
             if (_scDynamicActiveTitleBox != null)
                 _scDynamicActiveTitleBox.Text = key.DynamicStateActiveTitle;
             if (_scDynamicDimWhenPicker != null)
@@ -3317,6 +3347,7 @@ public partial class ButtonsView
                 || selected.DisplayType == DisplayKeyType.HardwareMonitor))
         {
             _scEditorPreview.Source = StreamControllerDisplayRenderer.CreateHardwarePreview(selected);
+            if (selected.DisplayType == DisplayKeyType.DynamicState) UpdateDynamicSourceLabel(selected.DynamicStateSource);
         }
     }
 

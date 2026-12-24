@@ -73,6 +73,7 @@ public partial class App : Application
     private HardwareInputPump? _n3InputPump;
     public static DiscordRpcIntegration? DiscordRpc => (Current as App)?._discordRpc;
     public static ObsIntegration? Obs => (Current as App)?._obs;
+    internal static VoiceMeeterIntegration? VoiceMeeter => (Current as App)?._vm;
     private GoveeBleController? _goveeBle;
     /// <summary>Bluetooth path for Govee lights without LAN (e.g. DreamView G1S Pro).</summary>
     internal static GoveeBleController? GoveeBle => (Current as App)?._goveeBle;
