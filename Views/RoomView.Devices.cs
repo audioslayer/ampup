@@ -120,8 +120,8 @@ public partial class RoomView
     private static FrameworkElement CardLead(RoomDevicePicture? picture, Color color, MaterialIconKind icon)
     {
         if (picture == null) return UiKit.IconTile(color, icon);
-        picture.Width = 76;
-        picture.Height = 57;
+        picture.Width = 92;
+        picture.Height = 69;
         return picture;
     }
 
@@ -321,8 +321,8 @@ public partial class RoomView
             var row = new WrapPanel { Margin = new Thickness(0, 0, 0, 6) };
             for (int i = 0; i < lights.Count; i++)
             {
-                lights[i].Picture.Width = 88;
-                lights[i].Picture.Height = 60;
+                lights[i].Picture.Width = 112;
+                lights[i].Picture.Height = 84;
                 var name = new TextBlock { Text = lights[i].Name, ToolTip = lights[i].Name, FontSize = 12, FontWeight = FontWeights.SemiBold, TextAlignment = TextAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
                 name.SetResourceReference(TextBlock.ForegroundProperty, "TextPrimaryBrush");
                 var leds = UiKit.MutedText(i < devices.Count ? $"{devices[i].LedCount} LEDs" : "");

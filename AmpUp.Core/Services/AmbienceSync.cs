@@ -1884,7 +1884,7 @@ public class AmbienceSync : IDisposable
             "H6047" => "RGBIC TV Light Bar",
             "H604A" => "RGBIC TV Backlight",
             "H604B" => "RGBIC TV Backlight",
-            "H604C" => "RGBIC TV Backlight",
+            "H604C" => "DreamView G1S Pro",
             "H604D" => "RGBICWW TV Backlight",
             "H6043" => "DreamView TV Backlight",
             "H6049" => "DreamView G1 Gaming Light",

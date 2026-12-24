@@ -3,7 +3,7 @@ using System.Windows.Media;
 
 namespace AmpUp.Controls;
 
-public enum RoomDeviceShape { Strip, Bars, WallBars, Panels, Backlight, Bulb, Lamp, Keyboard, Mouse, Headset, Memory, Fan, TurnUp }
+public enum RoomDeviceShape { Strip, Bars, WallBars, Panels, Backlight, Bulb, Lamp, Keyboard, Mouse, Headset, Memory, Fan, TurnUp, Rope, GamingBacklight, FanController, LinkHub }
 
 /// <summary>
 /// A room light as it looks on the wall or desk, glowing in the colors it's showing. Drawn in a
@@ -14,7 +14,14 @@ public sealed class RoomDevicePicture : FrameworkElement
     private const double BoxW = 120, BoxH = 90;
 
     private static readonly Color BodyColor = Color.FromRgb(0x2B, 0x2E, 0x34);
-    private static readonly Brush Body = Frozen(new SolidColorBrush(BodyColor));
+    private static readonly Brush Body = Down(Color.FromRgb(0x4B, 0x50, 0x59), BodyColor, Color.FromRgb(0x1A, 0x1C, 0x20));
+    private static readonly Brush Dark = Frozen(new SolidColorBrush(Color.FromRgb(0x12, 0x14, 0x18)));
+    private static readonly Brush Metal = Across(Color.FromRgb(0x6E, 0x74, 0x7E), Color.FromRgb(0xE4, 0xE8, 0xEE), Color.FromRgb(0x5A, 0x60, 0x6A));
+    private static readonly Brush Plastic = Across(Color.FromRgb(0x9A, 0xA0, 0xAA), Color.FromRgb(0xEE, 0xF1, 0xF5), Color.FromRgb(0x84, 0x8A, 0x95));
+    /// <summary>Laid over a light so it looks round: bright along one side, darker at the other.</summary>
+    private static readonly Brush Round = Across(Color.FromArgb(0x10, 255, 255, 255), Color.FromArgb(0x78, 255, 255, 255), Color.FromArgb(0x00, 0, 0, 0), Color.FromArgb(0x58, 0, 0, 0));
+    private static readonly Brush Glass = Frozen(new LinearGradientBrush(Color.FromRgb(0x2A, 0x30, 0x3A), Color.FromRgb(0x0B, 0x0D, 0x11), 55));
+    private static readonly Color Milk = Color.FromRgb(0x46, 0x4C, 0x58); // a light's cover in a dark room
     private static readonly Pen Edge = Frozen(new Pen(Frozen(new SolidColorBrush(Color.FromArgb(0x50, 0xFF, 0xFF, 0xFF))), 1));
     private static readonly Color Unlit = Color.FromRgb(0x4A, 0x50, 0x5A);
 
@@ -41,13 +48,15 @@ public sealed class RoomDevicePicture : FrameworkElement
     {
         string text = $"{AmbienceSync.GetProductName(dev.Sku)} {dev.Name}".ToLowerInvariant();
         bool Has(params string[] words) => words.Any(text.Contains);
+        if (Has("dreamview g1", "g1s", "gaming light")) return RoomDeviceShape.GamingBacklight;
         if (Has("backlight", "dreamview")) return RoomDeviceShape.Backlight;
         if (Has("wall light")) return RoomDeviceShape.WallBars;
         if (Has("light bar")) return RoomDeviceShape.Bars;
         if (Has("panel", "glide")) return RoomDeviceShape.Panels;
         if (Has("bulb", "flood")) return RoomDeviceShape.Bulb;
         if (Has("lamp", "aura")) return RoomDeviceShape.Lamp;
-        if (Has("strip", "rope", "string", "curtain", "neon", "outdoor")) return RoomDeviceShape.Strip;
+        if (Has("rope", "neon")) return RoomDeviceShape.Rope;
+        if (Has("strip", "string", "curtain", "outdoor")) return RoomDeviceShape.Strip;
         return AmbienceSync.GetSegmentCount(dev) > 1 ? RoomDeviceShape.Strip : RoomDeviceShape.Bulb;
     }
 
@@ -57,8 +66,21 @@ public sealed class RoomDevicePicture : FrameworkElement
         "mouse" or "mousemat" => RoomDeviceShape.Mouse,
         "headset" => RoomDeviceShape.Headset,
         "memory" => RoomDeviceShape.Memory,
+        _ when dev.Name.Contains("Commander", StringComparison.OrdinalIgnoreCase) || dev.Name.Contains("Lighting Node", StringComparison.OrdinalIgnoreCase) => RoomDeviceShape.FanController,
+        _ when dev.Name.Contains("Hub", StringComparison.OrdinalIgnoreCase) => RoomDeviceShape.LinkHub,
         _ => RoomDeviceShape.Fan,
     };
+
+    private static Brush Down(params Color[] colors) => Gradient(new Point(0, 1), colors);
+
+    private static Brush Across(params Color[] colors) => Gradient(new Point(1, 0), colors);
+
+    private static Brush Gradient(Point end, Color[] colors)
+    {
+        var brush = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = end };
+        for (int i = 0; i < colors.Length; i++) brush.GradientStops.Add(new GradientStop(colors[i], i / (colors.Length - 1.0)));
+        return Frozen(brush);
+    }
 
     private static T Frozen<T>(T item) where T : Freezable
     {
@@ -80,9 +102,19 @@ public sealed class RoomDevicePicture : FrameworkElement
     /// <summary>How much light a color gives, 0-1. Black must not darken what's behind it.</summary>
     public static double Light(Color c) => Math.Sqrt(Math.Max(c.R, Math.Max(c.G, c.B)) / 255.0);
 
-    private Brush Fill(double t) => Frozen(new SolidColorBrush(At(t)));
+    /// <summary>The light's milky cover with its color behind it, so it can still be seen when the light is dark.</summary>
+    private Color Cover(double t)
+    {
+        if (!Lit) return Unlit;
+        var c = At(t);
+        static byte Mix(byte light, byte milk) => (byte)(255 - (255 - light) * (255 - milk) / 255);
+        double dim = 1 - Light(c) * 0.75; // a bright light hides its cover
+        return Color.FromRgb(Mix(c.R, (byte)(Milk.R * dim)), Mix(c.G, (byte)(Milk.G * dim)), Mix(c.B, (byte)(Milk.B * dim)));
+    }
 
-    private Pen Stroke(double t, double width, byte alpha = 255) => Frozen(new Pen(Frozen(new SolidColorBrush(ThemeManager.WithAlpha(At(t), alpha))), width)
+    private Brush Fill(double t) => Frozen(new SolidColorBrush(Cover(t)));
+
+    private Pen Stroke(double t, double width, byte alpha = 255) => Frozen(new Pen(Frozen(new SolidColorBrush(ThemeManager.WithAlpha(Cover(t), alpha))), width)
         { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round });
 
     protected override void OnRender(DrawingContext dc)
@@ -105,34 +137,73 @@ public sealed class RoomDevicePicture : FrameworkElement
         switch (_shape)
         {
             case RoomDeviceShape.Strip:
-                Path(dc, 36, 7, t => new Point(12 + 96 * t, 45 + 20 * Math.Sin(t * Math.PI * 2.5)));
+                Point OnStrip(double t) => new(12 + 96 * t, 45 + 20 * Math.Sin(t * Math.PI * 2.5));
+                Path(dc, 36, 9, OnStrip);
+                for (int led = 0; led < 13; led++)
+                    dc.DrawEllipse(Frozen(new SolidColorBrush(Color.FromArgb((byte)(0x50 + (Lit ? 0xA0 * Light(At(led / 12.0)) : 0)), 255, 255, 255))), null, OnStrip(0.02 + led * 0.08), 1.7, 1.7);
+                break;
+            case RoomDeviceShape.Rope:
+                // A coil lying down, from the outer loop to the inner one
+                static Point OnRope(double t)
+                {
+                    double angle = 0.5 + t * Math.PI * 2 * 2.85, size = 1 - 0.56 * t;
+                    return new Point(60 - 9 * t + 50 * size * Math.Cos(angle), 43 + 5 * t + 27 * size * Math.Sin(angle));
+                }
+                var side = Frozen(new Pen(Frozen(new SolidColorBrush(Color.FromRgb(0x22, 0x25, 0x2B))), 6.5) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round });
+                var shine = Frozen(new Pen(Frozen(new SolidColorBrush(Color.FromArgb(0x60, 255, 255, 255))), 1.3) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round });
+                const int parts = 90;
+                for (int i = 0; i < parts; i++)
+                    dc.DrawLine(side, OnRope(i / (double)parts) + new Vector(0, 3.2), OnRope((i + 1.0) / parts) + new Vector(0, 3.2));
+                Path(dc, parts, 6.5, OnRope);
+                var top = new StreamGeometry(); // in one go, or the see-through ends show where they overlap
+                using (var c = top.Open())
+                {
+                    c.BeginFigure(OnRope(0) - new Vector(0, 1.7), false, false);
+                    c.PolyLineTo(Enumerable.Range(1, parts).Select(i => OnRope(i / (double)parts) - new Vector(0, 1.7)).ToArray(), true, true);
+                }
+                top.Freeze();
+                dc.DrawGeometry(null, shine, top);
                 break;
             case RoomDeviceShape.Bars:
                 for (int bar = 0; bar < 2; bar++)
-                {
-                    double x = bar == 0 ? 36 : 72;
-                    dc.DrawRoundedRectangle(Body, Edge, new Rect(x - 5, 74, 22, 6), 3, 3);
-                    Tube(dc, new Rect(x, 10, 12, 65), bar / 2.0, bar / 2.0 + 0.5);
-                }
+                    StandingBar(dc, bar == 0 ? 38 : 82, 6, 68, 17, bar / 2.0, bar / 2.0 + 0.5);
                 break;
             case RoomDeviceShape.WallBars:
+                // Six half-round tubes in a white housing, hung at an angle
                 for (int bar = 0; bar < 6; bar++)
-                    Tube(dc, new Rect(12 + bar * 17, 14 + (bar % 3) * 7, 10, 48), bar / 6.0, (bar + 1) / 6.0);
+                {
+                    dc.PushTransform(new RotateTransform(24, 18 + bar * 17, 45));
+                    var tube = new Rect(13 + bar * 17 - 0.5, 14, 10, 62);
+                    dc.DrawRoundedRectangle(Plastic, null, new Rect(tube.X - 0.8, tube.Y - 2, tube.Width + 1.6, tube.Height + 4), 2.5, 2.5);
+                    Tube(dc, tube, bar / 6.0, (bar + 1) / 6.0);
+                    dc.Pop();
+                }
                 break;
             case RoomDeviceShape.Panels:
                 foreach (var (x, y, t) in new[] { (26, 34, 0.0), (49, 47, 0.25), (72, 34, 0.5), (95, 47, 0.75), (49, 21, 0.4), (72, 60, 0.6) })
-                    dc.DrawGeometry(Fill(t), Edge, Hexagon(x, y, 14));
+                {
+                    dc.DrawGeometry(Plastic, null, Hexagon(x, y, 14.4));
+                    dc.DrawGeometry(Fill(t), null, Hexagon(x, y, 13));
+                    dc.DrawGeometry(PanelShine, null, Hexagon(x, y, 13));
+                }
                 break;
             case RoomDeviceShape.Backlight:
-                // Around the back of the screen: up the left side, across, down the right side
-                Path(dc, 30, 9, t => t < 0.25 ? new Point(20, 72 - 208 * t) : t < 0.75 ? new Point(20 + 160 * (t - 0.25), 20) : new Point(100, 20 + 208 * (t - 0.75)));
-                dc.DrawRoundedRectangle(Body, Edge, new Rect(22, 22, 76, 47), 4, 4);
-                dc.DrawRoundedRectangle(Body, Edge, new Rect(48, 74, 24, 4), 2, 2);
+                Monitor(dc, new Rect(14, 10, 92, 56), camera: false);
+                break;
+            case RoomDeviceShape.GamingBacklight:
+                Monitor(dc, new Rect(25, 16, 70, 46), camera: true);
+                StandingBar(dc, 11, 16, 58, 10, 0.25, 0);
+                StandingBar(dc, 109, 16, 58, 10, 0.75, 1);
                 break;
             case RoomDeviceShape.Bulb:
-                dc.DrawRoundedRectangle(Body, Edge, new Rect(50, 58, 20, 20), 4, 4);
-                dc.DrawEllipse(Fill(0.5), Edge, new Point(60, 37), 23, 23);
-                dc.DrawEllipse(Frozen(new RadialGradientBrush(Color.FromArgb(Lit ? (byte)(0xB0 * Light(At(0.5))) : (byte)0x20, 255, 255, 255), Color.FromArgb(0, 255, 255, 255))), null, new Point(60, 37), 17, 17);
+                dc.DrawRoundedRectangle(Metal, null, new Rect(50.5, 66, 19, 14), 2, 2);
+                for (int thread = 0; thread < 3; thread++)
+                    dc.DrawLine(new Pen(Dark, 1), new Point(50.5, 70.5 + thread * 3.6), new Point(69.5, 69 + thread * 3.6));
+                dc.DrawRoundedRectangle(Dark, null, new Rect(55, 80, 10, 4), 2, 2);
+                dc.DrawGeometry(Plastic, null, BulbNeck);
+                dc.DrawGeometry(Fill(0.5), null, BulbDome);
+                dc.DrawGeometry(BulbShade, null, BulbDome);
+                dc.DrawEllipse(Frozen(new RadialGradientBrush(Color.FromArgb(Lit ? (byte)(0x60 + 0x80 * Light(At(0.5))) : (byte)0x48, 255, 255, 255), Color.FromArgb(0, 255, 255, 255))), null, new Point(52, 24), 14, 13);
                 break;
             case RoomDeviceShape.Lamp:
                 dc.DrawRoundedRectangle(Body, Edge, new Rect(40, 78, 40, 5), 2.5, 2.5);
@@ -162,9 +233,33 @@ public sealed class RoomDevicePicture : FrameworkElement
                 }
                 break;
             case RoomDeviceShape.Fan:
-                dc.DrawRoundedRectangle(Body, Edge, new Rect(24, 9, 72, 72), 10, 10);
-                Arc(dc, new Point(60, 45), 28, 0, 360, 28, 7, 0, 1);
-                dc.DrawEllipse(Fill(0.5), null, new Point(60, 45), 8, 8);
+                Fan(dc, new Rect(23, 8, 74, 74));
+                break;
+            case RoomDeviceShape.FanController:
+                // The box, in front of a fan it runs: the fans carry the lights
+                Fan(dc, new Rect(8, 4, 62, 62));
+                var box = new Rect(42, 40, 72, 43);
+                dc.DrawRoundedRectangle(Body, Edge, box, 3, 3);
+                for (int port = 0; port < 6; port++)
+                {
+                    dc.DrawRectangle(Dark, null, new Rect(box.X + 7 + port * 9, box.Y, 6.5, 4.5));
+                    dc.DrawRectangle(Dark, null, new Rect(box.X + 7 + port * 9, box.Bottom - 4.5, 6.5, 4.5));
+                    dc.DrawRectangle(Fill(port / 5.0), null, new Rect(box.X + 7 + port * 9, box.Y + 7, 6.5, 1.6));
+                }
+                dc.DrawRectangle(Dark, null, new Rect(box.Right - 4, box.Y + 13, 4, 7));
+                dc.DrawRectangle(Dark, null, new Rect(box.Right - 4, box.Y + 25, 4, 7));
+                break;
+            case RoomDeviceShape.LinkHub:
+                Fan(dc, new Rect(8, 4, 66, 66));
+                var cable = Frozen(new Pen(Dark, 4) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round });
+                dc.DrawLine(cable, new Point(76, 80), new Point(60, 86));
+                dc.DrawLine(cable, new Point(104, 46), new Point(112, 32));
+                var hub = new Rect(70, 42, 42, 42);
+                dc.DrawRoundedRectangle(Body, Edge, hub, 6, 6);
+                dc.DrawRoundedRectangle(null, Edge, new Rect(hub.X + 6, hub.Y + 6, 30, 30), 4, 4);
+                dc.DrawRectangle(Dark, null, new Rect(hub.X, hub.Y + 13, 4, 16));
+                dc.DrawRectangle(Dark, null, new Rect(hub.X + 13, hub.Bottom - 4, 16, 4));
+                dc.DrawRoundedRectangle(Fill(0.5), null, new Rect(hub.X + 13, hub.Y + 19, 16, 3), 1.5, 1.5);
                 break;
             case RoomDeviceShape.TurnUp:
                 dc.DrawRoundedRectangle(Body, Edge, new Rect(4, 24, 112, 42), 7, 7);
@@ -178,12 +273,74 @@ public sealed class RoomDevicePicture : FrameworkElement
         }
     }
 
+    private static readonly Geometry BulbDome = Frozen(Geometry.Parse("M 60,5 C 75,5 84,16 84,29 C 84,42 73,48 71.5,58 L 48.5,58 C 47,48 36,42 36,29 C 36,16 45,5 60,5 Z"));
+    private static readonly Geometry BulbNeck = Frozen(Geometry.Parse("M 47.5,56 L 72.5,56 L 70,67 L 50,67 Z"));
+    private static readonly Brush BulbShade = Frozen(new RadialGradientBrush(new GradientStopCollection
+        { new(Color.FromArgb(0, 0, 0, 0), 0.55), new(Color.FromArgb(0x50, 0, 0, 0), 1) }) { Center = new Point(0.42, 0.36), GradientOrigin = new Point(0.42, 0.36), RadiusX = 0.72, RadiusY = 0.72 });
+    private static readonly Brush PanelShine = Frozen(new LinearGradientBrush(Color.FromArgb(0x50, 255, 255, 255), Color.FromArgb(0x28, 0, 0, 0), 70));
+
+    /// <summary>A light bar on its round foot: black body, glowing face.</summary>
+    private void StandingBar(DrawingContext dc, double x, double top, double height, double width, double from, double to)
+    {
+        double bottom = top + height;
+        dc.DrawEllipse(Body, Edge, new Point(x, bottom + 6), width * 0.95, 4);
+        dc.DrawRoundedRectangle(Body, null, new Rect(x - width * 0.32, bottom - 6, width * 0.64, 11), 2, 2);
+        dc.DrawRoundedRectangle(Body, Edge, new Rect(x - width / 2, top, width, height), 3, 3);
+        Tube(dc, new Rect(x - width / 2 + 2, top + 2.5, width - 4, height - 5), from, to);
+    }
+
+    /// <summary>A screen from the front, with the light behind it showing around the edges.</summary>
+    private void Monitor(DrawingContext dc, Rect r, bool camera)
+    {
+        // Up the left side, across, down the right side
+        Path(dc, 30, 9, t => t < 0.25 ? new Point(r.Left, r.Bottom - 4 - (r.Height - 6) * t * 4) : t < 0.75 ? new Point(r.Left + r.Width * (t - 0.25) * 2, r.Top) : new Point(r.Right, r.Top + 2 + (r.Height - 6) * (t - 0.75) * 4));
+        double middle = r.X + r.Width / 2;
+        dc.DrawRectangle(Body, null, new Rect(middle - 5, r.Bottom - 1, 10, 11));
+        dc.DrawRoundedRectangle(Body, Edge, new Rect(middle - 17, r.Bottom + 9, 34, 4), 2, 2);
+        dc.DrawRoundedRectangle(Dark, Edge, r, 3, 3);
+        dc.DrawRoundedRectangle(Glass, null, new Rect(r.X + 2.5, r.Y + 2.5, r.Width - 5, r.Height - 6.5), 1.5, 1.5);
+        if (!camera) return;
+        dc.DrawRoundedRectangle(Body, Edge, new Rect(middle - 7, r.Top - 7, 14, 8), 3, 3);
+        dc.DrawEllipse(Dark, Edge, new Point(middle, r.Top - 3), 2.4, 2.4);
+    }
+
+    private void Fan(DrawingContext dc, Rect r)
+    {
+        double s = r.Width / 74;
+        var middle = new Point(r.X + r.Width / 2, r.Y + r.Height / 2);
+        dc.DrawRoundedRectangle(Body, Edge, r, 7 * s, 7 * s);
+        foreach (double x in new[] { r.Left + 6 * s, r.Right - 6 * s })
+            foreach (double y in new[] { r.Top + 6 * s, r.Bottom - 6 * s })
+                dc.DrawEllipse(Dark, null, new Point(x, y), 2.4 * s, 2.4 * s);
+        dc.DrawEllipse(Dark, null, middle, 34 * s, 34 * s);
+        Arc(dc, middle, 31.5 * s, 0, 360, 32, 4.5 * s, 0, 1);
+        // Curved blades, a little lit by the ring
+        for (int blade = 0; blade < 9; blade++)
+        {
+            double a = blade * Math.PI * 2 / 9;
+            Point On(double angle, double radius) => new(middle.X + radius * s * Math.Cos(angle), middle.Y + radius * s * Math.Sin(angle));
+            var g = new StreamGeometry();
+            using (var c = g.Open())
+            {
+                c.BeginFigure(On(a, 9), true, true);
+                c.QuadraticBezierTo(On(a + 0.15, 20), On(a + 0.55, 28), true, true);
+                c.LineTo(On(a + 1.08, 28), true, true);
+                c.QuadraticBezierTo(On(a + 0.7, 19), On(a + 0.6, 9), true, true);
+            }
+            g.Freeze();
+            dc.DrawGeometry(Frozen(new SolidColorBrush(ThemeManager.Mix(Color.FromRgb(0x3A, 0x3E, 0x46), Cover((a + 0.8) % (Math.PI * 2) / (Math.PI * 2)), Lit ? 0.3 : 0))), null, g);
+        }
+        dc.DrawEllipse(Body, Edge, middle, 10 * s, 10 * s);
+    }
+
     /// <summary>A light tube, its colors running bottom to top.</summary>
     private void Tube(DrawingContext dc, Rect r, double from, double to)
     {
         var fill = new LinearGradientBrush { StartPoint = new Point(0, 1), EndPoint = new Point(0, 0) };
-        for (int i = 0; i <= 4; i++) fill.GradientStops.Add(new GradientStop(At(from + (to - from) * i / 4.0), i / 4.0));
-        dc.DrawRoundedRectangle(Frozen(fill), Edge, r, r.Width / 2, r.Width / 2);
+        for (int i = 0; i <= 4; i++) fill.GradientStops.Add(new GradientStop(Cover(from + (to - from) * i / 4.0), i / 4.0));
+        double corner = Math.Min(r.Width / 2, 3);
+        dc.DrawRoundedRectangle(Frozen(fill), null, r, corner, corner);
+        dc.DrawRoundedRectangle(Round, null, r, corner, corner);
     }
 
     private void Path(DrawingContext dc, int steps, double width, Func<double, Point> at)
