@@ -2,13 +2,17 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Threading;
 using AmpUp.Controls;
+using AmpUp.Core.Models;
 using Material.Icons;
-using Material.Icons.WPF;
 
 namespace AmpUp.Views;
 
-// Smart Mix — Voice ducking + automatic profile switching, in the Groups-page design language.
+/// <summary>
+/// Smart mix: voice ducking and automatic profile switching. What is chosen shows as tiles in two cards;
+/// a click on one opens the list to choose from below them, like the list of what a knob controls.
+/// </summary>
 public partial class MixerView
 {
     private static readonly Color SmartDuckColor = Color.FromRgb(0x26, 0xC6, 0xDA);
@@ -25,119 +29,121 @@ public partial class MixerView
 
     private Action<bool>? _setDuckSwitch, _setAutoSwitch, _setRevertSwitch;
     private StackPanel? _duckBody, _autoBody;
-    private StackPanel? _duckTriggerRows, _duckTargetRows, _autoRuleRows;
-    private TextBlock? _duckTargetCount, _autoRuleCount;
+    private readonly ContentControl _duckFlow = new() { Focusable = false };
+    private readonly StackPanel _autoRuleRows = new();
+    private readonly DuckCurve _duckCurve = new() { Height = 92, Margin = new Thickness(2, 10, 2, 8) };
     private StyledSlider? _duckAmountSlider, _duckFadeOutSlider, _duckFadeInSlider;
-    private TextBlock? _duckAmountLabel, _duckFadeOutLabel, _duckFadeInLabel;
-    private readonly List<Action> _smartAccentRepaints = new();
+
+    private readonly TileList _smartList = new() { Visibility = Visibility.Collapsed };
+    private AppTiles? _smartApps;
+    // The tile whose list is open: a part of ducking, or the app or profile of a rule
+    private enum SmartPart { None, Trigger, Targets, RuleApp, RuleProfile }
+    private SmartPart _smartPart;
+    private AutoSwitchRule? _smartRule; // null with RuleApp = a new rule
 
     // ── Build ──────────────────────────────────────────────────────────
 
     private void BuildSmartMixSection()
     {
-        SmartMixContent.Children.Add(UiKit.SectionHeader("SMART MIX"));
-        var intro = new TextBlock
+        SmartMixContent.Children.Add(SectionTitle("Smart mix",
+            "Mixing that follows what you're doing: lower the music while people talk, and switch profiles with the app in front."));
+        var duck = BuildDuckingCard();
+        var auto = BuildAutoSwitchCard();
+        foreach (var card in new[] { duck, auto })
+            card.VerticalAlignment = VerticalAlignment.Top; // one can be on while the other is off
+        SmartMixContent.Children.Add(UiKit.ResponsivePair(duck, auto, 860));
+        SmartMixContent.Children.Add(_smartList);
+
+        _smartList.CloseRequested += CloseSmartList;
+        ((ScrollViewer)Content).MouseLeftButtonUp += (_, _) => CloseSmartList();
+        PreviewKeyDown += (_, e) =>
         {
-            Text = "Automatic mixing that follows what you're doing — lower music while people talk, and switch profiles with the app in focus.",
-            FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(2, -4, 0, 12),
+            if (e.Key != Key.Escape || _smartPart == SmartPart.None) return;
+            e.Handled = true;
+            _smartList.Escape();
         };
-        intro.SetResourceReference(TextBlock.ForegroundProperty, "TextSecBrush");
-        SmartMixContent.Children.Add(intro);
-
-        // Two separate cards with a small gap (user preferred this over one merged card:
-        // with both expanded, the merged version ran the two features together).
-        // UiKit.Card already has no stripe and only a faint edge.
-        SmartMixContent.Children.Add(BuildDuckingCard());
-        SmartMixContent.Children.Add(BuildAutoSwitchCard());
     }
 
-    /// <summary>UiKit.ListContainer with fill only (no outline) — it sits inside a card.</summary>
-    private static Border SmartList(out StackPanel rows)
+    /// <summary>Section title with its explanation behind a "?".</summary>
+    private static FrameworkElement SectionTitle(string text, string help)
     {
-        var list = UiKit.ListContainer(out rows);
-        list.BorderThickness = new Thickness(0);
-        return list;
+        var row = (StackPanel)UiKit.SectionHeader(text);
+        row.Margin = new Thickness(4, 0, 0, 6);
+        var tip = UiKit.HelpTip(help, text);
+        tip.Margin = new Thickness(-2, 0, 0, 0);
+        row.Children.Add(tip);
+        return row;
     }
 
-    private FrameworkElement BuildDuckingCard()
+    /// <summary>Round it like the other cards, and leave no gap below the header while the rest is hidden.</summary>
+    private static Border SmartCard(UiKit.CardParts card)
     {
-        var sw = MakeSmartSwitch(on =>
+        card.Body.Margin = new Thickness();
+        ((FrameworkElement)card.Body.Children[0]).Margin = new Thickness(0, 14, 0, 0);
+        card.Root.CornerRadius = new CornerRadius(14);
+        KnobStage.KeepOpenOnPick(card.Root);
+        return card.Root;
+    }
+
+    private Border BuildDuckingCard()
+    {
+        var sw = UiKit.Switch(false, on =>
         {
             _duckEnabled = on;
-            if (_duckBody != null) _duckBody.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
-            OnSmartMixChanged(null, EventArgs.Empty);
-        }, out _setDuckSwitch, "Automatically lower other apps while the trigger app is playing audio");
+            _duckBody!.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
+            if (!on && _smartPart is SmartPart.Trigger or SmartPart.Targets) CloseSmartList();
+            OnSmartMixChanged();
+        }, out _setDuckSwitch, "Lower other apps while the chosen app is playing audio");
 
         _duckBody = new StackPanel { Visibility = Visibility.Collapsed };
-
-        // Trigger
-        _duckBody.Children.Add(SubLabel("WHEN THIS APP IS PLAYING", null, out _));
-        _duckBody.Children.Add(SmartList(out _duckTriggerRows));
-
-        // Targets
-        var targetsLabel = SubLabel("LOWER THESE APPS", "", out _duckTargetCount);
-        targetsLabel.Margin = new Thickness(0, 14, 0, 6);
-        _duckBody.Children.Add(targetsLabel);
-        _duckBody.Children.Add(SmartList(out _duckTargetRows));
-
-        // Amount + fades
-        var sliders = new StackPanel { Margin = new Thickness(0, 14, 0, 0) };
-        sliders.Children.Add(SliderRow("Lower by", "How much to reduce volume (100% = fully muted)",
-            0, 100, 1, 50, v => $"{(int)v}%", out _duckAmountSlider, out _duckAmountLabel));
-        sliders.Children.Add(SliderRow("Fade out", "Time to fade volume down when the trigger starts",
-            0, 2000, 10, 200, v => $"{(int)v} ms", out _duckFadeOutSlider, out _duckFadeOutLabel));
-        sliders.Children.Add(SliderRow("Fade in", "Time to restore volume after the trigger stops",
-            0, 3000, 10, 500, v => $"{(int)v} ms", out _duckFadeInSlider, out _duckFadeInLabel));
-        _duckBody.Children.Add(sliders);
-
-        var card = UiKit.Card(SmartDuckColor, MaterialIconKind.AccountVoice, "Voice ducking",
-            "Lower other apps while a voice or call app is playing audio.", sw, _duckBody);
-        RebuildDuckLists();
-        return card.Root;
+        _duckBody.Children.Add(_duckFlow);
+        _duckBody.Children.Add(_duckCurve);
+        _duckBody.Children.Add(SliderRow("Lower by", "How much quieter the other apps get. 100% is silent",
+            0, 100, 1, 50, v => $"{(int)v}%", out _duckAmountSlider));
+        _duckBody.Children.Add(SliderRow("Fade out", "How long it takes to get quieter when the talking starts",
+            0, 2000, 10, 200, v => $"{(int)v} ms", out _duckFadeOutSlider));
+        _duckBody.Children.Add(SliderRow("Fade in", "How long it takes to come back when the talking stops",
+            0, 3000, 10, 500, v => $"{(int)v} ms", out _duckFadeInSlider));
+        ShowDucking();
+        return SmartCard(UiKit.Card(SmartDuckColor, MaterialIconKind.AccountVoice, "Voice ducking",
+            "Lower other apps while a voice or call app is playing", sw, _duckBody));
     }
 
-    private FrameworkElement BuildAutoSwitchCard()
+    private Border BuildAutoSwitchCard()
     {
-        var sw = MakeSmartSwitch(on =>
+        var sw = UiKit.Switch(false, on =>
         {
             _autoSwitchEnabled = on;
-            if (_autoBody != null) _autoBody.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
-            OnSmartMixChanged(null, EventArgs.Empty);
-        }, out _setAutoSwitch, "Switch profiles automatically based on the focused app");
+            _autoBody!.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
+            if (!on && _smartPart is SmartPart.RuleApp or SmartPart.RuleProfile) CloseSmartList();
+            OnSmartMixChanged();
+        }, out _setAutoSwitch, "Switch profiles with the app in front");
+
+        var revertSw = UiKit.Switch(false, on =>
+        {
+            _autoSwitchRevert = on;
+            OnSmartMixChanged();
+        }, out _setRevertSwitch, "Go back to the Default profile when the app in front has no rule");
+        var revertText = new TextBlock { Text = "Return to Default for all other apps", FontSize = 12, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
+        revertText.SetResourceReference(TextBlock.ForegroundProperty, "TextPrimaryBrush");
+        var revert = new DockPanel { Margin = new Thickness(4, 10, 0, 0) };
+        DockPanel.SetDock(revertSw, Dock.Right);
+        revert.Children.Add(revertSw);
+        revert.Children.Add(revertText);
 
         _autoBody = new StackPanel { Visibility = Visibility.Collapsed };
-
-        _autoBody.Children.Add(SubLabel("RULES", "", out _autoRuleCount));
-        _autoBody.Children.Add(SmartList(out _autoRuleRows));
-
-        // Revert option
-        var revertSw = MakeSmartSwitch(on => { _autoSwitchRevert = on; OnSmartMixChanged(null, EventArgs.Empty); },
-            out _setRevertSwitch, "Go back to the Default profile when no rule matches the focused app");
-        var revertRow = new Grid { Margin = new Thickness(2, 14, 0, 0) };
-        revertRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        revertRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        var revertText = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-        var rt1 = new TextBlock { Text = "Return to Default", FontSize = 12 };
-        rt1.SetResourceReference(TextBlock.ForegroundProperty, "TextPrimaryBrush");
-        var rt2 = new TextBlock { Text = "When the focused app has no rule, switch back to the Default profile.", FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 1, 12, 0) };
-        rt2.SetResourceReference(TextBlock.ForegroundProperty, "TextDimBrush");
-        revertText.Children.Add(rt1);
-        revertText.Children.Add(rt2);
-        revertRow.Children.Add(revertText);
-        Grid.SetColumn(revertSw, 1);
-        revertRow.Children.Add(revertSw);
-        _autoBody.Children.Add(revertRow);
-
-        var card = UiKit.Card(SmartProfileColor, MaterialIconKind.SwapHorizontal, "Auto profile switching",
-            "Switch to a profile automatically when a specific app is in focus.", sw, _autoBody);
-        RebuildAutoSwitchRules();
-        return card.Root;
+        _autoBody.Children.Add(_autoRuleRows);
+        _autoBody.Children.Add(revert);
+        ShowRules();
+        return SmartCard(UiKit.Card(SmartProfileColor, MaterialIconKind.SwapHorizontal, "Auto profile switching",
+            "Switch profiles with the app in front", sw, _autoBody, "If an app matches more than one rule, the first one counts."));
     }
 
     // ── Load / collect ─────────────────────────────────────────────────
 
     private void LoadSmartMixConfig(AppConfig config)
     {
+        CloseSmartList(); // may be about a rule of another profile
         var duckRule = config.Ducking.Rules.Count > 0 ? config.Ducking.Rules[0] : new DuckingRule();
         _duckEnabled = config.Ducking.Enabled;
         _duckTrigger = duckRule.TriggerApp ?? "";
@@ -148,10 +154,7 @@ public partial class MixerView
         if (_duckAmountSlider != null) _duckAmountSlider.Value = duckRule.DuckPercent;
         if (_duckFadeOutSlider != null) _duckFadeOutSlider.Value = duckRule.FadeOutMs;
         if (_duckFadeInSlider != null) _duckFadeInSlider.Value = duckRule.FadeInMs;
-        if (_duckAmountLabel != null) _duckAmountLabel.Text = $"{duckRule.DuckPercent}%";
-        if (_duckFadeOutLabel != null) _duckFadeOutLabel.Text = $"{duckRule.FadeOutMs} ms";
-        if (_duckFadeInLabel != null) _duckFadeInLabel.Text = $"{duckRule.FadeInMs} ms";
-        RebuildDuckLists();
+        ShowDucking();
 
         _autoSwitchEnabled = config.AutoSwitch.Enabled;
         _autoSwitchRevert = config.AutoSwitch.RevertToDefault;
@@ -161,19 +164,21 @@ public partial class MixerView
         _autoSwitchRules.Clear();
         foreach (var r in config.AutoSwitch.Rules)
             _autoSwitchRules.Add(new AutoSwitchRule { ProcessName = r.ProcessName, ProfileName = r.ProfileName });
-        RebuildAutoSwitchRules();
+        ShowRules();
     }
 
     private void CollectSmartMixConfig(AppConfig config)
     {
         config.Ducking.Enabled = _duckEnabled;
         var duckRule = config.Ducking.Rules.Count > 0 ? config.Ducking.Rules[0] : new DuckingRule();
-        if (config.Ducking.Rules.Count == 0) config.Ducking.Rules.Add(duckRule);
         duckRule.TriggerApp = _duckTrigger;
         duckRule.TargetApps = new List<string>(_duckTargets); // empty = duck all
         duckRule.DuckPercent = (int)(_duckAmountSlider?.Value ?? 50);
         duckRule.FadeOutMs = (int)(_duckFadeOutSlider?.Value ?? 200);
         duckRule.FadeInMs = (int)(_duckFadeInSlider?.Value ?? 500);
+        // Never set up: leave the settings as they are
+        bool plain = _duckTrigger.Length == 0 && _duckTargets.Count == 0 && duckRule is { DuckPercent: 50, FadeOutMs: 200, FadeInMs: 500 };
+        if (config.Ducking.Rules.Count == 0 && !plain) config.Ducking.Rules.Add(duckRule);
 
         config.AutoSwitch.Enabled = _autoSwitchEnabled;
         config.AutoSwitch.RevertToDefault = _autoSwitchRevert;
@@ -183,239 +188,225 @@ public partial class MixerView
             .ToList();
     }
 
-    private void OnSmartMixChanged(object? sender, EventArgs e)
+    private void OnSmartMixChanged()
     {
-        if (_loading) return;
-        _debounce.Stop();
-        _debounce.Start();
+        if (!_loading) QueueSave();
     }
 
-    // ── Ducking lists ──────────────────────────────────────────────────
+    // ── What's chosen ──────────────────────────────────────────────────
 
-    private void RebuildDuckLists()
+    /// <summary>"When Discord plays → lower Spotify", as two tiles, and the curve below them.</summary>
+    private void ShowDucking()
     {
-        if (_duckTriggerRows == null || _duckTargetRows == null) return;
-
-        _duckTriggerRows.Children.Clear();
-        if (string.IsNullOrEmpty(_duckTrigger))
+        bool chosen = _duckTrigger.Length > 0;
+        var trigger = chosen
+            ? new CatalogItem("", AppPathPicker.NameFor(_duckTrigger), "While this app plays", MaterialIconKind.Application, SmartDuckColor, "", null, AppTiles.Icon(_duckTrigger))
+            : new CatalogItem("", "Choose an app", "Ducking starts when it plays", MaterialIconKind.Plus, KnobStage.MissingColor, "");
+        string names = string.Join(", ", _duckTargets.Select(AppPathPicker.NameFor));
+        var targets = _duckTargets.Count switch
         {
-            _duckTriggerRows.Children.Add(UiKit.LinkRow(MaterialIconKind.Plus, "Choose trigger app", true,
-                null, "The app whose audio triggers ducking (e.g. Discord)"));
-            var link = (Border)_duckTriggerRows.Children[0];
-            link.MouseLeftButtonUp += (_, e) => { e.Handled = true; ChooseDuckTrigger(link); };
-        }
-        else
-        {
-            var app = _duckTrigger;
-            var actions = new StackPanel { Orientation = Orientation.Horizontal };
-            actions.Children.Add(UiKit.IconButton(MaterialIconKind.SwapHorizontal, "Change trigger app", ChooseDuckTrigger));
-            actions.Children.Add(UiKit.IconButton(MaterialIconKind.Close, "Remove trigger app", _ =>
-            {
-                _duckTrigger = "";
-                RebuildDuckLists();
-                OnSmartMixChanged(null, EventArgs.Empty);
-            }, danger: true));
-            _duckTriggerRows.Children.Add(UiKit.ListRow(SmartAppTile(app), FormatTargetName(app),
-                IsAppRunning(app) ? "Playing audio now" : "Not running", null, actions));
-        }
-
-        _duckTargetRows.Children.Clear();
-        if (_duckTargets.Count == 0)
-        {
-            var tile = UiKit.IconTile(SmartDuckColor, MaterialIconKind.Apps, 28);
-            _duckTargetRows.Children.Add(UiKit.ListRow(tile, "All other apps", "Add apps below to only lower specific ones"));
-        }
-        foreach (var target in _duckTargets.ToList())
-        {
-            var app = target;
-            var remove = UiKit.IconButton(MaterialIconKind.Close, "Remove", _ =>
-            {
-                _duckTargets.RemoveAll(a => a.Equals(app, StringComparison.OrdinalIgnoreCase));
-                RebuildDuckLists();
-                OnSmartMixChanged(null, EventArgs.Empty);
-            }, danger: true);
-            _duckTargetRows.Children.Add(UiKit.ListRow(SmartAppTile(app), FormatTargetName(app),
-                IsAppRunning(app) ? "Playing audio now" : "Not running", null, remove));
-        }
-        Border? addRow = null;
-        addRow = UiKit.LinkRow(MaterialIconKind.Plus, "Add app", true, () => ChooseDuckTarget(addRow!));
-        _duckTargetRows.Children.Add(addRow);
-        if (_duckTargetCount != null)
-            _duckTargetCount.Text = _duckTargets.Count == 0 ? "all" : _duckTargets.Count.ToString();
+            0 => new CatalogItem("", "All other apps", "Get quieter", MaterialIconKind.Apps, SmartDuckColor, ""),
+            1 => new CatalogItem("", names, "Gets quieter", MaterialIconKind.Application, SmartDuckColor, "", null, AppTiles.Icon(_duckTargets[0])),
+            _ => new CatalogItem("", $"{_duckTargets.Count} apps", names, MaterialIconKind.Apps, SmartDuckColor, ""),
+        };
+        _duckFlow.Content = Flow(
+            CatalogPanel.BuildTile(trigger, _smartPart == SmartPart.Trigger, !chosen, () => OpenSmartList(SmartPart.Trigger), MaterialIconKind.ChevronRight),
+            CatalogPanel.BuildTile(targets, _smartPart == SmartPart.Targets, false, () => OpenSmartList(SmartPart.Targets), MaterialIconKind.ChevronRight));
+        ShowDuckCurve();
     }
 
-    private void ChooseDuckTrigger(FrameworkElement anchor)
-    {
-        var running = SafeRunningApps();
-        var choices = running.Select(a => MakeChoice(a, "Playing audio now")).ToList();
-        foreach (var app in CommonVoiceApps)
-            if (!running.Contains(app, StringComparer.OrdinalIgnoreCase))
-                choices.Add(MakeChoice(app, "Common voice app · not running"));
-        AppChooser.Show(anchor, choices, picked =>
-        {
-            _duckTrigger = picked;
-            _duckTargets.RemoveAll(a => a.Equals(picked, StringComparison.OrdinalIgnoreCase));
-            RebuildDuckLists();
-            OnSmartMixChanged(null, EventArgs.Empty);
-        });
-    }
+    private void ShowDuckCurve() => _duckCurve.Show(_duckTrigger.Length > 0 ? AppPathPicker.NameFor(_duckTrigger) : "Voice app",
+        _duckAmountSlider?.Value ?? 50, _duckFadeOutSlider?.Value ?? 200, _duckFadeInSlider?.Value ?? 500, SmartDuckColor);
 
-    private void ChooseDuckTarget(FrameworkElement anchor)
+    private void ShowRules()
     {
-        var choices = SafeRunningApps()
-            .Where(a => !a.Equals(_duckTrigger, StringComparison.OrdinalIgnoreCase)
-                     && !_duckTargets.Contains(a, StringComparer.OrdinalIgnoreCase))
-            .Select(a => MakeChoice(a, "Playing audio now"))
-            .ToList();
-        AppChooser.Show(anchor, choices, picked =>
-        {
-            if (picked.Equals(_duckTrigger, StringComparison.OrdinalIgnoreCase)) return;
-            if (!_duckTargets.Contains(picked, StringComparer.OrdinalIgnoreCase)) _duckTargets.Add(picked);
-            RebuildDuckLists();
-            OnSmartMixChanged(null, EventArgs.Empty);
-        }, emptyText: "No other apps are playing audio right now.");
-    }
-
-    // ── Auto-switch rules ──────────────────────────────────────────────
-
-    private void RebuildAutoSwitchRules()
-    {
-        if (_autoRuleRows == null) return;
         _autoRuleRows.Children.Clear();
-
-        if (_autoSwitchRules.Count == 0)
+        foreach (var rule in _autoSwitchRules)
         {
-            var hint = new TextBlock
-            {
-                Text = "No rules yet — add one to switch profiles when an app is focused.",
-                FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(10, 8, 10, 6),
-            };
-            hint.SetResourceReference(TextBlock.ForegroundProperty, "TextDimBrush");
-            _autoRuleRows.Children.Add(hint);
-        }
-
-        foreach (var r in _autoSwitchRules.ToList())
-        {
-            var rule = r;
-            bool hasProfile = !string.IsNullOrEmpty(rule.ProfileName);
-
-            // Profile chip: "→ Gaming ▾"
-            var chipText = new TextBlock { Text = hasProfile ? rule.ProfileName : "Choose profile", FontSize = 11.5, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
-            chipText.SetResourceReference(TextBlock.ForegroundProperty, hasProfile ? "TextPrimaryBrush" : "AccentBrush");
-            var chipSp = new StackPanel { Orientation = Orientation.Horizontal };
-            var arrow = UiKit.Icon(MaterialIconKind.ArrowRight, 13);
-            arrow.Margin = new Thickness(0, 0, 6, 0);
-            chipSp.Children.Add(arrow);
-            chipSp.Children.Add(chipText);
-            var caret = UiKit.Icon(MaterialIconKind.MenuDown, 16);
-            caret.Margin = new Thickness(2, 0, 0, 0);
-            chipSp.Children.Add(caret);
-            var chip = new Border
-            {
-                CornerRadius = new CornerRadius(6), BorderThickness = new Thickness(0),
-                Padding = new Thickness(8, 3, 4, 3), Cursor = Cursors.Hand, Child = chipSp,
-                ToolTip = "Profile to activate when the app is focused",
-            };
-            chip.SetResourceReference(Border.BackgroundProperty, "InputBgBrush");
-            chip.SetResourceReference(Border.BorderBrushProperty, hasProfile ? "InputBorderBrush" : "AccentBrush");
-            chip.MouseLeftButtonUp += (_, e) => { e.Handled = true; GlassContextMenuHost.Show(chip, ProfileMenuItems(rule)); };
-
-            var more = UiKit.MoreButton(() => new List<GlassMenuItem>
-            {
-                new("Change app…", MaterialIconKind.Application, () => ChooseRuleApp(chip, rule)),
-                new("Switch to profile", MaterialIconKind.SwapHorizontal, null, ProfileMenuItems(rule)),
-                GlassMenuItem.Sep,
-                new("Remove rule", MaterialIconKind.DeleteOutline, () =>
+            bool missing = string.IsNullOrEmpty(rule.ProfileName);
+            var app = new CatalogItem("", AppPathPicker.NameFor(rule.ProcessName), "When it's in front", MaterialIconKind.Application, SmartProfileColor, "", null, AppTiles.Icon(rule.ProcessName));
+            var profile = missing ? new CatalogItem("", "Choose a profile", "This rule does nothing yet", MaterialIconKind.Plus, KnobStage.MissingColor, "")
+                : ProfileItem(rule.ProfileName, _config == null || _config.Profiles.Contains(rule.ProfileName) ? "Switch to this profile" : "This profile is gone. Choose another");
+            _autoRuleRows.Children.Add(Flow(
+                CatalogPanel.BuildTile(app, _smartRule == rule && _smartPart == SmartPart.RuleApp, false, () => OpenSmartList(SmartPart.RuleApp, rule), MaterialIconKind.ChevronRight),
+                CatalogPanel.BuildTile(profile, _smartRule == rule && _smartPart == SmartPart.RuleProfile, missing, () => OpenSmartList(SmartPart.RuleProfile, rule), MaterialIconKind.ChevronRight),
+                UiKit.IconButton(MaterialIconKind.Close, "Remove this rule", _ =>
                 {
                     _autoSwitchRules.Remove(rule);
-                    RebuildAutoSwitchRules();
-                    OnSmartMixChanged(null, EventArgs.Empty);
-                }, IsDanger: true),
-            });
-            more.Margin = new Thickness(6, 0, 0, 0);
-
-            string detail = hasProfile ? $"Switches to {rule.ProfileName} when focused" : "Pick a profile to finish this rule";
-            _autoRuleRows.Children.Add(UiKit.ListRow(SmartAppTile(rule.ProcessName), FormatTargetName(rule.ProcessName),
-                detail, chip, more));
+                    if (_smartRule == rule) CloseSmartList();
+                    ShowRules();
+                    OnSmartMixChanged();
+                }, danger: true)));
         }
-
-        Border? addRow = null;
-        addRow = UiKit.LinkRow(MaterialIconKind.Plus, "Add rule", true, () =>
-            AppChooser.Show(addRow!, SafeRunningApps().Select(a => MakeChoice(a, "Playing audio now")).ToList(), picked =>
-            {
-                _autoSwitchRules.Add(new AutoSwitchRule { ProcessName = picked, ProfileName = "" });
-                RebuildAutoSwitchRules();
-                OnSmartMixChanged(null, EventArgs.Empty);
-            }, emptyText: "No apps are playing audio — type the process name of the app instead."));
-        _autoRuleRows.Children.Add(addRow);
-
-        if (_autoRuleCount != null)
-            _autoRuleCount.Text = _autoSwitchRules.Count.ToString();
+        var add = new CatalogItem("", _autoSwitchRules.Count == 0 ? "Add your first rule" : "Add a rule", "Choose an app, then the profile it switches to", MaterialIconKind.Plus, SmartProfileColor, "");
+        _autoRuleRows.Children.Add(CatalogPanel.BuildTile(add, _smartPart == SmartPart.RuleApp && _smartRule == null, false, () => OpenSmartList(SmartPart.RuleApp)));
     }
 
-    private List<GlassMenuItem> ProfileMenuItems(AutoSwitchRule rule)
+    private CatalogItem ProfileItem(string name, string description)
     {
-        var profiles = _config?.Profiles ?? new List<string>();
-        var items = profiles.Select(p => new GlassMenuItem(p, MaterialIconKind.AccountBoxOutline, () =>
-        {
-            rule.ProfileName = p;
-            RebuildAutoSwitchRules();
-            OnSmartMixChanged(null, EventArgs.Empty);
-        }, IsChecked: p == rule.ProfileName)).ToList();
-        if (items.Count == 0)
-            items.Add(new GlassMenuItem("No profiles yet", MaterialIconKind.InformationOutline, null, IsEnabled: false));
-        return items;
+        var icon = _config?.ProfileIcons.GetValueOrDefault(name) ?? new ProfileIconConfig();
+        var color = SmartProfileColor;
+        try { color = (Color)ColorConverter.ConvertFromString(icon.Color); } catch { } // edited by hand
+        return new CatalogItem("", name, description, Enum.TryParse<MaterialIconKind>(icon.Symbol, out var kind) ? kind : MaterialIconKind.AccountCircleOutline, color, "");
     }
 
-    private void ChooseRuleApp(FrameworkElement anchor, AutoSwitchRule rule)
+    /// <summary>Two tiles with an arrow in between.</summary>
+    private static Grid Flow(FrameworkElement from, FrameworkElement to, FrameworkElement? action = null)
     {
-        AppChooser.Show(anchor, SafeRunningApps().Select(a => MakeChoice(a, "Playing audio now")).ToList(), picked =>
+        var row = new Grid();
+        row.ColumnDefinitions.Add(new ColumnDefinition());
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        row.ColumnDefinitions.Add(new ColumnDefinition());
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        var arrow = UiKit.Icon(MaterialIconKind.ArrowRight, 18);
+        arrow.Margin = new Thickness(5, 0, 5, 0);
+        foreach (var (part, column) in new (FrameworkElement?, int)[] { (from, 0), (arrow, 1), (to, 2), (action, 3) })
         {
-            rule.ProcessName = picked;
-            RebuildAutoSwitchRules();
-            OnSmartMixChanged(null, EventArgs.Empty);
+            if (part == null) continue;
+            Grid.SetColumn(part, column);
+            row.Children.Add(part);
+        }
+        return row;
+    }
+
+    // ── The list ───────────────────────────────────────────────────────
+
+    private void OpenSmartList(SmartPart part, AutoSwitchRule? rule = null)
+    {
+        if (part == _smartPart && rule == _smartRule)
+        {
+            CloseSmartList();
+            return;
+        }
+        _smartPart = part;
+        _smartRule = rule;
+        _smartApps = null;
+        ShowDucking();
+        ShowRules();
+        _smartList.Show(part switch
+        {
+            SmartPart.Trigger => TriggerList(),
+            SmartPart.Targets => TargetsList(),
+            SmartPart.RuleApp => RuleAppList(rule),
+            _ => ProfileList(rule!),
         });
+        bool profile = part is SmartPart.RuleApp or SmartPart.RuleProfile;
+        _smartList.BorderBrush = new SolidColorBrush(ThemeManager.WithAlpha(profile ? SmartProfileColor : SmartDuckColor, 0x88));
+        _smartList.Visibility = Visibility.Visible;
+        Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () => _smartList.BringIntoView());
     }
+
+    private void CloseSmartList()
+    {
+        if (_smartPart == SmartPart.None) return;
+        _smartPart = SmartPart.None;
+        _smartRule = null;
+        _smartList.Visibility = Visibility.Collapsed;
+        ShowDucking();
+        ShowRules();
+    }
+
+    private AppTiles ListSmartApps(IReadOnlyCollection<string> mine) =>
+        _smartApps ??= new AppTiles(_mixer, mine, _config?.AppGroups.SelectMany(g => g.Apps) ?? Enumerable.Empty<string>());
+
+    private TileList.Source TriggerList()
+    {
+        string[] mine = { _duckTrigger };
+        void Pick(string app)
+        {
+            _duckTrigger = app;
+            _duckTargets.RemoveAll(a => a.Equals(app, StringComparison.OrdinalIgnoreCase));
+            CloseSmartList();
+            OnSmartMixChanged();
+        }
+        List<GridPicker.Choice> Tiles()
+        {
+            const string voice = "Voice apps";
+            var apps = ListSmartApps(mine).Tiles(mine, ticks: false, Pick);
+            bool IsVoice(GridPicker.Choice t) => t.Category != AppTiles.Playing && CommonVoiceApps.Contains(t.Keywords);
+            var voiceApps = CommonVoiceApps.Where(a => apps.All(t => t.Keywords != a || IsVoice(t)))
+                .Select(a => apps.Find(t => t.Keywords == a) is { } known ? known with { Category = voice }
+                    : AppTiles.Tile(a, voice, "Works when it's opened", on: false, ticks: false, Pick));
+            var tiles = apps.Where(t => t.Category == AppTiles.Playing).Concat(voiceApps).Concat(apps.Where(t => t.Category != AppTiles.Playing && !IsVoice(t))).ToList();
+            tiles.Add(AppTiles.Other(() => Window.GetWindow(this), () => mine, Pick));
+            if (_duckTrigger.Length > 0)
+                tiles.Add(new GridPicker.Choice("No app", "Ducking does nothing until you choose one", "none remove clear", AppTiles.Closed, MaterialIconKind.Cancel, null, null, AppTiles.Color, false, () => Pick("")));
+            return tiles;
+        }
+        return new TileList.Source(() => "Which app makes the others quieter?", Tiles, text => AppTiles.Typed(text, Tiles(), Pick), Close: "Cancel");
+    }
+
+    private TileList.Source TargetsList()
+    {
+        void Changed()
+        {
+            ShowDucking();
+            OnSmartMixChanged();
+        }
+        void Toggle(string app)
+        {
+            if (app.Equals(_duckTrigger, StringComparison.OrdinalIgnoreCase)) return;
+            if (_duckTargets.RemoveAll(a => a.Equals(app, StringComparison.OrdinalIgnoreCase)) == 0) _duckTargets.Add(app);
+            Changed();
+        }
+        List<GridPicker.Choice> Tiles()
+        {
+            var tiles = ListSmartApps(_duckTargets).Tiles(_duckTargets, ticks: true, Toggle).Where(t => !t.Keywords!.Equals(_duckTrigger, StringComparison.OrdinalIgnoreCase)).ToList();
+            tiles.Insert(0, new GridPicker.Choice("All other apps", "Everything that's playing", "all every", AppTiles.Playing, MaterialIconKind.Apps, null, null, SmartDuckColor, _duckTargets.Count == 0, () =>
+            {
+                _duckTargets.Clear();
+                Changed();
+            }));
+            tiles.Add(AppTiles.Other(() => Window.GetWindow(this), () => _duckTargets.Append(_duckTrigger), Toggle));
+            return tiles;
+        }
+        return new TileList.Source(() => "Which apps should get quieter?", Tiles, text => AppTiles.Typed(text, Tiles(), Toggle));
+    }
+
+    private TileList.Source RuleAppList(AutoSwitchRule? rule)
+    {
+        string[] mine = rule == null ? Array.Empty<string>() : new[] { rule.ProcessName };
+        var taken = _autoSwitchRules.Where(r => r != rule).Select(r => r.ProcessName).ToList();
+        void Pick(string app)
+        {
+            if (rule != null)
+            {
+                rule.ProcessName = app;
+                CloseSmartList();
+            }
+            else
+            {
+                var added = new AutoSwitchRule { ProcessName = app };
+                _autoSwitchRules.Add(added);
+                OpenSmartList(SmartPart.RuleProfile, added); // a rule needs both
+            }
+            OnSmartMixChanged();
+        }
+        List<GridPicker.Choice> Tiles() => ListSmartApps(mine).Tiles(mine, ticks: false, Pick)
+            .Where(t => !taken.Contains(t.Keywords!, StringComparer.OrdinalIgnoreCase))
+            .Append(AppTiles.Other(() => Window.GetWindow(this), () => taken, Pick)).ToList();
+        return new TileList.Source(() => rule == null ? "Which app should switch the profile?" : "Which app is this rule for?", Tiles, text => AppTiles.Typed(text, Tiles(), Pick), Close: "Cancel");
+    }
+
+    private TileList.Source ProfileList(AutoSwitchRule rule) => new(
+        () => $"Which profile goes with {AppPathPicker.NameFor(rule.ProcessName)}?",
+        () => (_config?.Profiles ?? new List<string>()).Select(name =>
+        {
+            var item = ProfileItem(name, name == _config!.ActiveProfile ? "In use now" : "Profile");
+            return new GridPicker.Choice(name, item.Description, name, "Profiles", item.Kind, null, null, item.Color, name == rule.ProfileName, () =>
+            {
+                rule.ProfileName = name;
+                CloseSmartList();
+                OnSmartMixChanged();
+            });
+        }).ToList(), SearchHint: "Search profiles", Close: "Cancel");
 
     // ── Helpers ────────────────────────────────────────────────────────
 
-    private List<string> SafeRunningApps()
-    {
-        try { return _mixer?.GetRunningAudioApps() ?? new List<string>(); }
-        catch { return new List<string>(); }
-    }
-
-    private bool IsAppRunning(string app) =>
-        SafeRunningApps().Any(a => a.Equals(app, StringComparison.OrdinalIgnoreCase));
-
-    private static AppChooser.Choice MakeChoice(string app, string description) =>
-        new(app, FormatTargetName(app), description, GetAppIcon(app));
-
-    private static FrameworkElement SmartAppTile(string app)
-    {
-        var accent = ThemeManager.Accent;
-        var tile = UiKit.IconTile(accent, MaterialIconKind.Application, 28);
-        var bmp = GetAppIcon(app);
-        if (bmp != null) tile.Child = new Image { Source = bmp, Width = 16, Height = 16 };
-        return tile;
-    }
-
-    private static FrameworkElement SubLabel(string text, string? count, out TextBlock countText)
-    {
-        var sp = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(2, 0, 0, 6) };
-        var tb = new TextBlock { Text = text, FontSize = 12, FontWeight = FontWeights.SemiBold };
-        tb.SetResourceReference(TextBlock.ForegroundProperty, "TextSecBrush");
-        sp.Children.Add(tb);
-        countText = new TextBlock { Text = count ?? "", FontSize = 11, Margin = new Thickness(8, 0, 0, 0) };
-        countText.SetResourceReference(TextBlock.ForegroundProperty, "TextDimBrush");
-        sp.Children.Add(countText);
-        return sp;
-    }
-
     private FrameworkElement SliderRow(string caption, string tooltip, double min, double max, double step, double initial,
-        Func<double, string> format, out StyledSlider slider, out TextBlock valueLabel)
+        Func<double, string> format, out StyledSlider slider)
     {
-        var grid = new Grid { Margin = new Thickness(2, 0, 0, 2), ToolTip = tooltip };
+        var grid = new Grid { Margin = new Thickness(4, 0, 2, 2), ToolTip = tooltip };
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(78) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(64) });
@@ -428,7 +419,7 @@ public partial class MixerView
         {
             Minimum = min, Maximum = max, Value = initial, Step = step,
             ShowLabel = false, Height = 26, AccentColor = ThemeManager.Accent,
-            VerticalAlignment = VerticalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center, Cursor = Cursors.Hand,
         };
         Grid.SetColumn(s, 1);
         grid.Children.Add(s);
@@ -445,60 +436,25 @@ public partial class MixerView
         s.ValueChanged += (_, _) =>
         {
             lbl.Text = format(s.Value);
-            OnSmartMixChanged(s, EventArgs.Empty);
+            ShowDuckCurve();
+            OnSmartMixChanged();
         };
-        _smartAccentRepaints.Add(() => s.AccentColor = ThemeManager.Accent);
         slider = s;
-        valueLabel = lbl;
         return grid;
-    }
-
-    private Border MakeSmartSwitch(Action<bool> onChanged, out Action<bool> setState, string? tooltip = null)
-    {
-        bool on = false;
-        var knob = new System.Windows.Shapes.Ellipse
-        {
-            Width = 14, Height = 14,
-            HorizontalAlignment = HorizontalAlignment.Left,
-            VerticalAlignment = VerticalAlignment.Center,
-        };
-        var track = new Border
-        {
-            Width = 38, Height = 22,
-            CornerRadius = new CornerRadius(11),
-            BorderThickness = new Thickness(1),
-            Padding = new Thickness(3),
-            Cursor = Cursors.Hand,
-            Child = knob,
-            ToolTip = tooltip,
-            VerticalAlignment = VerticalAlignment.Center,
-        };
-        void Paint()
-        {
-            var a = ThemeManager.Accent;
-            if (on)
-            {
-                track.Background = new SolidColorBrush(Color.FromArgb(0x55, a.R, a.G, a.B));
-                track.BorderBrush = new SolidColorBrush(a);
-                knob.Fill = new SolidColorBrush(a);
-            }
-            else
-            {
-                track.SetResourceReference(Border.BackgroundProperty, "InputBgBrush");
-                track.SetResourceReference(Border.BorderBrushProperty, "InputBorderBrush");
-                knob.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, "TextDimBrush");
-            }
-            knob.Margin = new Thickness(on ? 16 : 0, 0, 0, 0);
-        }
-        track.MouseLeftButtonUp += (_, e) => { e.Handled = true; on = !on; Paint(); onChanged(on); };
-        setState = v => { on = v; Paint(); };
-        _smartAccentRepaints.Add(Paint);
-        Paint();
-        return track;
     }
 
     private void RefreshSmartMixAccent()
     {
-        foreach (var a in _smartAccentRepaints) a();
+        foreach (var slider in new[] { _duckAmountSlider, _duckFadeOutSlider, _duckFadeInSlider })
+            if (slider != null) slider.AccentColor = ThemeManager.Accent;
+        // A switch only paints itself when it changes
+        foreach (var (set, on) in new[] { (_setDuckSwitch, _duckEnabled), (_setAutoSwitch, _autoSwitchEnabled), (_setRevertSwitch, _autoSwitchRevert) })
+        {
+            set?.Invoke(!on);
+            set?.Invoke(on);
+        }
+        ShowDucking();
+        ShowRules();
+        if (_smartPart != SmartPart.None) _smartList.Refresh();
     }
 }

@@ -31,10 +31,10 @@
             <!-- What the selected knob controls, for both devices -->
             <controls:TargetGallery x:Name="Targets" Margin="0,10,0,0" />
 
-            <!-- ── SMART MIX (built in MixerView.SmartMix.cs) ─────────── -->
+            <!-- ── Smart mix (built in MixerView.SmartMix.cs) ─────────── -->
             <StackPanel x:Name="SmartMixContent" Margin="0,24,0,0" />
 
-            <!-- ── AUDIO SESSIONS (built in MixerView.Sessions.cs) ────── -->
+            <!-- ── Audio sessions (built in MixerView.Sessions.cs) ────── -->
             <StackPanel x:Name="AudioSessionsContent" Margin="0,12,0,0" />
 
         </StackPanel>
