@@ -31,14 +31,31 @@ public partial class MixerView
             _tuCards.Children.Add(_tuKnobs[i].Card);
 
             var column = _tuDevice.Columns[i];
-            column.KeyIcon.Visibility = Visibility.Collapsed; // buttons have their own page
             _tuStage.Hook(i, column.KnobHit);
-            _tuStage.Hook(i, column.KeyHit);
+            int button = i;
+            column.KeyHit.MouseEnter += (_, _) => _tuDevice.PaintKey(button, false, true);
+            column.KeyHit.MouseLeave += (_, _) => _tuDevice.PaintKey(button, false, false);
+            column.KeyHit.MouseLeftButtonUp += (_, e) => { e.Handled = true; OnEditButton?.Invoke(button); };
         }
         _tuDevice.WireFromKnobs();
         host.Children.Add(new Viewbox { Child = _tuDevice, Stretch = Stretch.Uniform });
         host.Children.Add(_tuCards);
         ShowKnobStage(_tuStage, _tuKnobs, host);
+        IsVisibleChanged += (_, _) => { if (IsVisible) RefreshTuButtons(); }; // may have changed on the Buttons page
+    }
+
+    /// <summary>A button on the Turn Up drawing was clicked.</summary>
+    public Action<int>? OnEditButton { get; set; }
+
+    /// <summary>What each button does, as on the Buttons page.</summary>
+    private void RefreshTuButtons()
+    {
+        for (int i = 0; i < 5; i++)
+        {
+            var button = _config?.Buttons.FirstOrDefault(b => b.Idx == i);
+            _tuDevice.SetKeyIcon(i, ButtonsView.BlueprintActionIcon(button?.Action));
+            _tuDevice.Columns[i].KeyHit.ToolTip = BindingsView.ButtonTip(button);
+        }
     }
 
     /// <summary>The knob's fields: the target picker for its card, the rest for the panel.</summary>
@@ -99,6 +116,7 @@ public partial class MixerView
     private void RefreshTurnUpKnobs()
     {
         _tuDevice.Config = _config;
+        RefreshTuButtons();
         _tuStage.PanelTag.Text = $"Knob {_tuStage.Selected + 1}";
         for (int i = 0; i < 5; i++)
         {

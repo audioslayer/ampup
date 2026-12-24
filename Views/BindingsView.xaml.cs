@@ -67,6 +67,9 @@ public class BindingsView : UserControl
     private readonly TurnUpDeviceDrawing _device = new();
     private readonly Viewbox _deviceBox;
 
+    /// <summary>A button on the Turn Up drawing was clicked.</summary>
+    public Action<int>? OnEditButton { get; set; }
+
     public BindingsView()
     {
         _root = new StackPanel { Margin = new Thickness(0, 0, 0, 24) };
@@ -77,7 +80,7 @@ public class BindingsView : UserControl
             int button = i;
             var column = _device.Columns[i];
             column.KnobHit.MouseLeftButtonUp += (_, _) => _onNavigateToMixer?.Invoke(_config?.ActiveProfile ?? "Default");
-            column.KeyHit.MouseLeftButtonUp += (_, _) => _onNavigateToButtons?.Invoke(_config?.ActiveProfile ?? "Default");
+            column.KeyHit.MouseLeftButtonUp += (_, _) => OnEditButton?.Invoke(button);
             column.KeyHit.MouseEnter += (_, _) => _device.PaintKey(button, false, true);
             column.KeyHit.MouseLeave += (_, _) => _device.PaintKey(button, false, false);
         }
@@ -570,7 +573,7 @@ public class BindingsView : UserControl
             var knob = _config!.Knobs.FirstOrDefault(k => k.Idx == i);
             var button = _config.Buttons.FirstOrDefault(b => b.Idx == i);
             string label = string.IsNullOrEmpty(knob?.Label) || knob.Label == "None" ? $"Knob {i + 1}" : knob.Label;
-            _device.SetKeyIcon(i, IsSet(button?.Action) && ActionPicker.ActionMeta.TryGetValue(button!.Action, out var meta) ? meta.Kind : null);
+            _device.SetKeyIcon(i, ButtonsView.BlueprintActionIcon(button?.Action));
             _device.PaintKey(i, false, false);
             _device.Columns[i].KnobHit.ToolTip = $"{label}: {(knob == null ? "not set" : FormatTarget(knob))}\nClick to edit in Mixer";
             _device.Columns[i].KeyHit.ToolTip = ButtonTip(button);
@@ -592,7 +595,7 @@ public class BindingsView : UserControl
         return BuildDeviceCard("turnup", "Turn Up", () => _turnUpConnected, stack);
     }
 
-    private static string ButtonTip(ButtonConfig? b)
+    internal static string ButtonTip(ButtonConfig? b)
     {
         var lines = new List<string>();
         if (IsSet(b?.Action)) lines.Add("Tap: " + ActionName(b!.Action));

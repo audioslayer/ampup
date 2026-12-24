@@ -842,7 +842,7 @@ public partial class ButtonsView
         icon.Foreground = new SolidColorBrush(BpLine(kind != null ? (byte)0xFF : (byte)0x55));
     }
 
-    private static MaterialIconKind? BlueprintActionIcon(string? action)
+    internal static MaterialIconKind? BlueprintActionIcon(string? action)
     {
         if (string.IsNullOrWhiteSpace(action) || action == "none") return null;
         return ActionPicker.ActionMeta.TryGetValue(action, out var meta) ? meta.Kind : MaterialIconKind.GestureTapButton;

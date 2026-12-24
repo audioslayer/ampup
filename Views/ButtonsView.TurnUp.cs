@@ -1,3 +1,4 @@
+using System.Windows.Threading;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -295,6 +296,14 @@ public partial class ButtonsView
     }
 
     // ── Selection ─────────────────────────────────────────────────────
+
+    /// <summary>Open the settings of a Turn Up button; used by other pages.</summary>
+    public void ShowTurnUpButton(int i)
+    {
+        if (DeviceSelector.SelectedTag is DeviceSurface.StreamController) DeviceSelector.SelectedIndex = 0; // the Turn Up is hidden
+        // Once the page has its size
+        Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () => SelectTuButton(i, V2Gesture.Tap));
+    }
 
     private void SelectTuButton(int i, V2Gesture gesture)
     {

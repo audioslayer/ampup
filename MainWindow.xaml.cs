@@ -88,6 +88,11 @@ public partial class MainWindow : FluentWindow
                 app.PreviewProfileOsd(profileName, iconCfg, profileConfig);
             });
 
+        _mixerView.OnEditButton = _bindingsView.OnEditButton = button =>
+        {
+            NavigateTo(_buttonsView, NavButtons);
+            _buttonsView.ShowTurnUpButton(button);
+        };
         _bindingsView.OnDuplicateProfile = profileName =>
         {
             DuplicateProfile(profileName);
