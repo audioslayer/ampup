@@ -280,7 +280,7 @@ public partial class OsdView
         var name = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
         name.Children.Add(Text("Keyboard volume keys too", 11.5, "TextSecBrush"));
         name.Children.Add(UiKit.HelpTip("Also shows the overlay when the Windows volume is changed without AmpUp: keyboard keys, a headset or another app.\n\n" +
-            "Windows shows its own volume popup for keyboard keys, so you may see both.", "Keyboard volume keys"));
+            "AmpUp then handles the volume keys itself, so the Windows volume popup stays away.", "Keyboard volume keys"));
         var toggle = UiKit.Switch(false, on =>
         {
             if (_config == null) return;

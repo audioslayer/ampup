@@ -1493,6 +1493,7 @@ public partial class App : Application
         ApplyRgbConfig();
         RefreshTurnUpRgbOutput();
         UpdateAudioAnalyzer();
+        UpdateVolumeKeys();
         ApplyStartupSetting();
         if (_ha != null)
         {
@@ -2947,6 +2948,8 @@ public partial class App : Application
     /// </summary>
     private void InitializeHardwareDeferred()
     {
+        UpdateVolumeKeys();
+
         // Corsair — SDK init can stall for a few hundred ms if iCUE is
         // sleeping. Run it on a background thread so we don't block.
         if (_config.Corsair.Enabled)
@@ -5215,6 +5218,17 @@ public partial class App : Application
         catch { }
     }
 
+    private Services.VolumeKeys? _volumeKeys;
+
+    /// <summary>With the overlay on for keyboard keys, AmpUp handles those keys, so Windows shows no popup of its own.</summary>
+    private void UpdateVolumeKeys()
+    {
+        bool wanted = _config.Osd.ShowVolume && _config.Osd.ShowVolumeFromKeyboard && !_isShuttingDown;
+        if (wanted == (_volumeKeys != null)) return;
+        _volumeKeys?.Dispose();
+        _volumeKeys = wanted ? new Services.VolumeKeys(ShowOutsideVolumeOsd) : null;
+    }
+
     /// <summary>The Windows volume was changed by keyboard keys, a headset or another app.</summary>
     private void ShowOutsideVolumeOsd(float volume, bool muted)
     {
@@ -6168,6 +6182,7 @@ public partial class App : Application
         _duckingEngine?.Dispose();
         _osdOverlay?.Close();
         _radialWheel?.Close();
+        _volumeKeys?.Dispose();
         _serial?.Dispose();
         _turnUpInputPump?.Dispose();
         _n3InputPump?.Dispose();
