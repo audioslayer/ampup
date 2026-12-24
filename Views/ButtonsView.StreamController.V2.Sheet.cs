@@ -307,9 +307,10 @@ public partial class ButtonsView
                 Clip = new RectangleGeometry(new Rect(0, 0, size, size), 6, 6), Child = image,
             });
             if (_v2MapThumbs.TryGetValue($"{space}|{slot}", out var known)) image.Source = known.Image;
-            Dispatcher.BeginInvoke(DispatcherPriority.Background, () =>
+            // Settings load before the page is first opened, so wait until the picture can be seen.
+            image.IsVisibleChanged += (_, _) => Dispatcher.BeginInvoke(DispatcherPriority.Background, () =>
             {
-                if (IsVisible && image.IsVisible) image.Source = V2MapThumb(space, slot, key, live: false);
+                if (image.IsVisible) image.Source = V2MapThumb(space, slot, key, live: false);
             });
         }
         return grid;
