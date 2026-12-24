@@ -1096,18 +1096,7 @@ public partial class GroupsView : UserControl
     /// <summary>Add an installed/common app via the shared app picker dialog.</summary>
     private void PickInstalledApp(AppGroupDef group)
     {
-        var picker = new AppPickerDialog { Owner = Window.GetWindow(this) };
-        if (picker.ShowDialog() != true) return;
-        var name = picker.SelectedProcessName;
-        if (string.IsNullOrWhiteSpace(name) && !string.IsNullOrWhiteSpace(picker.SelectedPath))
-        {
-            try { name = System.IO.Path.GetFileNameWithoutExtension(Environment.ExpandEnvironmentVariables(picker.SelectedPath.Trim().Trim('"'))); }
-            catch { name = null; }
-        }
-        if (string.IsNullOrWhiteSpace(name)) return;
-        name = name.Trim();
-        if (name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) name = name[..^4];
-        name = name.ToLowerInvariant();
+        if (AppPickerDialog.PickProcessName(Window.GetWindow(this)) is not { } name) return;
         if (!group.Apps.Contains(name, StringComparer.OrdinalIgnoreCase)) group.Apps.Add(name);
         SaveAppGroups(group);
     }

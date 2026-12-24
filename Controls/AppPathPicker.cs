@@ -53,7 +53,7 @@ public class AppPathPicker : System.Windows.Controls.Border
     private bool _isOpen;
     private DateTime _lastClose = DateTime.MinValue;
 
-    private static readonly HashSet<string> SystemHosts = new(StringComparer.OrdinalIgnoreCase)
+    internal static readonly HashSet<string> SystemHosts = new(StringComparer.OrdinalIgnoreCase)
     {
         "ApplicationFrameHost", "svchost", "TextInputHost", "SystemSettings", "ShellExperienceHost",
         "SearchHost", "SearchApp", "StartMenuExperienceHost", "explorer", "LockApp", "dwm", "csrss",

@@ -144,11 +144,11 @@ public partial class MixerView
             SaveScTargetSelection(idx);
             UpdateScPickerVisibility(idx, target);
             RefreshN3Knobs();
-            if (target == "apps" || _scStage.Open) _scStage.Select(idx); // the apps are chosen in the panel
+            if (_scStage.Open) _scStage.Select(idx);
         };
         _scTargetPickers[idx] = picker;
 
-        _scAppsPanels[idx] = MakeKnobApps(true, idx, out _scAppsListPanels[idx]);
+        _scAppsPanels[idx] = MakeKnobApps(out _scAppsListPanels[idx]);
         ui.Settings.Children.Add(_scAppsPanels[idx]);
 
         // The N3's knobs turn endlessly, so what matters is how much one click changes.
@@ -303,26 +303,13 @@ public partial class MixerView
             RebuildScAppToggles(idx);
     }
 
-    /// <summary>
-    /// Redraws every app-group chip list (Turn Up + SC) from the current config.
-    /// Called when the Groups page edits a knob's Apps list.
-    /// </summary>
-    public void RefreshAppGroups()
-    {
-        if (_config == null || _mixer == null) return;
-        for (int i = 0; i < _appsListPanels.Length; i++)
-            if (_appsListPanels[i] != null) RebuildAppToggles(i);
-        for (int i = 0; i < _scAppsListPanels.Length; i++)
-            if (_scAppsListPanels[i] != null) RebuildScAppToggles(i);
-    }
-
-    /// <summary>SC-side chip rebuild — same logic as the Turn Up path, writes to N3 knobs.</summary>
+    /// <summary>Show an N3 knob's apps in the panel.</summary>
     private void RebuildScAppToggles(int idx)
     {
         if (_config == null || _mixer == null) return;
         var knob = _config.N3.Knobs.FirstOrDefault(k => k.Idx == idx);
         if (knob == null) return;
-        RebuildAppTogglesFor(_scAppsListPanels[idx], knob, () => RebuildScAppToggles(idx));
+        ShowPanelApps(_scAppsListPanels[idx], n3: true, idx, knob);
     }
 
     private void LoadStreamControllerMixerConfig(AppConfig config)

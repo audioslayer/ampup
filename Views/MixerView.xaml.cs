@@ -771,6 +771,7 @@ public partial class MixerView : UserControl
             "First app playing audio that isn't on another knob", keywords: "any automatic");
         picker.AddItem("App group", "apps", MaterialIconKind.Apps, clrTeal,
             "Several apps together on one knob", keywords: "apps multiple group");
+        RegisterAppGroupList(picker, includeN3Nav);
         picker.AddItem("Discord", "discord", MaterialIconKind.Headset, Color.FromRgb(0x58, 0x65, 0xF2),
             "Discord voice and app audio", GetAppIcon("discord"));
         picker.AddItem("Spotify", "spotify", MaterialIconKind.Music, Color.FromRgb(0x1D, 0xB9, 0x54),
@@ -1007,210 +1008,12 @@ public partial class MixerView : UserControl
 
     // --- App group helpers ---
 
-    /// <summary>
-    /// Rebuild the app toggle list. Shows all running audio apps with on/off toggles.
-    /// Toggled ON = part of the group, OFF = not.
-    /// </summary>
     private void RebuildAppToggles(int idx)
     {
         if (_config == null || _mixer == null) return;
         var knob = _config.Knobs.FirstOrDefault(k => k.Idx == idx);
         if (knob == null) return;
-        RebuildAppTogglesFor(_appsListPanels[idx], knob, () => RebuildAppToggles(idx));
-        if (_configLoaded) RefreshKnobStages();
-    }
-
-    /// <summary>
-    /// Shared chip-list renderer used by both the Turn Up mixer and the
-    /// Stream Controller mixer. Writes directly to <paramref name="knob"/>.Apps
-    /// and calls <paramref name="rebuildCallback"/> so the caller can
-    /// re-render after a toggle.
-    /// </summary>
-    internal void RebuildAppTogglesFor(WrapPanel panel, KnobConfig knob, Action rebuildCallback)
-    {
-        // "Icon stack" style (user's pick): overlapping app icons + "Spotify + 2 more" + Edit.
-        // Membership is edited through a glass menu instead of clicking toggle chips.
-        panel.Children.Clear();
-        if (_config == null || _mixer == null) return;
-
-        // A linked knob always shows (and uses) its group's current list.
-        var linked = AppGroupSync.Find(_config, knob.AppGroup);
-        if (linked != null && knob.Target == "apps") knob.Apps = new List<string>(linked.Apps);
-
-        var runningApps = _mixer.GetRunningAudioApps();
-        var members = knob.Apps.ToList();
-
-        // Which shared group this knob uses — click to switch, create or rename.
-        var host = new StackPanel();
-        panel.Children.Add(host);
-        host.Children.Add(BuildAppGroupChooser(knob));
-        if (string.IsNullOrWhiteSpace(knob.AppGroup) && members.Count == 0)
-            return; // nothing to show until a group is picked or created
-
-        var row = new Grid { Margin = new Thickness(0, 2, 0, 4), Cursor = System.Windows.Input.Cursors.Hand, Background = Brushes.Transparent };
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-
-        const int maxIcons = 5;
-        var stack = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-        for (int i = 0; i < Math.Min(members.Count, maxIcons); i++)
-        {
-            var app = members[i];
-            bool running = runningApps.Contains(app, StringComparer.OrdinalIgnoreCase);
-            stack.Children.Add(StackIcon(app, running, i == 0));
-        }
-        if (members.Count > maxIcons)
-        {
-            var more = new Border
-            {
-                Width = 30, Height = 30, CornerRadius = new CornerRadius(9), BorderThickness = new Thickness(2),
-                Margin = new Thickness(-8, 0, 0, 0),
-                Child = new TextBlock
-                {
-                    Text = $"+{members.Count - maxIcons}", FontSize = 10.5, FontWeight = FontWeights.Bold,
-                    HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
-                },
-            };
-            more.SetResourceReference(Border.BackgroundProperty, "InputBgBrush");
-            more.SetResourceReference(Border.BorderBrushProperty, "CardBgBrush");
-            ((TextBlock)more.Child).SetResourceReference(TextBlock.ForegroundProperty, "TextSecBrush");
-            stack.Children.Add(more);
-        }
-        if (members.Count > 0) row.Children.Add(stack);
-
-        var names = new TextBlock
-        {
-            FontSize = 12, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis,
-            Margin = new Thickness(members.Count > 0 ? 10 : 0, 0, 8, 0),
-        };
-        names.SetResourceReference(TextBlock.ForegroundProperty, "TextDimBrush");
-        if (members.Count == 0)
-            names.Text = "No apps yet — click Edit to add some";
-        else
-        {
-            var first = new System.Windows.Documents.Run(FormatTargetName(members[0])) { FontWeight = FontWeights.SemiBold };
-            first.SetResourceReference(System.Windows.Documents.TextElement.ForegroundProperty, "TextPrimaryBrush");
-            names.Inlines.Add(first);
-            if (members.Count > 1) names.Inlines.Add(new System.Windows.Documents.Run($" + {members.Count - 1} more"));
-        }
-        names.ToolTip = members.Count > 0 ? string.Join(", ", members.Select(FormatTargetName)) : null;
-        Grid.SetColumn(names, 1);
-        row.Children.Add(names);
-
-        var edit = new TextBlock
-        {
-            Text = "Edit", FontSize = 12, FontWeight = FontWeights.Bold, VerticalAlignment = VerticalAlignment.Center,
-            Foreground = new SolidColorBrush(ThemeManager.Accent),
-        };
-        Grid.SetColumn(edit, 2);
-        row.Children.Add(edit);
-
-        row.MouseLeftButtonUp += (_, e) =>
-        {
-            if (_loading) return;
-            ShowAppGroupMenu(row, knob, runningApps, rebuildCallback);
-            e.Handled = true;
-        };
-        host.Children.Add(row);
-    }
-
-    /// <summary>
-    /// Pill showing the knob's shared app group ("Music · used by 2"). Click for a menu
-    /// of every group, plus New group and Rename.
-    /// </summary>
-    private FrameworkElement BuildAppGroupChooser(KnobConfig knob)
-    {
-        var group = AppGroupSync.Find(_config!, knob.AppGroup);
-        int users = group != null ? AppGroupSync.Users(_config!, group).Count() : 0;
-
-        var icon = new Material.Icons.WPF.MaterialIcon { Kind = Material.Icons.MaterialIconKind.Apps, Width = 14, Height = 14, Margin = new Thickness(0, 0, 7, 0), VerticalAlignment = VerticalAlignment.Center };
-        var name = new TextBlock
-        {
-            Text = group?.Name ?? (_config!.AppGroups.Count > 0 ? "Choose an app group" : "Create an app group"),
-            FontSize = 12.5, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center,
-            TextTrimming = TextTrimming.CharacterEllipsis,
-        };
-        var shared = new TextBlock
-        {
-            Text = users > 1 ? $"  ·  shared by {users}" : "",
-            FontSize = 12, VerticalAlignment = VerticalAlignment.Center,
-        };
-        shared.SetResourceReference(TextBlock.ForegroundProperty, "TextDimBrush");
-        var chev = new Material.Icons.WPF.MaterialIcon { Kind = Material.Icons.MaterialIconKind.ChevronDown, Width = 15, Height = 15, Margin = new Thickness(6, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
-        chev.SetResourceReference(Control.ForegroundProperty, "TextDimBrush");
-
-        var sp = new StackPanel { Orientation = Orientation.Horizontal };
-        sp.Children.Add(icon);
-        sp.Children.Add(name);
-        sp.Children.Add(shared);
-        sp.Children.Add(chev);
-
-        var pill = new Border
-        {
-            CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(0), // fill only (inside a card)
-            Padding = new Thickness(9, 5, 8, 5), Margin = new Thickness(0, 0, 0, 8),
-            HorizontalAlignment = HorizontalAlignment.Left, Cursor = System.Windows.Input.Cursors.Hand,
-            ToolTip = "Pick which app group this knob controls, or make a new one",
-            Child = sp,
-        };
-        void Paint(bool hover)
-        {
-            var a = ThemeManager.Accent;
-            pill.Background = new SolidColorBrush(ThemeManager.WithAlpha(a, (byte)(hover ? 0x26 : (group != null ? 0x14 : 0x0A))));
-            pill.BorderBrush = new SolidColorBrush(ThemeManager.WithAlpha(a, (byte)(hover ? 0xAA : 0x55)));
-            icon.Foreground = new SolidColorBrush(a);
-            name.Foreground = group != null ? (Brush)FindBrush("TextPrimaryBrush") : new SolidColorBrush(a);
-        }
-        Paint(false);
-        pill.MouseEnter += (_, _) => Paint(true);
-        pill.MouseLeave += (_, _) => Paint(false);
-        pill.MouseLeftButtonUp += (_, e) => { e.Handled = true; if (!_loading) ShowAppGroupChooserMenu(pill, knob); };
-        return pill;
-    }
-
-    private void ShowAppGroupChooserMenu(FrameworkElement anchor, KnobConfig knob)
-    {
-        if (_config == null) return;
-        var items = new List<GlassMenuItem>();
-        foreach (var g in _config.AppGroups.OrderBy(g => g.Name, StringComparer.OrdinalIgnoreCase))
-        {
-            var group = g;
-            string label = $"{g.Name}  ·  {g.Apps.Count} app{(g.Apps.Count == 1 ? "" : "s")}";
-            items.Add(new GlassMenuItem(label, Material.Icons.MaterialIconKind.Apps, () =>
-            {
-                AppGroupSync.Assign(_config, knob, group);
-                AppGroupsEdited();
-            }, IsChecked: knob.AppGroup.Equals(g.Name, StringComparison.OrdinalIgnoreCase)));
-        }
-        if (items.Count > 0) items.Add(GlassMenuItem.Sep);
-        items.Add(new GlassMenuItem("New app group…", Material.Icons.MaterialIconKind.Plus, () =>
-        {
-            var name = GlassDialog.Prompt("Name for the new app group:", "New app group", Window.GetWindow(this),
-                string.IsNullOrWhiteSpace(knob.Label) ? "" : knob.Label);
-            if (string.IsNullOrWhiteSpace(name)) return;
-            AppGroupSync.Assign(_config, knob, AppGroupSync.Create(_config, name));
-            AppGroupsEdited();
-        }));
-        var current = AppGroupSync.Find(_config, knob.AppGroup);
-        if (current != null)
-        {
-            items.Add(new GlassMenuItem($"Rename \"{current.Name}\"…", Material.Icons.MaterialIconKind.PencilOutline, () =>
-            {
-                var name = GlassDialog.Prompt("New name for this app group:", "Rename app group", Window.GetWindow(this), current.Name);
-                if (string.IsNullOrWhiteSpace(name)) return;
-                AppGroupSync.Rename(_config, current, name);
-                AppGroupsEdited();
-            }));
-        }
-        GlassContextMenuHost.Show(anchor, items);
-    }
-
-    /// <summary>A shared app group changed: save and redraw every app-group panel (other knobs may share it).</summary>
-    private void AppGroupsEdited()
-    {
-        QueueSave();
-        RefreshAppGroups();
+        ShowPanelApps(_appsListPanels[idx], n3: false, idx, knob);
     }
 
     private FrameworkElement StackIcon(string app, bool running, bool first)
@@ -1242,45 +1045,6 @@ public partial class MixerView : UserControl
         tile.MouseEnter += (_, _) => { ((TranslateTransform)tile.RenderTransform).Y = -3; Panel.SetZIndex(tile, 2); };
         tile.MouseLeave += (_, _) => { ((TranslateTransform)tile.RenderTransform).Y = 0; Panel.SetZIndex(tile, 0); };
         return tile;
-    }
-
-    private void ShowAppGroupMenu(FrameworkElement anchor, KnobConfig knob, IReadOnlyCollection<string> runningApps, Action rebuildCallback)
-    {
-        void Changed()
-        {
-            // Write the edit back to the shared group so every linked knob follows.
-            if (_config != null) AppGroupSync.CommitFromKnob(_config, knob);
-            QueueSave();
-            RefreshAppGroups();
-        }
-        var items = new List<GlassMenuItem>();
-        foreach (var app in knob.Apps.ToList())
-        {
-            var a = app;
-            items.Add(new GlassMenuItem(FormatTargetName(a) + (runningApps.Contains(a, StringComparer.OrdinalIgnoreCase) ? "" : "  (not running)"),
-                null, () => { knob.Apps.RemoveAll(x => x.Equals(a, StringComparison.OrdinalIgnoreCase)); Changed(); }, IsChecked: true));
-        }
-        var others = runningApps.Where(r => !knob.Apps.Contains(r, StringComparer.OrdinalIgnoreCase)).OrderBy(r => r).ToList();
-        if (items.Count > 0 && others.Count > 0) items.Add(GlassMenuItem.Sep);
-        foreach (var app in others)
-        {
-            var a = app;
-            items.Add(new GlassMenuItem(FormatTargetName(a), Material.Icons.MaterialIconKind.Plus, () => { knob.Apps.Add(a); Changed(); }));
-        }
-        if (items.Count > 0) items.Add(GlassMenuItem.Sep);
-        items.Add(new GlassMenuItem("Other app…", Material.Icons.MaterialIconKind.Magnify, () =>
-        {
-            var choices = runningApps
-                .Where(r => !knob.Apps.Contains(r, StringComparer.OrdinalIgnoreCase))
-                .Select(r => new AppChooser.Choice(r, FormatTargetName(r), "Playing audio now", GetAppIcon(r)))
-                .ToList();
-            AppChooser.Show(anchor, choices, picked =>
-            {
-                if (!knob.Apps.Contains(picked, StringComparer.OrdinalIgnoreCase)) knob.Apps.Add(picked);
-                Changed();
-            });
-        }));
-        GlassContextMenuHost.Show(anchor, items);
     }
 
     // --- Save ---
@@ -1424,44 +1188,6 @@ public partial class MixerView : UserControl
             Background = FindBrush("CardBorderBrush"),
             Margin = new Thickness(0, spacing, 0, spacing),
         };
-    }
-
-    /// <summary>Raised by an app group's "Manage" link: (isStreamController, knob idx).</summary>
-    public Action<bool, int>? OnOpenAppGroup { get; set; }
-
-    /// <summary>"APP GROUP" caption with a "Manage ↗" link that opens this group on the Groups page.</summary>
-    private Grid MakeAppGroupHeader(bool streamController, int knobIdx)
-    {
-        var g = new Grid { Margin = new Thickness(0, 4, 0, 3) };
-        g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        var cap = MakeLabel("App group");
-        cap.Margin = new Thickness(0);
-        cap.VerticalAlignment = VerticalAlignment.Center;
-        g.Children.Add(cap);
-
-        var icon = new Material.Icons.WPF.MaterialIcon { Kind = Material.Icons.MaterialIconKind.OpenInNew, Width = 11, Height = 11, Margin = new Thickness(4, 0, 0, 0) };
-        var text = new TextBlock { Text = "Manage", FontSize = 12, FontWeight = FontWeights.SemiBold };
-        var link = new StackPanel
-        {
-            Orientation = Orientation.Horizontal, Cursor = System.Windows.Input.Cursors.Hand,
-            Background = Brushes.Transparent, VerticalAlignment = VerticalAlignment.Center,
-            ToolTip = "Open this app group on the Groups page",
-        };
-        link.Children.Add(text);
-        link.Children.Add(icon);
-        void Paint(bool hover)
-        {
-            text.SetResourceReference(TextBlock.ForegroundProperty, hover ? "AccentBrush" : "TextSecBrush");
-            icon.SetResourceReference(Control.ForegroundProperty, hover ? "AccentBrush" : "TextDimBrush");
-        }
-        Paint(false);
-        link.MouseEnter += (_, _) => Paint(true);
-        link.MouseLeave += (_, _) => Paint(false);
-        link.MouseLeftButtonUp += (_, e) => { e.Handled = true; OnOpenAppGroup?.Invoke(streamController, knobIdx); };
-        Grid.SetColumn(link, 1);
-        g.Children.Add(link);
-        return g;
     }
 
     private TextBlock MakeLabel(string text)

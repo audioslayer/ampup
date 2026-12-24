@@ -267,6 +267,7 @@ public class GridPicker : System.Windows.Controls.Border
     public void ClearItems()
     {
         _childCache.Clear();
+        _customLists.Clear();
         _items.Clear();
         _categories.Clear();
         _subMenuProviders.Clear();
@@ -320,7 +321,23 @@ public class GridPicker : System.Windows.Controls.Border
 
     /// <summary>One thing to pick. <see cref="Opens"/> = it has a list of its own, see <see cref="GetChoices(string)"/>.</summary>
     public sealed record Choice(string Title, string? Description, string? Keywords, string Category, MaterialIconKind? Kind, string? Glyph,
-        ImageSource? Image, Color Color, bool Selected, Action? Pick, string? Opens = null, bool IsCheckbox = false);
+        ImageSource? Image, Color Color, bool Selected, Action? Pick, string? Opens = null, bool IsCheckbox = false, bool StaysOpen = false);
+
+    /// <summary>A list behind a choice that its owner fills and saves, like the apps of a group.</summary>
+    /// <param name="Now">What's chosen, shown on the choice while it's selected.</param>
+    /// <param name="Typed">A choice for text that matches nothing exactly.</param>
+    /// <param name="HeaderState">Changes whenever the header has to be built again.</param>
+    public sealed record CustomList(Func<string> Title, Func<string> Now, Action Opening, Func<List<Choice>> Choices,
+        Func<string, Choice?> Typed, Func<FrameworkElement?> Header, Func<string> HeaderState);
+
+    private readonly Dictionary<string, CustomList> _customLists = new();
+
+    public void RegisterList(string tag, CustomList list) => _customLists[tag] = list;
+
+    public CustomList? GetList(string opens) => _customLists.GetValueOrDefault(opens);
+
+    /// <summary>Choose an item as if it was clicked.</summary>
+    public void Pick(string tag) => WithItem(tag, CommitItem);
 
     /// <summary>Show only the current choice, without a drop-down.</summary>
     public void ShowSelectionOnly()
@@ -345,10 +362,10 @@ public class GridPicker : System.Windows.Controls.Border
                 var e = _items[i];
                 if (e.GroupKey != null) continue; // listed under its group
                 string tag = e.Tag as string ?? "";
-                string? opens = e.HeaderKey != null ? "grp:" + e.HeaderKey : _subMenuProviders.ContainsKey(tag) ? tag : null;
+                string? opens = e.HeaderKey != null ? "grp:" + e.HeaderKey : _subMenuProviders.ContainsKey(tag) || _customLists.ContainsKey(tag) ? tag : null;
                 var member = e.HeaderKey != null && _selectedIndex >= 0 && _items[_selectedIndex].GroupKey == e.HeaderKey ? _items[_selectedIndex] : null;
                 bool selected = i == _selectedIndex || member != null;
-                string? now = member?.Display ?? (selected && opens != null ? _selectedSubItem?.Display ?? _labelOverride : null);
+                string? now = member?.Display ?? (selected && opens != null ? _customLists.TryGetValue(opens, out var own) ? own.Now() : _selectedSubItem?.Display ?? _labelOverride : null);
                 list.Add(new Choice(e.Display, now ?? e.Subtitle, e.Keywords, category, e.Kind, e.Icon, e.Image, e.IconColor ?? AccentColor,
                     selected, opens == null ? () => WithItem(tag, CommitItem) : null, opens));
             }
@@ -375,6 +392,7 @@ public class GridPicker : System.Windows.Controls.Border
     /// <summary>The list behind a choice: devices, entities or the members of a group.</summary>
     public List<Choice> GetChoices(string opens)
     {
+        if (_customLists.TryGetValue(opens, out var own)) return own.Choices();
         if (opens.StartsWith("grp:", StringComparison.Ordinal))
             return _items.Select((e, i) => (e, i)).Where(x => x.e.GroupKey == opens[4..])
                 .Select(x => new Choice(x.e.Display, x.e.Subtitle, x.e.Keywords, "", x.e.Kind, x.e.Icon, x.e.Image, x.e.IconColor ?? AccentColor,

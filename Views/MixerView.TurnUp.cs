@@ -73,11 +73,11 @@ public partial class MixerView
             UpdatePickerVisibility(idx, target);
             RefreshTurnUpKnobs();
             QueueSave();
-            if (target == "apps" || _tuStage.Open) _tuStage.Select(idx); // the apps are chosen in the panel
+            if (_tuStage.Open) _tuStage.Select(idx);
         };
         _targetPickers[idx] = picker;
 
-        _appsPanels[idx] = MakeKnobApps(false, idx, out _appsListPanels[idx]);
+        _appsPanels[idx] = MakeKnobApps(out _appsListPanels[idx]);
         ui.Settings.Children.Add(_appsPanels[idx]);
 
         var curve = new CurvePickerControl

@@ -237,6 +237,28 @@ public class AppPickerDialog : Window
         RenderEntries(_allEntries);
     }
 
+    /// <summary>Process names of well-known apps that play sound and are installed here.</summary>
+    internal static List<string> InstalledSoundApps() => CommonApps
+        .Where(a => a.ProcessName is not ("notepad++" or "Code" or "explorer" or "Taskmgr" or "CalculatorApp")
+            && File.Exists(ExtractExecutablePath(Environment.ExpandEnvironmentVariables(a.Path))))
+        .Select(a => a.ProcessName).ToList();
+
+    /// <summary>Ask for an app. Returns its process name in lower case, without .exe.</summary>
+    internal static string? PickProcessName(Window? owner)
+    {
+        var picker = new AppPickerDialog { Owner = owner };
+        if (picker.ShowDialog() != true) return null;
+        string? name = picker.SelectedProcessName;
+        if (string.IsNullOrWhiteSpace(name) && !string.IsNullOrWhiteSpace(picker.SelectedPath))
+        {
+            try { name = Path.GetFileNameWithoutExtension(Environment.ExpandEnvironmentVariables(picker.SelectedPath.Trim().Trim('"'))); }
+            catch { return null; }
+        }
+        name = name?.Trim().ToLowerInvariant() ?? "";
+        if (name.EndsWith(".exe")) name = name[..^4];
+        return name.Length > 0 ? name : null;
+    }
+
     private static string ExtractExecutablePath(string command)
     {
         if (string.IsNullOrWhiteSpace(command)) return command;

@@ -120,12 +120,11 @@ public partial class MixerView
         return row;
     }
 
-    private StackPanel MakeKnobApps(bool streamController, int idx, out WrapPanel list)
+    private StackPanel MakeKnobApps(out WrapPanel list)
     {
-        var apps = new StackPanel { Visibility = Visibility.Collapsed, Margin = new Thickness(0, 0, 0, 10) };
-        apps.Children.Add(MakeAppGroupHeader(streamController, idx));
-        list = new WrapPanel { Margin = new Thickness(0, 0, 0, 6) };
-        apps.Children.Add(list);
+        list = new WrapPanel();
+        var apps = new StackPanel { Visibility = Visibility.Collapsed };
+        apps.Children.Add(MakeSectionCard("APPS", list));
         return apps;
     }
 

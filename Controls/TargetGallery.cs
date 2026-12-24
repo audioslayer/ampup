@@ -127,6 +127,7 @@ public sealed class TargetGallery : System.Windows.Controls.Border
             _open = null;
             choices = _picker.GetChoices();
         }
+        var own = _open == null ? null : _picker.GetList(_open);
         var categories = _open != null ? new List<string>() : choices.Select(c => c.Category).Distinct().ToList();
         if (_category != All && !categories.Contains(_category) && _open == null) _category = All;
 
@@ -134,17 +135,18 @@ public sealed class TargetGallery : System.Windows.Controls.Border
         if (query.Length > 0)
         {
             // Also find a speaker or light by its own name
-            var all = _open != null ? choices : choices.Concat(choices.Where(c => c.Opens != null).SelectMany(c => _picker.GetChoices(c.Opens!)
+            var all = _open != null ? choices : choices.Concat(choices.Where(c => c.Opens != null && _picker.GetList(c.Opens) == null).SelectMany(c => _picker.GetChoices(c.Opens!)
                 .Where(s => !s.IsCheckbox).Select(s => s with { Description = s.Description ?? c.Title }))).ToList();
             var words = query.Split(' ', StringSplitOptions.RemoveEmptyEntries);
             bool Has(string text) => words.All(w => text.Contains(w, StringComparison.OrdinalIgnoreCase));
             list = all.Where(c => Has($"{c.Title} {c.Description} {c.Keywords} {c.Category}")).OrderBy(c => Has(c.Title) ? 0 : 1).ToList();
+            if (own?.Typed(query) is { } typed) list.Add(typed);
         }
         else list = _open != null || _category == All ? choices : choices.Where(c => c.Category == _category).ToList();
         _first = list.FirstOrDefault();
 
-        string title = parent != null ? $"{parent.Title}: choose {(choices.Any(c => c.IsCheckbox) ? "one or more" : "one")}" : $"What should {_name} control?";
-        string now = string.Join("\n", list.Select(c => $"{c.Title}|{c.Description}|{c.Color}|{c.Selected}").Append($"{title}|{_category}|{query}|{_columns}|{string.Join(",", categories)}"));
+        string title = own != null ? own.Title() : parent != null ? $"{parent.Title}: choose {(choices.Any(c => c.IsCheckbox) ? "one or more" : "one")}" : $"What should {_name} control?";
+        string now = string.Join("\n", list.Select(c => $"{c.Title}|{c.Description}|{c.Color}|{c.Selected}").Append($"{title}|{_category}|{query}|{_columns}|{string.Join(",", categories)}|{own?.HeaderState()}"));
         if (!force && now == _shown) return;
         _shown = now;
 
@@ -154,15 +156,19 @@ public sealed class TargetGallery : System.Windows.Controls.Border
         _tabs.Children.Clear();
         if (_open == null)
             foreach (string category in categories.Prepend(All)) _tabs.Children.Add(BuildTab(category));
+        else if (choices.Any(c => c.IsCheckbox))
+            _tabs.Children.Add(BuildChip("Done", true, () => OpenList(null), "Back to all choices"));
+        _placeholder.Text = own != null ? "Search or type an app name" : "Search apps, devices\u2026";
 
         _results.Children.Clear();
+        if (own != null && query.Length == 0 && own.Header() is { } header) _results.Children.Add(header);
         if (list.Count == 0)
         {
             var none = UiKit.MutedText(query.Length > 0 ? $"Nothing matches \u201C{query}\u201D." : "Nothing found. Check that it's connected and turned on.", 13);
             none.Margin = new Thickness(4, 4, 0, 6);
             _results.Children.Add(none);
         }
-        else if (query.Length > 0 || _open != null) AddTiles(list, query.Length > 0);
+        else if (query.Length > 0 || _open != null && own == null) AddTiles(list, query.Length > 0);
         else
             foreach (var section in list.GroupBy(c => c.Category))
             {
@@ -197,35 +203,43 @@ public sealed class TargetGallery : System.Windows.Controls.Border
             OpenList(choice.Opens);
             return;
         }
-        if (!choice.IsCheckbox) _open = null;
+        if (!choice.IsCheckbox && !choice.StaysOpen) _open = null;
         choice.Pick!();
         if (_search.Text.Length > 0) _search.Text = "";
         Refresh();
     }
 
-    private void OpenList(string? key)
+    /// <summary>Show the list behind a choice, or all choices with null.</summary>
+    public void OpenList(string? key)
     {
         _open = key;
         _picker?.ForgetLists();
+        if (key != null) _picker?.GetList(key)?.Opening();
         _search.Text = "";
         Refresh();
     }
 
-    private FrameworkElement BuildTab(string name)
+    private FrameworkElement BuildTab(string name) => BuildChip(name, name == _category, () =>
     {
-        bool on = name == _category;
+        _category = name;
+        if (_search.Text.Length > 0) _search.Text = "";
+        Refresh();
+    });
+
+    /// <summary>Small round button, tinted when it's the current one.</summary>
+    internal static FrameworkElement BuildChip(string name, bool on, Action onClick, string? tooltip = null)
+    {
         var text = new TextBlock { Text = name, FontSize = 12, FontWeight = on ? FontWeights.SemiBold : FontWeights.Normal };
         text.SetResourceReference(TextBlock.ForegroundProperty, on ? "AccentBrush" : "TextSecBrush");
-        var tab = new System.Windows.Controls.Border { CornerRadius = new CornerRadius(10), Padding = new Thickness(11, 4, 11, 5), Margin = new Thickness(0, 2, 6, 2), Cursor = Cursors.Hand, Child = text };
-        if (on) tab.Background = new SolidColorBrush(ThemeManager.WithAlpha(ThemeManager.Accent, 0x2E));
-        else tab.SetResourceReference(BackgroundProperty, "InputBgBrush");
-        tab.MouseLeftButtonUp += (_, e) =>
+        var chip = new System.Windows.Controls.Border { CornerRadius = new CornerRadius(10), Padding = new Thickness(11, 4, 11, 5), Margin = new Thickness(0, 2, 6, 2), Cursor = Cursors.Hand, Child = text, ToolTip = tooltip };
+        if (on) chip.Background = new SolidColorBrush(ThemeManager.WithAlpha(ThemeManager.Accent, 0x2E));
+        else chip.SetResourceReference(BackgroundProperty, "InputBgBrush");
+        chip.MouseLeftButtonUp += (_, e) =>
         {
             e.Handled = true;
-            _category = name;
-            if (_search.Text.Length > 0) _search.Text = "";
-            Refresh();
+            onClick();
         };
-        return tab;
+        return chip;
     }
+
 }
