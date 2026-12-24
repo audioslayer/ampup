@@ -266,6 +266,7 @@ public class GridPicker : System.Windows.Controls.Border
 
     public void ClearItems()
     {
+        _childCache.Clear();
         _items.Clear();
         _categories.Clear();
         _subMenuProviders.Clear();
@@ -278,13 +279,6 @@ public class GridPicker : System.Windows.Controls.Border
         _selectedSubTags.Clear();
         UpdateTrigger();
         if (_isOpen) RebuildList();
-    }
-
-    public void RefreshOpenSubMenu()
-    {
-        if (!_isOpen) return;
-        _childCache.Clear();
-        RebuildList();
     }
 
     public int SelectedIndex
@@ -317,9 +311,82 @@ public class GridPicker : System.Windows.Controls.Border
             var e = _items[i];
             if (e.Tag is not string tag) continue;
             string category = _categories.LastOrDefault(c => c.ItemIndex <= i).CategoryName ?? "";
-            list.Add(new CatalogItem(tag, e.Display, e.Subtitle, e.Kind ?? ParseKind(e.Icon), e.IconColor ?? AccentColor, category, e.Icon));
+            list.Add(new CatalogItem(tag, e.Display, e.Subtitle, e.Kind ?? ParseKind(e.Icon), e.IconColor ?? AccentColor, category, e.Icon, e.Image));
         }
         return list;
+    }
+
+    // ── Choices shown elsewhere (TargetGallery) ────────────────────
+
+    /// <summary>One thing to pick. <see cref="Opens"/> = it has a list of its own, see <see cref="GetChoices(string)"/>.</summary>
+    public sealed record Choice(string Title, string? Description, string? Keywords, string Category, MaterialIconKind? Kind, string? Glyph,
+        ImageSource? Image, Color Color, bool Selected, Action? Pick, string? Opens = null, bool IsCheckbox = false);
+
+    /// <summary>Show only the current choice, without a drop-down.</summary>
+    public void ShowSelectionOnly()
+    {
+        IsHitTestVisible = false; // clicks go to whatever it sits on
+        _chevron.Visibility = Visibility.Collapsed;
+    }
+
+    /// <summary>Read devices and entities again the next time a list is shown.</summary>
+    public void ForgetLists() => _childCache.Clear();
+
+    /// <summary>Everything at the top level, with what's playing right now.</summary>
+    public List<Choice> GetChoices()
+    {
+        var list = new List<Choice>();
+        for (int c = 0; c < _categories.Count; c++)
+        {
+            string category = _categories[c].CategoryName;
+            int end = c + 1 < _categories.Count ? _categories[c + 1].ItemIndex : _items.Count;
+            for (int i = _categories[c].ItemIndex; i < end; i++)
+            {
+                var e = _items[i];
+                if (e.GroupKey != null) continue; // listed under its group
+                string tag = e.Tag as string ?? "";
+                string? opens = e.HeaderKey != null ? "grp:" + e.HeaderKey : _subMenuProviders.ContainsKey(tag) ? tag : null;
+                var member = e.HeaderKey != null && _selectedIndex >= 0 && _items[_selectedIndex].GroupKey == e.HeaderKey ? _items[_selectedIndex] : null;
+                bool selected = i == _selectedIndex || member != null;
+                string? now = member?.Display ?? (selected && opens != null ? _selectedSubItem?.Display ?? _labelOverride : null);
+                list.Add(new Choice(e.Display, now ?? e.Subtitle, e.Keywords, category, e.Kind, e.Icon, e.Image, e.IconColor ?? AccentColor,
+                    selected, opens == null ? () => WithItem(tag, CommitItem) : null, opens));
+            }
+            if (!_dynamicProviders.TryGetValue(category, out var provider)) continue;
+            List<SubItem> playing;
+            try { playing = provider() ?? new(); } catch { playing = new(); }
+            foreach (var s in playing.DistinctBy(s => s.Tag.ToLowerInvariant()))
+            {
+                if (_items.Any(x => string.Equals(x.Tag as string, s.Tag, StringComparison.OrdinalIgnoreCase))) continue;
+                list.Add(new Choice(s.Display, s.Subtitle, s.Tag, category, s.Kind, s.Icon, s.Image, s.IconColor ?? AccentColor,
+                    false, () => CommitDynamic(category, s)));
+            }
+        }
+        return list;
+    }
+
+    // The list may have been rebuilt since the choice was shown, so look the item up again
+    private void WithItem(string? tag, Action<int> act)
+    {
+        int i = _items.FindIndex(x => x.Tag as string == tag);
+        if (i >= 0) act(i);
+    }
+
+    /// <summary>The list behind a choice: devices, entities or the members of a group.</summary>
+    public List<Choice> GetChoices(string opens)
+    {
+        if (opens.StartsWith("grp:", StringComparison.Ordinal))
+            return _items.Select((e, i) => (e, i)).Where(x => x.e.GroupKey == opens[4..])
+                .Select(x => new Choice(x.e.Display, x.e.Subtitle, x.e.Keywords, "", x.e.Kind, x.e.Icon, x.e.Image, x.e.IconColor ?? AccentColor,
+                    x.i == _selectedIndex, () => WithItem(x.e.Tag as string, CommitItem))).ToList();
+
+        int parent = _items.FindIndex(x => x.Tag as string == opens);
+        if (parent < 0) return new();
+        bool multi = _multiSelectParents.Contains(opens), on = parent == _selectedIndex;
+        return GetChildren(opens).Select(s => new Choice(s.Display, s.Subtitle, s.Tag, "", s.Kind, s.Icon, s.Image,
+            s.IconColor ?? _items[parent].IconColor ?? AccentColor,
+            on && (!multi ? _selectedSubTag == s.Tag : string.IsNullOrEmpty(s.Tag) ? _selectedSubTags.Count == 0 : _selectedSubTags.Contains(s.Tag)),
+            () => WithItem(opens, at => { if (multi) ToggleMulti(at, opens, s); else CommitSub(at, s); }), IsCheckbox: multi)).ToList();
     }
 
     public object? GetTagAt(int index) => index >= 0 && index < _items.Count ? _items[index].Tag : null;
@@ -1025,19 +1092,21 @@ public class GridPicker : System.Windows.Controls.Border
         grid.Children.Add(text);
         row.Child = grid;
 
-        Action activate = () =>
-        {
-            int idx = _items.FindIndex(x => string.Equals(x.Tag as string, s.Tag, StringComparison.OrdinalIgnoreCase));
+        Action activate = () => CommitDynamic(category, s);
+        row.MouseLeftButtonUp += (_, ev) => { activate(); ev.Handled = true; };
+        _navRows.Add((row, activate, null, null));
+        return row;
+    }
+
+    private void CommitDynamic(string category, SubItem s)
+    {
+        int idx = _items.FindIndex(x => string.Equals(x.Tag as string, s.Tag, StringComparison.OrdinalIgnoreCase));
             if (idx < 0)
             {
                 idx = AddItemToCategory(category, s.Display, s.Tag, s.Kind ?? MaterialIconKind.Application,
                     s.IconColor ?? AccentColor, s.Subtitle, s.Image);
             }
-            CommitItem(idx);
-        };
-        row.MouseLeftButtonUp += (_, ev) => { activate(); ev.Handled = true; };
-        _navRows.Add((row, activate, null, null));
-        return row;
+        CommitItem(idx);
     }
 
     // ── Commit ────────────────────────────────────────────────────

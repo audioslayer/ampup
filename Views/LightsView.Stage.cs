@@ -166,12 +166,7 @@ public partial class LightsView
         var card = new Border { CornerRadius = new CornerRadius(16), BorderThickness = new Thickness(1), Margin = new Thickness(0, 10, 0, 0), Child = layout };
         card.SetResourceReference(Border.BackgroundProperty, "CardBgBrush");
         card.SetResourceReference(Border.BorderBrushProperty, "CardBorderBrush");
-        // Picking something isn't a click on the background, so it leaves the panel open.
-        card.MouseLeftButtonUp += (_, e) =>
-        {
-            for (var d = e.OriginalSource as DependencyObject; d != null && d != card; d = d is Visual ? VisualTreeHelper.GetParent(d) : LogicalTreeHelper.GetParent(d))
-                if (d is FrameworkElement { Cursor: not null } or StyledSlider or Control { IsTabStop: true } and not ScrollViewer) { e.Handled = true; return; }
-        };
+        KnobStage.KeepOpenOnPick(card);
         return card;
     }
 

@@ -430,6 +430,8 @@ public partial class MixerView : UserControl
         {
             _loading = false;
         }
+        foreach (var picker in _scTargetPickers) picker?.ForgetLists();
+        RefreshTargets();
     }
 
     private async Task FetchHAEntitiesAsync()
@@ -468,7 +470,8 @@ public partial class MixerView : UserControl
                 }
 
                 foreach (var picker in _targetPickers.Concat(_scTargetPickers).Where(p => p != null))
-                    picker.RefreshOpenSubMenu();
+                    picker.ForgetLists();
+                Targets.Refresh();
             });
         }
         catch (Exception ex)
@@ -1371,6 +1374,7 @@ public partial class MixerView : UserControl
             _targetPickers[i].RefreshAccent();
             _rangeSliders[i].AccentColor = accent;
         }
+        Targets.Refresh(force: true);
         RefreshSmartMixAccent();
         RefreshSessionAccent();
 

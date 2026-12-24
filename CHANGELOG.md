@@ -35,6 +35,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   - Click a knob on the Buttons page or Overview to open its settings here.
 - **N3 Mixer redesigned** the same way: your N3 with its live knobs and Home keys, and a card wired to each knob. Click one for its name, apps, sensitivity and volume range.
   - Click a key or round button to open its settings on the Buttons page. Round buttons show the icon of what they do.
+- **What a knob controls is picked from tiles** below the device in Mixer, like the effects on Lights, with categories and search. Click a knob, then a tile. Speakers, monitors and smart lights open their own list in the same place.
 - **Turn Up / N3 tabs** at the top of Mixer and Buttons when you use both controllers. AmpUp remembers which one you were on, and Overview shows both. This replaces "Show in Mixer, Buttons & Lights" in Settings.
 - Every page is drawn a little smaller, so more fits on screen.
 - Page titles line up on every page, and Settings and On-Screen Display use the full width.

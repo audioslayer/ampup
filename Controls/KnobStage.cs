@@ -108,6 +108,13 @@ public sealed class KnobStage
         view.PreviewKeyDown += (_, e) => { if (e.Key == Key.Escape && Close()) e.Handled = true; };
     }
 
+    /// <summary>For a card below the stage: picking something isn't a click on the background, so the panel stays open.</summary>
+    public static void KeepOpenOnPick(Border card) => card.MouseLeftButtonUp += (_, e) =>
+    {
+        for (var d = e.OriginalSource as DependencyObject; d != null && d != card; d = d is Visual ? VisualTreeHelper.GetParent(d) : LogicalTreeHelper.GetParent(d))
+            if (d is FrameworkElement { Cursor: not null } or StyledSlider or Control { IsTabStop: true } and not ScrollViewer) { e.Handled = true; return; }
+    };
+
     /// <summary>Hovering or clicking a knob on the drawing acts on its card, and the other way around.</summary>
     public void Hook(int idx, UIElement hit)
     {

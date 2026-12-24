@@ -38,14 +38,14 @@ public partial class MixerView
         host.Children.Add(new Viewbox { Child = _tuDevice, Stretch = Stretch.Uniform });
         host.Children.Add(_tuCards);
         ShowKnobStage(_tuStage, _tuKnobs, host);
-        IsVisibleChanged += (_, _) => { if (IsVisible) _tuDevice.ShowButtons(_config); }; // may have changed on the Buttons page
+        IsVisibleChanged += (_, _) => { if (IsVisible) { _tuDevice.ShowButtons(_config); RefreshTargets(); } }; // may have changed on the Buttons page
     }
 
     /// <summary>Open the settings of a Turn Up knob; used by other pages.</summary>
     public void ShowTurnUpKnob(int i)
     {
         // Once the page has its size
-        Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () => _tuStage.Select(i));
+        Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () => SelectKnob(_tuStage, i));
     }
 
     /// <summary>A button on the Turn Up drawing was clicked.</summary>
@@ -71,6 +71,7 @@ public partial class MixerView
             string target = GetSelectedTarget(picker);
             name.Text = NameAfterTargetChange(name.Text, _config?.Knobs.FirstOrDefault(k => k.Idx == idx)?.Target ?? "", target);
             UpdatePickerVisibility(idx, target);
+            RefreshTurnUpKnobs();
             QueueSave();
             if (target == "apps" || _tuStage.Open) _tuStage.Select(idx); // the apps are chosen in the panel
         };
@@ -129,6 +130,7 @@ public partial class MixerView
             SetKnobDetail(ui, KnobApps(GetSelectedTarget(_targetPickers[i]), _config?.Knobs.FirstOrDefault(k => k.Idx == i)), parts);
             _tuStage.Paint(i);
         }
+        RefreshTargets();
     }
 
     /// <summary>Tint a knob's level in its light color.</summary>

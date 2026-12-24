@@ -248,6 +248,7 @@ public partial class MixerView
             SetKnobDetail(ui, KnobApps(target, ScKnob(i)), parts);
             _scStage.Paint(i);
         }
+        RefreshTargets();
         RefreshScKeyPictures();
     }
 
@@ -368,6 +369,7 @@ public partial class MixerView
             : Visibility.Collapsed;
         StreamControllerMixerPanel.Margin = new Thickness(0, surface == DeviceSurface.Both ? 10 : 0, 0, 0);
         foreach (var stage in _knobStages) stage.Close();
+        RefreshTargets();
         RefreshScKeyPictures();
     }
 

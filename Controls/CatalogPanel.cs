@@ -14,7 +14,7 @@ namespace AmpUp.Controls;
 
 /// <summary>One choice in a <see cref="CatalogPanel"/>.</summary>
 public sealed record CatalogItem(string Value, string Title, string? Description, MaterialIconKind? Kind, Color Color,
-    string Category, string? Glyph = null);
+    string Category, string? Glyph = null, ImageSource? Image = null);
 
 /// <summary>A category in the left column of a <see cref="CatalogPanel"/>.</summary>
 public sealed record CatalogCategory(string Name, MaterialIconKind Kind, Color Color);
@@ -217,19 +217,22 @@ public sealed class CatalogPanel : System.Windows.Controls.Border
         var grid = new UniformGrid { Columns = _columns };
         foreach (var item in items)
         {
-            grid.Children.Add(BuildTile(item, enterPicks: first));
+            grid.Children.Add(BuildTile(item, item.Value == _selected, first, () => Chosen?.Invoke(item)));
             first = false;
         }
         _results.Children.Add(grid);
     }
 
-    private FrameworkElement BuildTile(CatalogItem item, bool enterPicks)
+    /// <summary>An icon tile with a name and one-line description.</summary>
+    /// <param name="on">This is the current choice.</param>
+    /// <param name="enterPicks">Outlined, because Enter picks it.</param>
+    /// <param name="mark">Icon at the right end: opens a list, or a checkbox.</param>
+    internal static FrameworkElement BuildTile(CatalogItem item, bool on, bool enterPicks, Action onClick, MaterialIconKind? mark = null)
     {
-        bool on = item.Value == _selected;
         var row = new Grid();
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        var icon = GridPicker.BuildTile(item.Kind, item.Glyph, null, item.Color, 34);
+        var icon = GridPicker.BuildTile(item.Kind, item.Glyph, item.Image, item.Color, 34);
         row.Children.Add(icon);
 
         var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 0, 0) };
@@ -246,6 +249,14 @@ public sealed class CatalogPanel : System.Windows.Controls.Border
         }
         Grid.SetColumn(text, 1);
         row.Children.Add(text);
+        if (mark is { } kind)
+        {
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            var end = UiKit.Icon(kind, 16, on ? "AccentBrush" : "TextDimBrush");
+            end.Margin = new Thickness(6, 0, 0, 0);
+            Grid.SetColumn(end, 2);
+            row.Children.Add(end);
+        }
 
         var tile = new System.Windows.Controls.Border
         {
@@ -258,9 +269,9 @@ public sealed class CatalogPanel : System.Windows.Controls.Border
         void Paint(bool hover)
         {
             if (on) tile.Background = new SolidColorBrush(ThemeManager.WithAlpha(item.Color, 0x24));
-            else tile.SetResourceReference(BackgroundProperty, "InputBgBrush");
+            else tile.SetResourceReference(System.Windows.Controls.Border.BackgroundProperty, "InputBgBrush");
             if (on || hover || enterPicks) tile.BorderBrush = new SolidColorBrush(ThemeManager.WithAlpha(item.Color, on || hover ? (byte)0xCC : (byte)0x66));
-            else tile.SetResourceReference(BorderBrushProperty, "CardBorderBrush");
+            else tile.SetResourceReference(System.Windows.Controls.Border.BorderBrushProperty, "CardBorderBrush");
             icon.Effect = on || hover ? new DropShadowEffect { Color = item.Color, BlurRadius = 18, ShadowDepth = 0, Opacity = 0.75 } : null;
         }
         Paint(false);
@@ -269,7 +280,7 @@ public sealed class CatalogPanel : System.Windows.Controls.Border
         tile.MouseLeftButtonUp += (_, e) =>
         {
             e.Handled = true;
-            Chosen?.Invoke(item);
+            onClick();
         };
         return tile;
     }
