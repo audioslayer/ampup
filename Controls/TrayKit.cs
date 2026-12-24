@@ -26,7 +26,7 @@ internal static class TrayKit
         var dot = new Border { Width = 7, Height = 7, CornerRadius = new CornerRadius(3.5), Margin = new Thickness(10, 1, 5, 0), VerticalAlignment = VerticalAlignment.Center };
         dot.SetResourceReference(Border.BackgroundProperty, connected ? "SuccessGrnBrush" : "TextDimBrush");
         row.Children.Add(dot);
-        row.Children.Add(Text(connected ? "Connected" : "Not connected", 11, "TextSecBrush"));
+        row.Children.Add(Text(connected ? "Connected" : "No device", 11, "TextSecBrush"));
         row.ToolTip = connected ? device == null ? "Connected" : $"Connected: {device}" : "No Turn Up or N3 found";
         return row;
     }

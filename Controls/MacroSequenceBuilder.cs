@@ -428,7 +428,6 @@ public sealed class MacroSequenceBuilder
     /// <summary>Menu under a slot: Record keys here / Pause here (presets + custom ms).</summary>
     private void ShowInsertFlyout(FrameworkElement anchor, int index)
     {
-        var p = PauseColor;
         var popup = new Popup
         {
             PlacementTarget = anchor,
@@ -438,13 +437,19 @@ public sealed class MacroSequenceBuilder
             AllowsTransparency = true,
             PopupAnimation = PopupAnimation.Fade,
         };
+        popup.Child = BuildInsertMenu(index, () => popup.IsOpen = false);
+        popup.IsOpen = true;
+    }
 
+    private Border BuildInsertMenu(int index, Action close)
+    {
+        var p = PauseColor;
         var stack = new StackPanel();
         var root = FlyoutKit.MenuFrame(stack);
         root.Width = 236;
         stack.Children.Add(FlyoutKit.Section(_steps.Count == 0 ? "Insert" : $"Insert at step {index + 1}", first: true));
 
-        stack.Children.Add(FlyoutKit.MenuRow(MaterialIconKind.RecordCircleOutline, "Record keys here", () => { popup.IsOpen = false; RecordAt(index); }));
+        stack.Children.Add(FlyoutKit.MenuRow(MaterialIconKind.RecordCircleOutline, "Record keys here", () => { close(); RecordAt(index); }));
         stack.Children.Add(FlyoutKit.Separator());
 
         // Pause here: presets
@@ -459,7 +464,7 @@ public sealed class MacroSequenceBuilder
         foreach (var ms in PausePresets)
         {
             int value = ms;
-            presets.Children.Add(MakePausePill(FormatDelay(value), () => { popup.IsOpen = false; InsertPause(index, value); }));
+            presets.Children.Add(MakePausePill(FormatDelay(value), () => { close(); InsertPause(index, value); }));
         }
         stack.Children.Add(presets);
 
@@ -481,7 +486,7 @@ public sealed class MacroSequenceBuilder
         msBox.SetResourceReference(TextBox.ForegroundProperty, "TextPrimaryBrush");
         msBox.SetResourceReference(TextBox.BorderBrushProperty, "InputBorderBrush");
         int BoxMs() => int.TryParse(msBox.Text, out int v) ? KeyboardInjector.ClampDelay(v) : 500;
-        void AddCustom() { popup.IsOpen = false; InsertPause(index, BoxMs()); }
+        void AddCustom() { close(); InsertPause(index, BoxMs()); }
         msBox.PreviewTextInput += (_, e) => e.Handled = !e.Text.All(char.IsDigit);
         msBox.PreviewMouseWheel += (_, e) =>
         {
@@ -491,7 +496,7 @@ public sealed class MacroSequenceBuilder
         msBox.PreviewKeyDown += (_, e) =>
         {
             if (e.Key == Key.Enter) { e.Handled = true; AddCustom(); }
-            else if (e.Key == Key.Escape) { e.Handled = true; popup.IsOpen = false; }
+            else if (e.Key == Key.Escape) { e.Handled = true; close(); }
         };
         custom.Children.Add(msBox);
         var msLabel = new TextBlock { Text = "ms", FontSize = 11, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(5, 0, 8, 0) };
@@ -500,8 +505,7 @@ public sealed class MacroSequenceBuilder
         custom.Children.Add(MakePausePill("Add", AddCustom));
         stack.Children.Add(custom);
 
-        popup.Child = root;
-        popup.IsOpen = true;
+        return root;
     }
 
     private static Border MakePausePill(string text, Action onClick)
