@@ -2,7 +2,6 @@ using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
-using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Media.Effects;
@@ -14,14 +13,14 @@ using AmpUp.Services;
 namespace AmpUp.Controls;
 
 /// <summary>
-/// Macro recorder modal (same chrome as <see cref="TextEditDialog"/>): a glowing stage that
+/// Macro recorder modal: a glowing stage that
 /// shows the sequence as a step timeline (<see cref="MacroSequenceBuilder"/>: hover between steps to
 /// insert keys or pauses), Record (appends a step, inserts at the chosen slot, or replaces the selected
 /// one), Cancel / Save. The result uses the sequence format
 /// <see cref="KeyboardInjector.ParseSequence"/> reads (e.g. "ctrl+1 wait:500 2"; one combo = "ctrl+shift+f13").
 /// While recording, Esc stops recording; otherwise Esc cancels and Enter saves.
 /// </summary>
-public sealed class KeyCaptureDialog : Window
+public sealed class KeyCaptureDialog : DialogFrame
 {
     private readonly Border _stage;
     private readonly Border _glow;
@@ -29,8 +28,7 @@ public sealed class KeyCaptureDialog : Window
     private readonly ContentControl _capsHost;
     private readonly TextBlock _status;
     private readonly System.Windows.Shapes.Ellipse _statusDot;
-    private readonly TextBlock _recordLabel;
-    private readonly MaterialIcon _recordIcon;
+    private readonly DialogButton _record;
     private readonly MacroSequenceBuilder _builder;
     private readonly TextBlock _rawText;
 
@@ -55,69 +53,26 @@ public sealed class KeyCaptureDialog : Window
     /// </summary>
     public static string? Capture(DependencyObject anchor, string current, int selected = -1, int insertAt = -1)
     {
-        var dlg = new KeyCaptureDialog(current, selected, insertAt) { Owner = Window.GetWindow(anchor) };
+        var dlg = new KeyCaptureDialog(current, selected, insertAt);
+        dlg.SetOwner(Window.GetWindow(anchor));
         dlg.ShowDialog();
         return dlg._result;
     }
 
     private KeyCaptureDialog(string current, int selected, int insertAt)
+        : base("Record macro", "Record keys, then hover between steps to add more", MaterialIconKind.KeyboardOutline, 540)
     {
         _builder = new MacroSequenceBuilder(30);
         _builder.Load(current);
 
-        Title = "Record macro";
-        Width = 520;
-        SizeToContent = SizeToContent.Height;
-        WindowStartupLocation = WindowStartupLocation.CenterOwner;
-        ResizeMode = ResizeMode.NoResize;
-        WindowStyle = WindowStyle.None; // no AllowsTransparency: layered windows break hit-testing on Win11
-        ShowInTaskbar = false;
-        SetResourceReference(BackgroundProperty, "BgDarkBrush");
-
-        var root = new Border { BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(12) };
-        root.SetResourceReference(Border.BackgroundProperty, "BgDarkBrush");
-        root.SetResourceReference(Border.BorderBrushProperty, "CardBorderBrush");
-        var stack = new StackPanel { Margin = new Thickness(20, 16, 20, 18) };
-        root.Child = stack;
-
-        // Header: icon tile + title / subtitle, help + close on the right (drag to move)
-        var header = new Grid { Margin = new Thickness(0, 0, 0, 16), Background = Brushes.Transparent };
-        header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        header.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        var tile = MacroSequenceBuilder.GlowTile(ThemeManager.Accent, MaterialIconKind.KeyboardOutline, 42);
-        tile.Margin = new Thickness(0, 0, 12, 0);
-        header.Children.Add(tile);
-        var titles = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-        var t = new TextBlock { Text = "Record macro", FontSize = 14, FontWeight = FontWeights.SemiBold };
-        t.SetResourceReference(TextBlock.ForegroundProperty, "TextPrimaryBrush");
-        var st = new TextBlock { Text = "Record keys, then hover between steps to add more or a pause", FontSize = 11, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 0) };
-        st.SetResourceReference(TextBlock.ForegroundProperty, "TextSecBrush");
-        titles.Children.Add(t);
-        titles.Children.Add(st);
-        Grid.SetColumn(titles, 1);
-        header.Children.Add(titles);
         var help = UiKit.HelpTip(
             "Each Record adds one step: hold Ctrl / Shift / Alt / Win, then press the key. Hold several keys together (like T + Y) for a chord. A modifier on its own works too.\n" +
             "Hover between two steps (or at either end) and click + to record keys or drop in a pause (10–60000 ms) right there, so you can build WoW-style macros like Ctrl+1, wait 500ms, 2.\n" +
             "Click a pause to type its length, or use the mouse wheel (Shift = fine, Ctrl = coarse). Drag steps to reorder; the × removes one.\n" +
             "Click a key step to select it: Record replaces it, Del removes it.\nEsc stops recording, Enter saves.",
             "Building a macro");
-        help.Margin = new Thickness(0, 0, 4, 0);
-        help.VerticalAlignment = VerticalAlignment.Top;
-        Grid.SetColumn(help, 2);
-        header.Children.Add(help);
-        var close = UiKit.IconButton(MaterialIconKind.Close, "Cancel (Esc)", _ => Close(), size: 26);
-        close.VerticalAlignment = VerticalAlignment.Top;
-        Grid.SetColumn(close, 3);
-        header.Children.Add(close);
-        header.MouseLeftButtonDown += (_, e) =>
-        {
-            if (e.OriginalSource is not (Grid or TextBlock or StackPanel)) return;
-            try { DragMove(); } catch (InvalidOperationException) { }
-        };
-        stack.Children.Add(header);
+        AddHeaderItem(help);
+        var stack = new StackPanel();
 
         // Stage: glow layer behind (keeps the keycap text crisp) + keycaps + status line
         var a = ThemeManager.Accent;
@@ -165,28 +120,14 @@ public sealed class KeyCaptureDialog : Window
         _rawText.SetResourceReference(TextBlock.ForegroundProperty, "TextDimBrush");
         stack.Children.Add(_rawText);
 
-        // Buttons: [Record] ........ [Cancel] [Save]
-        var buttons = new Grid { Margin = new Thickness(0, 18, 0, 0) };
-        buttons.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        buttons.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        buttons.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        var left = new StackPanel { Orientation = Orientation.Horizontal };
-        _recordIcon = new MaterialIcon { Kind = MaterialIconKind.RecordCircleOutline, Width = 20, Height = 20, Margin = new Thickness(0, 0, 7, 0), VerticalAlignment = VerticalAlignment.Center };
-        _recordLabel = new TextBlock { Text = "Record", FontSize = 12, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
-        var recordBtn = MakeButton(_recordLabel, _recordIcon, primary: false, ToggleRecording);
-        recordBtn.Margin = new Thickness(0);
-        left.Children.Add(recordBtn);
-        buttons.Children.Add(left);
-        var right = new StackPanel { Orientation = Orientation.Horizontal };
-        right.Children.Add(MakeButton(new TextBlock { Text = "Cancel", FontSize = 12, FontWeight = FontWeights.SemiBold }, null, primary: false, Close));
-        right.Children.Add(MakeButton(new TextBlock { Text = "Save", FontSize = 12, FontWeight = FontWeights.SemiBold }, null, primary: true, Save));
-        Grid.SetColumn(right, 2);
-        buttons.Children.Add(right);
-        stack.Children.Add(buttons);
+        SetBody(stack);
 
-        Content = root;
+        _record = new DialogButton("Record", ToggleRecording, MaterialIconKind.RecordCircleOutline) { HorizontalAlignment = HorizontalAlignment.Left };
+        SetFooterLeft(_record);
+        AddButton("Cancel", Cancel);
+        AddButton("Save", Accept, MaterialIconKind.Check, DialogButton.Look.Main);
+
         Focusable = true;
-        PreviewKeyDown += OnKeyDown;
         PreviewKeyUp += OnKeyUp;
         Closed += (_, _) => { StopPulse(); RemoveHook(); };
         Deactivated += (_, _) => { if (_recording) StopRecording(); }; // never keep swallowing keys in the background
@@ -309,7 +250,7 @@ public sealed class KeyCaptureDialog : Window
         else StartRecording();
     }
 
-    private void Save()
+    protected override void Accept()
     {
         // A chord still being recorded is dropped; committed steps are kept.
         _result = _builder.Sequence;
@@ -326,15 +267,15 @@ public sealed class KeyCaptureDialog : Window
                 ? BuildKeycaps(liveMods, 52, pending: true)
                 : MakeHintText("Press your keys…", 18, "TextPrimaryBrush");
             _status.Text = _builder.PendingInsert >= 0
-                ? $"RECORDING INTO STEP {_builder.PendingInsert + 1} · Esc to stop"
+                ? $"Recording into step {_builder.PendingInsert + 1} · Esc to stop"
                 : _builder.Selected >= 0
-                ? $"RECORDING STEP {_builder.Selected + 1} · Esc to stop"
-                : "RECORDING · Esc to stop";
+                ? $"Recording step {_builder.Selected + 1} · Esc to stop"
+                : "Recording · Esc to stop";
             _status.Foreground = new SolidColorBrush(a);
-            _statusDot.Fill = new SolidColorBrush(Color.FromRgb(0xFF, 0x44, 0x44));
+            _statusDot.Fill = Res("DangerRedBrush");
             _stage.BorderBrush = new SolidColorBrush(ThemeManager.WithAlpha(a, 0xCC));
-            _recordLabel.Text = "Stop";
-            _recordIcon.Kind = MaterialIconKind.StopCircleOutline;
+            _record.Label = "Stop";
+            _record.Icon = MaterialIconKind.StopCircleOutline;
             StartPulse();
         }
         else
@@ -344,7 +285,7 @@ public sealed class KeyCaptureDialog : Window
             int sel = _builder.Selected;
             _capsHost.Content = _builder.Chips;
             _status.Text = empty ? "Click Record to capture keys"
-                : sel >= 0 ? $"STEP {sel + 1} SELECTED · Record replaces it"
+                : sel >= 0 ? $"Step {sel + 1} selected · Record replaces it"
                 : "Hover between steps to insert · Enter to save";
             _status.SetResourceReference(TextBlock.ForegroundProperty, empty ? "TextDimBrush" : "TextSecBrush");
             _statusDot.Fill = empty
@@ -353,8 +294,8 @@ public sealed class KeyCaptureDialog : Window
             _stage.BorderBrush = empty
                 ? (Brush)(Application.Current.TryFindResource("InputBorderBrush") ?? Brushes.Gray)
                 : new SolidColorBrush(ThemeManager.WithAlpha(a, 0x55));
-            _recordLabel.Text = sel >= 0 ? "Replace step" : "Record";
-            _recordIcon.Kind = MaterialIconKind.RecordCircleOutline;
+            _record.Label = sel >= 0 ? "Replace step" : "Record";
+            _record.Icon = MaterialIconKind.RecordCircleOutline;
         }
     }
 
@@ -388,7 +329,7 @@ public sealed class KeyCaptureDialog : Window
 
     // ── Keyboard ───────────────────────────────────────────────────
 
-    private void OnKeyDown(object sender, KeyEventArgs e)
+    protected override void OnPreviewKeyDown(KeyEventArgs e)
     {
         var key = e.Key == Key.System ? e.SystemKey : e.Key;
         if (key == Key.ImeProcessed) key = e.ImeProcessedKey;
@@ -396,10 +337,9 @@ public sealed class KeyCaptureDialog : Window
         if (!_recording)
         {
             if (e.OriginalSource is TextBox) return; // inline pause editor handles its own Enter / Esc
-            if (key == Key.Enter) { e.Handled = true; Save(); }
-            else if (key == Key.Delete && e.OriginalSource is not TextBox && _builder.Selected >= 0) { e.Handled = true; _builder.DeleteSelected(); }
-            else if (key == Key.Escape) { e.Handled = true; Close(); }
-            else if (key == Key.System || e.Key == Key.System) e.Handled = true; // keep Alt from opening the system menu
+            if (key == Key.Delete && _builder.Selected >= 0) { e.Handled = true; _builder.DeleteSelected(); }
+            else if (e.Key == Key.System) e.Handled = true; // keep Alt from opening the system menu
+            else base.OnPreviewKeyDown(e);
             return;
         }
 
@@ -685,50 +625,6 @@ public sealed class KeyCaptureDialog : Window
         var tb = new TextBlock { Text = text, FontSize = fontSize, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center };
         tb.SetResourceReference(TextBlock.ForegroundProperty, brushKey);
         return tb;
-    }
-
-    private static Border MakeButton(TextBlock label, MaterialIcon? icon, bool primary, Action onClick)
-    {
-        var a = ThemeManager.Accent;
-        var content = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center };
-        if (icon != null) content.Children.Add(icon);
-        content.Children.Add(label);
-        var b = new Border
-        {
-            MinWidth = 84,
-            Padding = new Thickness(16, 7, 16, 7),
-            Margin = new Thickness(8, 0, 0, 0),
-            CornerRadius = new CornerRadius(8),
-            BorderThickness = new Thickness(1),
-            Cursor = Cursors.Hand,
-            Child = content,
-        };
-        void Paint(bool hover)
-        {
-            if (primary)
-            {
-                // Hover: 15% toward white
-                var bg = hover
-                    ? Color.FromRgb((byte)(a.R + (255 - a.R) * 0.15), (byte)(a.G + (255 - a.G) * 0.15), (byte)(a.B + (255 - a.B) * 0.15))
-                    : a;
-                b.Background = new SolidColorBrush(bg);
-                b.BorderBrush = new SolidColorBrush(bg);
-                label.Foreground = new SolidColorBrush(Color.FromRgb(0x10, 0x10, 0x10));
-                if (icon != null) icon.Foreground = label.Foreground;
-            }
-            else
-            {
-                b.Background = hover ? (Brush)Application.Current.FindResource("InputBgBrush") : Brushes.Transparent;
-                b.BorderBrush = (Brush)Application.Current.FindResource("CardBorderBrush");
-                label.Foreground = (Brush)Application.Current.FindResource("TextPrimaryBrush");
-                if (icon != null) icon.Foreground = label.Foreground;
-            }
-        }
-        b.MouseEnter += (_, _) => Paint(true);
-        b.MouseLeave += (_, _) => Paint(false);
-        b.MouseLeftButtonUp += (_, e) => { e.Handled = true; onClick(); };
-        Paint(false);
-        return b;
     }
 
     // ── Inline recorder for the macro editors ──────────────────────

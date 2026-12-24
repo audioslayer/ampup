@@ -1,6 +1,5 @@
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Shapes;
 using Material.Icons;
@@ -8,13 +7,11 @@ using Material.Icons;
 namespace AmpUp.Controls;
 
 /// <summary>
-/// Small modal for editing one line of text (e.g. a Quick Wheel item's label), styled like the
-/// app's cards: icon tile + title / subtitle header, a text box, an optional live preview, and
-/// Cancel / Save. Enter saves, Esc cancels. Use <see cref="Prompt"/>.
+/// Small modal for editing one line of text (e.g. a Quick Wheel item's label), with an optional
+/// live preview. Use <see cref="Prompt"/>.
 /// </summary>
-public sealed class TextEditDialog : Window
+public sealed class TextEditDialog : DialogFrame
 {
-    private readonly TextBox _box;
     private string? _result;
 
     /// <summary>
@@ -25,150 +22,48 @@ public sealed class TextEditDialog : Window
         MaterialIconKind icon = MaterialIconKind.PencilOutline, Func<string, FrameworkElement>? preview = null,
         int maxLength = 60)
     {
-        var dlg = new TextEditDialog(title, subtitle, initial, icon, preview, maxLength) { Owner = owner };
+        var dlg = new TextEditDialog(title, subtitle, initial, icon, preview, maxLength);
+        dlg.SetOwner(owner);
         dlg.ShowDialog();
         return dlg._result;
     }
 
     private TextEditDialog(string title, string subtitle, string initial, MaterialIconKind icon,
-        Func<string, FrameworkElement>? preview, int maxLength)
+        Func<string, FrameworkElement>? preview, int maxLength) : base(title, subtitle, icon, 440)
     {
-        Title = title;
-        Width = 420;
-        SizeToContent = SizeToContent.Height;
-        WindowStartupLocation = WindowStartupLocation.CenterOwner;
-        ResizeMode = ResizeMode.NoResize;
-        WindowStyle = WindowStyle.None; // no AllowsTransparency: layered windows break hit-testing on Win11
-        ShowInTaskbar = false;
-        SetResourceReference(BackgroundProperty, "BgDarkBrush");
+        var count = Text("", 11, "TextDimBrush");
+        count.Margin = new Thickness(8, 0, 6, 0);
+        count.VerticalAlignment = VerticalAlignment.Center;
+        var field = FirstField = new DialogField("Type the text", text: initial, maxLength: maxLength, end: count);
+        var body = new StackPanel();
+        body.Children.Add(field);
 
-        var root = new Border { BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(12) };
-        root.SetResourceReference(Border.BackgroundProperty, "BgDarkBrush");
-        root.SetResourceReference(Border.BorderBrushProperty, "CardBorderBrush");
-        var stack = new StackPanel { Margin = new Thickness(20, 16, 20, 18) };
-        root.Child = stack;
-
-        // Header: icon tile + title / subtitle, close on the right (drag to move)
-        var header = new Grid { Margin = new Thickness(0, 0, 0, 16), Background = Brushes.Transparent };
-        header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        header.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        var tile = UiKit.IconTile(ThemeManager.Accent, icon, 34);
-        tile.Margin = new Thickness(0, 0, 12, 0);
-        header.Children.Add(tile);
-        var titles = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-        var t = new TextBlock { Text = title, FontSize = 14, FontWeight = FontWeights.SemiBold };
-        t.SetResourceReference(TextBlock.ForegroundProperty, "TextPrimaryBrush");
-        var st = new TextBlock { Text = subtitle, FontSize = 11, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 0) };
-        st.SetResourceReference(TextBlock.ForegroundProperty, "TextSecBrush");
-        titles.Children.Add(t);
-        titles.Children.Add(st);
-        Grid.SetColumn(titles, 1);
-        header.Children.Add(titles);
-        var close = UiKit.IconButton(MaterialIconKind.Close, "Cancel (Esc)", _ => Close(), size: 26);
-        close.VerticalAlignment = VerticalAlignment.Top;
-        Grid.SetColumn(close, 2);
-        header.Children.Add(close);
-        header.MouseLeftButtonDown += (_, e) =>
-        {
-            if (e.OriginalSource is not (Grid or TextBlock or StackPanel)) return;
-            try { DragMove(); } catch (InvalidOperationException) { }
-        };
-        stack.Children.Add(header);
-
-        _box = new TextBox
-        {
-            Text = initial,
-            MaxLength = maxLength,
-            FontSize = 13,
-            MinHeight = 36,
-            VerticalContentAlignment = VerticalAlignment.Center,
-        };
-        stack.Children.Add(_box);
-
-        var count = new TextBlock { FontSize = 10, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 4, 2, 0) };
-        count.SetResourceReference(TextBlock.ForegroundProperty, "TextDimBrush");
-        stack.Children.Add(count);
-
-        ContentControl? previewHost = null;
+        ContentControl? drawing = null;
         if (preview != null)
         {
-            var cap = new TextBlock { Text = "PREVIEW", FontSize = 9.5, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 6, 0, 8) };
-            cap.SetResourceReference(TextBlock.ForegroundProperty, "TextDimBrush");
-            stack.Children.Add(cap);
-            previewHost = new ContentControl { HorizontalAlignment = HorizontalAlignment.Center };
-            stack.Children.Add(previewHost);
+            drawing = new ContentControl { HorizontalAlignment = HorizontalAlignment.Center, Focusable = false };
+            var stage = new Border { Child = drawing, CornerRadius = new CornerRadius(14), BorderThickness = new Thickness(1), Padding = new Thickness(12), Margin = new Thickness(0, 10, 0, 0) };
+            stage.SetResourceReference(Border.BackgroundProperty, "CardBgBrush");
+            stage.SetResourceReference(Border.BorderBrushProperty, "CardBorderBrush");
+            body.Children.Add(stage);
         }
+        SetBody(body);
 
         void Refresh()
         {
-            count.Text = $"{_box.Text.Length} / {maxLength}";
-            if (previewHost != null) previewHost.Content = preview!(_box.Text.Trim());
+            count.Text = $"{field.Value.Length} / {maxLength}";
+            if (drawing != null) drawing.Content = preview!(field.Value.Trim());
         }
-        _box.TextChanged += (_, _) => Refresh();
+        field.Changed += Refresh;
         Refresh();
-
-        // Cancel / Save
-        var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right,
-            Margin = new Thickness(0, 18, 0, 0) };
-        buttons.Children.Add(MakeButton("Cancel", primary: false, Close));
-        buttons.Children.Add(MakeButton("Save", primary: true, Save));
-        stack.Children.Add(buttons);
-
-        Content = root;
-        PreviewKeyDown += (_, e) =>
-        {
-            if (e.Key == Key.Enter) { e.Handled = true; Save(); }
-            else if (e.Key == Key.Escape) { e.Handled = true; Close(); }
-        };
-        Loaded += (_, _) => { _box.Focus(); _box.SelectAll(); };
+        AddButton("Cancel", Cancel);
+        AddButton("Save", Accept, MaterialIconKind.Check, DialogButton.Look.Main);
     }
 
-    private void Save()
+    protected override void Accept()
     {
-        _result = _box.Text.Trim();
+        _result = FirstField!.Value.Trim();
         Close();
-    }
-
-    private static Border MakeButton(string text, bool primary, Action onClick)
-    {
-        var a = ThemeManager.Accent;
-        var label = new TextBlock { Text = text, FontSize = 12, FontWeight = FontWeights.SemiBold };
-        var b = new Border
-        {
-            MinWidth = 84,
-            Padding = new Thickness(16, 7, 16, 7),
-            Margin = new Thickness(8, 0, 0, 0),
-            CornerRadius = new CornerRadius(8),
-            BorderThickness = new Thickness(1),
-            Cursor = Cursors.Hand,
-            Child = label,
-        };
-        label.HorizontalAlignment = HorizontalAlignment.Center;
-        void Paint(bool hover)
-        {
-            if (primary)
-            {
-                // Hover: 15% toward white
-                var bg = hover
-                    ? Color.FromRgb((byte)(a.R + (255 - a.R) * 0.15), (byte)(a.G + (255 - a.G) * 0.15), (byte)(a.B + (255 - a.B) * 0.15))
-                    : a;
-                b.Background = new SolidColorBrush(bg);
-                b.BorderBrush = new SolidColorBrush(bg);
-                label.Foreground = new SolidColorBrush(Color.FromRgb(0x10, 0x10, 0x10));
-            }
-            else
-            {
-                b.Background = hover ? (Brush)Application.Current.FindResource("InputBgBrush") : Brushes.Transparent;
-                b.BorderBrush = (Brush)Application.Current.FindResource("CardBorderBrush");
-                label.Foreground = (Brush)Application.Current.FindResource("TextPrimaryBrush");
-            }
-        }
-        b.MouseEnter += (_, _) => Paint(true);
-        b.MouseLeave += (_, _) => Paint(false);
-        b.MouseLeftButtonUp += (_, _) => onClick();
-        Paint(false);
-        return b;
     }
 
     /// <summary>
