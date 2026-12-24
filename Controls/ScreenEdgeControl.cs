@@ -16,7 +16,7 @@ public class ScreenEdgeControl : Canvas
     // ── Layout constants ──────────────────────────────────────────────
     private const double ControlPadding = 20;
     private const double DefaultHeight = 200;
-    private const double AspectRatio = 16.0 / 9.0;
+    private const double StandHeight = 26;
     private const double HandleWidth = 6;
     private const double HandleLength = 20;
     private const double CropLineThickness = 1.5;
@@ -25,30 +25,22 @@ public class ScreenEdgeControl : Canvas
     private const double ZoneCellCornerRadius = 2;
     private const double ZoneCellPadding = 1;
 
-    // ── Static frozen brushes/pens ────────────────────────────────────
-    private static readonly SolidColorBrush s_bgFill = new(Color.FromRgb(0x14, 0x14, 0x14));
-    private static readonly SolidColorBrush s_borderBrush = new(Color.FromRgb(0x2A, 0x2A, 0x2A));
-    private static readonly SolidColorBrush s_blackBarFill = new(Color.FromRgb(0x0A, 0x0A, 0x0A));
-    private static readonly SolidColorBrush s_accentBrush = new(Color.FromRgb(0x00, 0xE6, 0x76));
-    private static readonly SolidColorBrush s_accentDimBrush = new(Color.FromRgb(0x00, 0xA8, 0x54));
-    private static readonly SolidColorBrush s_dimBrush = new(Color.FromRgb(0x8A, 0x8A, 0x8A));
-    private static readonly SolidColorBrush s_zoneFallback = new(Color.FromRgb(0x1C, 0x1C, 0x1C));
+    // The picture is of a screen, so it stays dark in every theme
+    private static readonly SolidColorBrush s_screenFill = new(Color.FromRgb(0x10, 0x10, 0x12));
+    private static readonly SolidColorBrush s_blackBarFill = new(Color.FromArgb(0xC8, 0x06, 0x06, 0x06));
+    private static readonly SolidColorBrush s_zoneFallback = new(Color.FromRgb(0x1C, 0x1C, 0x20));
     private static readonly SolidColorBrush s_transparent = Brushes.Transparent;
-    private static readonly Pen s_outerBorderPen = new(s_borderBrush, 1.5);
-    private static readonly Pen s_contentBorderPenActive = new(s_accentBrush, 1.5);
-    private static readonly Pen s_contentBorderPenDim = new(s_dimBrush, 1.0);
 
     static ScreenEdgeControl()
     {
-        s_bgFill.Freeze(); s_borderBrush.Freeze(); s_blackBarFill.Freeze();
-        s_accentBrush.Freeze(); s_accentDimBrush.Freeze(); s_dimBrush.Freeze();
-        s_zoneFallback.Freeze(); s_outerBorderPen.Freeze();
-        s_contentBorderPenActive.Freeze(); s_contentBorderPenDim.Freeze();
+        s_screenFill.Freeze(); s_blackBarFill.Freeze(); s_zoneFallback.Freeze();
     }
 
     // ── State ─────────────────────────────────────────────────────────
     private ContentBounds _bounds = new();
     private bool _isAutoDetected = true;
+    private double _aspect = 16.0 / 9.0;
+    private Rect? _highlight;
 
     // Calculated screen rect (in canvas coordinates)
     private double _screenX, _screenY, _screenW, _screenH;
@@ -60,6 +52,8 @@ public class ScreenEdgeControl : Canvas
     private readonly Rectangle _blackBarTop = new();
     private readonly Rectangle _blackBarBottom = new();
     private readonly Rectangle _contentRect = new();
+    private readonly Rectangle _highlightRect = new() { StrokeThickness = 2, RadiusX = 4, RadiusY = 4, IsHitTestVisible = false, Visibility = Visibility.Collapsed };
+    private readonly Rectangle _neck = new(), _foot = new() { RadiusX = 3, RadiusY = 3 };
     private readonly List<Rectangle> _zoneCells = new();
     private int _zoneCols, _zoneRows;
 
@@ -83,6 +77,24 @@ public class ScreenEdgeControl : Canvas
     }
 
     // ── Public API ────────────────────────────────────────────────────
+
+    /// <summary>Width / height of the screen it stands for.</summary>
+    public double ScreenAspect
+    {
+        get => _aspect;
+        set
+        {
+            _aspect = Math.Clamp(value, 0.3, 6);
+            Rebuild();
+        }
+    }
+
+    /// <summary>Light up a part of the screen (0 to 1 in both directions), or null for none.</summary>
+    public void Highlight(Rect? part)
+    {
+        _highlight = part;
+        PlaceHighlight();
+    }
 
     /// <summary>Update crop bounds from config.</summary>
     public void SetContentBounds(ContentBounds bounds)
@@ -132,9 +144,15 @@ public class ScreenEdgeControl : Canvas
     private void BuildVisuals()
     {
         // Outer screen rectangle
-        _outerRect.Fill = s_bgFill;
-        _outerRect.Stroke = s_borderBrush;
-        _outerRect.StrokeThickness = 1.5;
+        foreach (var part in new[] { _neck, _foot })
+        {
+            part.SetResourceReference(Shape.FillProperty, "InputBorderBrush");
+            part.IsHitTestVisible = false;
+            Children.Add(part);
+        }
+        _outerRect.Fill = s_screenFill;
+        _outerRect.SetResourceReference(Shape.StrokeProperty, "InputBorderBrush");
+        _outerRect.StrokeThickness = 3;
         _outerRect.RadiusX = 4;
         _outerRect.RadiusY = 4;
         Children.Add(_outerRect);
@@ -149,10 +167,12 @@ public class ScreenEdgeControl : Canvas
 
         // Content area border
         _contentRect.Fill = s_transparent;
-        _contentRect.Stroke = s_accentBrush;
         _contentRect.StrokeThickness = 1.5;
         _contentRect.IsHitTestVisible = false;
         Children.Add(_contentRect);
+        _highlightRect.SetResourceReference(Shape.StrokeProperty, "AccentBrush");
+        _highlightRect.SetResourceReference(Shape.FillProperty, "AccentBg30Brush");
+        Children.Add(_highlightRect);
 
         // Crop lines and handles
         for (int i = 0; i < 4; i++)
@@ -167,7 +187,6 @@ public class ScreenEdgeControl : Canvas
 
             _cropHandles[i] = new Rectangle
             {
-                Fill = s_accentBrush,
                 RadiusX = 2,
                 RadiusY = 2,
                 Cursor = i < 2 ? Cursors.SizeWE : Cursors.SizeNS
@@ -190,17 +209,17 @@ public class ScreenEdgeControl : Canvas
         double canvasH = ActualHeight;
         if (canvasW <= 0 || canvasH <= 0) return;
 
-        // Calculate screen rect within padding, maintaining 16:9
+        // Calculate screen rect within padding, keeping the shape of the real one
         double availW = canvasW - ControlPadding * 2;
-        double availH = canvasH - ControlPadding * 2;
+        double availH = canvasH - ControlPadding * 2 - StandHeight + 8;
         if (availW <= 0 || availH <= 0) return;
 
         double fitW = availW;
-        double fitH = fitW / AspectRatio;
+        double fitH = fitW / _aspect;
         if (fitH > availH)
         {
             fitH = availH;
-            fitW = fitH * AspectRatio;
+            fitW = fitH * _aspect;
         }
 
         _screenX = ControlPadding + (availW - fitW) / 2;
@@ -213,6 +232,7 @@ public class ScreenEdgeControl : Canvas
         SetTop(_outerRect, _screenY);
         _outerRect.Width = _screenW;
         _outerRect.Height = _screenH;
+        PlaceStand();
 
         // Calculate content area
         double cLeft = _bounds.LeftPct * _screenW;
@@ -249,6 +269,30 @@ public class ScreenEdgeControl : Canvas
         UpdateCropLineAppearance();
         UpdateContentBorder();
         RebuildZoneCells();
+        PlaceHighlight();
+    }
+
+    private void PlaceStand()
+    {
+        double middle = _screenX + _screenW / 2, bottom = _screenY + _screenH;
+        _neck.Width = 34;
+        _neck.Height = StandHeight - 8;
+        _foot.Width = Math.Min(130, _screenW * 0.4);
+        _foot.Height = 5;
+        SetLeft(_neck, middle - _neck.Width / 2);
+        SetTop(_neck, bottom);
+        SetLeft(_foot, middle - _foot.Width / 2);
+        SetTop(_foot, bottom + _neck.Height - 1);
+    }
+
+    private void PlaceHighlight()
+    {
+        _highlightRect.Visibility = _highlight != null && _screenW > 0 ? Visibility.Visible : Visibility.Collapsed;
+        if (_highlight is not { } part || _screenW <= 0) return;
+        SetLeft(_highlightRect, _screenX + part.X * _screenW);
+        SetTop(_highlightRect, _screenY + part.Y * _screenH);
+        _highlightRect.Width = part.Width * _screenW;
+        _highlightRect.Height = part.Height * _screenH;
     }
 
     private static void PositionBlackBar(Rectangle bar, double x, double y, double w, double h)
@@ -290,19 +334,17 @@ public class ScreenEdgeControl : Canvas
 
     private void UpdateCropLineAppearance()
     {
-        var lineBrush = _isAutoDetected ? s_dimBrush : s_accentBrush;
-        var handleBrush = _isAutoDetected ? s_dimBrush : s_accentBrush;
-
+        string brush = _isAutoDetected ? "TextDimBrush" : "AccentBrush";
         for (int i = 0; i < 4; i++)
         {
-            _cropLines[i].Stroke = lineBrush;
-            _cropHandles[i].Fill = handleBrush;
+            _cropLines[i].SetResourceReference(Shape.StrokeProperty, brush);
+            _cropHandles[i].SetResourceReference(Shape.FillProperty, brush);
         }
     }
 
     private void UpdateContentBorder()
     {
-        _contentRect.Stroke = _isAutoDetected ? s_dimBrush : s_accentBrush;
+        _contentRect.SetResourceReference(Shape.StrokeProperty, _isAutoDetected ? "TextDimBrush" : "AccentBrush");
     }
 
     // ── Zone cells ────────────────────────────────────────────────────
