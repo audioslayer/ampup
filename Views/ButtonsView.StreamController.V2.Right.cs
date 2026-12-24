@@ -616,6 +616,12 @@ public partial class ButtonsView
     private void PickV2DisplayType(DisplayKeyType type)
     {
         if (_scDisplayTypePicker == null) return;
+        // A key that starts being Dynamic is lit while on, whatever an earlier use of the key left behind
+        if (type == DisplayKeyType.DynamicState && GetSelectedDisplayKeyConfig() is { } key && !DynamicKeyStateProvider.HasSource(key.DynamicStateSource))
+        {
+            key.DynamicStateDimWhenActive = false;
+            if (_scDynamicDimWhenPicker != null) _scDynamicDimWhenPicker.SelectedIndex = 0;
+        }
         for (int i = 0; i < _scDisplayTypePicker.SegmentCount; i++)
             if (_scDisplayTypePicker.GetTagAt(i) is DisplayKeyType t && t == type) _scDisplayTypePicker.SelectAndNotify(i);
         PaintV2TypeTiles();

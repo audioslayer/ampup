@@ -15,6 +15,7 @@ namespace AmpUp;
 ///   obs_recording     — OBS is recording
 ///   obs_streaming     — OBS is streaming
 ///   spotify_playing   — Spotify has an active (non-paused) audio session on the default output
+///   pocketcasts_playing - the same for Pocket Casts
 ///   discord_mic       — Discord self mute (cached from Discord RPC, polled every 2s)
 ///   discord_deafen / discord_ptt / discord_agc / discord_echo_cancellation / discord_noise_suppression
 /// </summary>
@@ -54,6 +55,9 @@ internal static partial class DynamicKeyStateProvider
 
                 case "spotify_playing":
                     return IsProcessSessionActive("spotify");
+
+                case "pocketcasts_playing":
+                    return IsProcessSessionActive("Pocket Casts");
 
                 case "discord_mic":
                     return App.DiscordRpc?.LastKnownMute == true;
@@ -206,6 +210,7 @@ internal static partial class DynamicKeyStateProvider
         ("obs_replay_buffer", "OBS replay buffer is on"),
         ("obs_record_paused", "OBS recording is paused"),
         ("spotify_playing", "Spotify is playing"),
+        ("pocketcasts_playing", "Pocket Casts is playing"),
         ("discord_mic",     "Discord mic is muted"),
         ("discord_deafen",  "Discord is deafened"),
         ("discord_ptt",     "Discord push to talk is on"),
@@ -294,6 +299,12 @@ internal static partial class DynamicKeyStateProvider
             case "spotify_shuffle":
             case "spotify_like":
                 return "spotify_playing";
+            case "pocketcasts_open":
+                return AppOpen + PocketCasts;
+            case "pocketcasts_play_pause":
+            case "pocketcasts_skip_back":
+            case "pocketcasts_skip_forward":
+                return "pocketcasts_playing";
             case "room_screen_sync":
             case "room_vu_fill":
             case "room_music_reactive":

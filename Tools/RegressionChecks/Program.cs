@@ -803,6 +803,8 @@ using (var obsRgb = new RgbController())
     string Follows(ButtonConfig b) => (string)follow.Invoke(null, new object?[] { b })!;
     Check(Follows(new ButtonConfig { Action = "launch_exe", Path = "C:\\Spotify.exe" }) == "app_open:spotify"
           && Follows(new ButtonConfig { Action = "launch_exe" }) == "" && Follows(new ButtonConfig { Action = "media_next" }) == ""
+          && Follows(new ButtonConfig { Action = "pocketcasts_open" }) == "app_open:pocket casts"
+          && Follows(new ButtonConfig { Action = "pocketcasts_play_pause" }) == "pocketcasts_playing"
           && Follows(new ButtonConfig { Action = "select_output", DeviceId = "id1" }) == "device_in_use:id1"
           && Follows(new ButtonConfig { Action = "switch_profile", ProfileName = "Work" }) == "profile:Work",
         "A key only gets a live state when there is something to follow");

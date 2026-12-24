@@ -17,6 +17,8 @@ internal static partial class DynamicKeyStateProvider
     private const string AppOpen = "app_open:", AppMuted = "app_muted:", DeviceMuted = "device_muted:", DeviceInUse = "device_in_use:",
         ProfileActive = "profile:", ObsScene = "obs_scene:", ObsMuted = "obs_muted:", StripMuted = "vm_strip_muted:", BusMuted = "vm_bus_muted:";
 
+    private const string PocketCasts = "pocket casts"; // its process name
+
     private static readonly string[] BoundPrefixes =
         { RoomEffectPrefix, GoveeOnPrefix, AppOpen, AppMuted, DeviceMuted, DeviceInUse, ProfileActive, ObsScene, ObsMuted, StripMuted, BusMuted };
 
@@ -74,6 +76,8 @@ internal static partial class DynamicKeyStateProvider
                 { } a when a.StartsWith("spotify_") => "spotify",
                 { } a when a.StartsWith("discord_") => "discord",
                 { } a when a.StartsWith("obs_") => "obs64",
+                { } a when a.StartsWith("pocketcasts_") => PocketCasts,
+                { } a when a.StartsWith("chrome_") => "chrome",
                 _ => "",
             };
             string plain = Plain(app).Replace("obs64", "obs");
