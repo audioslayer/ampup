@@ -113,8 +113,8 @@ public sealed class N3DeviceDrawing : Canvas
         hit.Fill = Brushes.Transparent;
         hit.StrokeThickness = 3;
         hit.Cursor = Cursors.Hand;
-        hit.MouseEnter += (_, _) => hit.Stroke = new SolidColorBrush(ThemeManager.WithAlpha(ThemeManager.Accent, 0xCC));
-        hit.MouseLeave += (_, _) => hit.Stroke = null;
+        hit.MouseEnter += (_, _) => PaintButton(i, true);
+        hit.MouseLeave += (_, _) => PaintButton(i, false);
         ButtonHits[i] = hit;
         Add(hit, x, y);
     }
@@ -167,6 +167,36 @@ public sealed class N3DeviceDrawing : Canvas
 
     /// <summary>What the six screens show; null = dark.</summary>
     public void SetKey(int slot, ImageSource? image) => _keys[slot].Source = image;
+
+    private readonly string?[] _drawn = new string?[6]; // settings each picture was made from
+
+    /// <summary>Show what's on the Home keys and what the buttons do. Only draws keys that changed.</summary>
+    public void ShowButtons(AppConfig? config)
+    {
+        for (int i = 0; i < ButtonHits.Length; i++)
+        {
+            var button = config?.N3.Buttons.FirstOrDefault(b => b.Idx == ButtonIdx(i));
+            if (i >= 6) SetButtonIcon(i - 6, AmpUp.Views.ButtonsView.N3ActionIcon(button));
+            ButtonHits[i].ToolTip = AmpUp.Views.BindingsView.ButtonTip(button);
+        }
+        for (int slot = 0; slot < 6; slot++)
+        {
+            var key = config?.N3.DisplayKeys.FirstOrDefault(k => k.Idx == slot);
+            string settings = key == null ? "" : Newtonsoft.Json.JsonConvert.SerializeObject(key);
+            if (_drawn[slot] == settings) continue;
+            _drawn[slot] = settings;
+            try { SetKey(slot, key == null ? null : StreamControllerDisplayRenderer.CreateEditorPreview(key, 160)); }
+            catch (Exception ex) { Logger.Log($"N3 key {slot}: {ex.Message}"); }
+        }
+    }
+
+    /// <summary>Button index in the settings of a key (0-5) or round button (6-8), see <see cref="ButtonHits"/>.</summary>
+    public static int ButtonIdx(int i) => i < 6 ? 100 + i : AmpUp.Views.ButtonsView.StreamControllerSideButtonBase + i - 6;
+
+    public ImageSource? KeyImage(int slot) => _keys[slot].Source;
+
+    /// <summary>Light up a key or round button as if the mouse was on it.</summary>
+    public void PaintButton(int i, bool hover) => ButtonHits[i].Stroke = hover ? new SolidColorBrush(ThemeManager.WithAlpha(ThemeManager.Accent, 0xCC)) : null;
 
     /// <summary>Turn a knob to a level, 0 to 1.</summary>
     public void SetLevel(int encoder, double level)

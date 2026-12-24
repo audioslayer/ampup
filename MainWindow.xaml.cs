@@ -55,24 +55,6 @@ public partial class MainWindow : FluentWindow
         _bindingsView.SetNavigationCallbacks(
             profileName =>
             {
-                if (_config.ActiveProfile != profileName)
-                {
-                    _onConfigChanged?.Invoke(_config);
-                    (Application.Current as App)?.SwitchToProfile(profileName);
-                }
-                NavigateTo(_mixerView, NavMixer);
-            },
-            profileName =>
-            {
-                if (_config.ActiveProfile != profileName)
-                {
-                    _onConfigChanged?.Invoke(_config);
-                    (Application.Current as App)?.SwitchToProfile(profileName);
-                }
-                NavigateTo(_buttonsView, NavButtons);
-            },
-            profileName =>
-            {
                 _onConfigChanged?.Invoke(_config);
                 (Application.Current as App)?.SwitchToProfile(profileName);
                 // Stay on Overview — don't navigate away
@@ -100,12 +82,20 @@ public partial class MainWindow : FluentWindow
             NavigateTo(_mixerView, NavMixer);
             _mixerView.ShowTurnUpKnob(knob);
         };
-        _mixerView.OnEditN3Button = button =>
+        _mixerView.OnEditN3Button = _bindingsView.OnEditN3Button = button =>
         {
+            SwitchDevice(DeviceSurface.StreamController);
             NavigateTo(_buttonsView, NavButtons);
             _buttonsView.ShowN3Button(button);
         };
-        _mixerView.OnDeviceTab = _buttonsView.OnDeviceTab = _bindingsView.OnShowDevice = SwitchDevice;
+        _bindingsView.OnEditN3Knob = knob =>
+        {
+            SwitchDevice(DeviceSurface.StreamController);
+            NavigateTo(_mixerView, NavMixer);
+            _mixerView.ShowN3Knob(knob);
+        };
+        _bindingsView.N3Level = knob => _mixerView.N3Level(knob).Volume;
+        _mixerView.OnDeviceTab = _buttonsView.OnDeviceTab = SwitchDevice;
         _bindingsView.OnDuplicateProfile = profileName =>
         {
             DuplicateProfile(profileName);

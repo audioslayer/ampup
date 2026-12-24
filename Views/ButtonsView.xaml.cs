@@ -143,7 +143,7 @@ public partial class ButtonsView : UserControl
         { "signalrgb_blackout", "S" }, { "signalrgb_restore", "S" },
     };
 
-    private static readonly Dictionary<string, Color> ActionColors = new()
+    internal static readonly Dictionary<string, Color> ActionColors = new()
     {
         { "none",               Color.FromRgb(0x44, 0x44, 0x44) },
         { "media_play_pause",   Color.FromRgb(0x66, 0xBB, 0x6A) },

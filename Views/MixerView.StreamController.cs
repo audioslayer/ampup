@@ -29,7 +29,6 @@ public partial class MixerView
     private readonly N3DeviceDrawing _scDevice = new();
     private readonly StackPanel _scCards = new() { VerticalAlignment = VerticalAlignment.Center };
     private readonly Path[] _scWires = new Path[ScChannelCount];
-    private readonly string?[] _scKeyPictures = new string?[6]; // settings each key picture was drawn from
     private Grid _scHost = null!;
     private Viewbox _scDeviceBox = null!;
     private KnobStage _scStage = null!;
@@ -95,7 +94,7 @@ public partial class MixerView
         }
         for (int i = 0; i < _scDevice.ButtonHits.Length; i++)
         {
-            int button = N3ButtonIdx(i);
+            int button = N3DeviceDrawing.ButtonIdx(i);
             _scDevice.ButtonHits[i].MouseLeftButtonUp += (_, e) => { e.Handled = true; OnEditN3Button?.Invoke(button); };
         }
         IsVisibleChanged += (_, _) => { if (IsVisible) RefreshScKeyPictures(); }; // may have changed on the Buttons page
@@ -115,6 +114,9 @@ public partial class MixerView
         _scCards.SizeChanged += (_, _) => PlaceScWires();
         ShowKnobStage(_scStage, _scKnobs, _scHost);
     }
+
+    /// <summary>Open the settings of an N3 knob; used by other pages.</summary>
+    public void ShowN3Knob(int i) => Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded, () => SelectKnob(_scStage, i));
 
     private const double ScWireGap = 48;
 
@@ -252,28 +254,9 @@ public partial class MixerView
         RefreshScKeyPictures();
     }
 
-    /// <summary>Button index of the N3 drawing's keys (0-5) and round buttons (6-8).</summary>
-    private static int N3ButtonIdx(int i) => i < 6 ? 100 + i : ButtonsView.StreamControllerSideButtonBase + i - 6;
-
-    /// <summary>Show what's on the N3's Home keys and what its buttons do. Only redraws keys that changed.</summary>
     private void RefreshScKeyPictures()
     {
-        if (_config == null || StreamControllerMixerPanel.Visibility != Visibility.Visible) return;
-        for (int i = 0; i < _scDevice.ButtonHits.Length; i++)
-        {
-            var button = _config.N3.Buttons.FirstOrDefault(b => b.Idx == N3ButtonIdx(i));
-            if (i >= 6) _scDevice.SetButtonIcon(i - 6, ButtonsView.N3ActionIcon(button));
-            _scDevice.ButtonHits[i].ToolTip = BindingsView.ButtonTip(button);
-        }
-        for (int slot = 0; slot < 6; slot++)
-        {
-            var key = _config.N3.DisplayKeys.FirstOrDefault(k => k.Idx == slot);
-            string drawn = key == null ? "" : Newtonsoft.Json.JsonConvert.SerializeObject(key);
-            if (_scKeyPictures[slot] == drawn) continue;
-            _scKeyPictures[slot] = drawn;
-            try { _scDevice.SetKey(slot, key == null ? null : StreamControllerDisplayRenderer.CreateEditorPreview(key, 160)); }
-            catch (Exception ex) { Logger.Log($"Mixer N3 key {slot}: {ex.Message}"); }
-        }
+        if (_config != null && StreamControllerMixerPanel.Visibility == Visibility.Visible) _scDevice.ShowButtons(_config);
     }
 
     /// <summary>
@@ -437,6 +420,17 @@ public partial class MixerView
         QueueSave();
     }
 
+    /// <summary>Volume and live sound of what an N3 knob controls, 0 to 1. Zero when it has no level.</summary>
+    public (float Volume, float Peak) N3Level(KnobConfig knob)
+    {
+        if (_mixer == null || !ScHasLevel(knob.Target)) return (0, 0);
+        float at = App.StreamControllerKnobPositions[knob.Idx];
+        if (App.TryGetObsMixerLevels(knob, at, out float volume, out float peak)) return (volume, peak); // from OBS itself
+        if (knob.Target.StartsWith("ha_") || knob.Target.Split(':')[0] is "monitor" or "led_brightness") return (at, 0);
+        volume = _mixer.GetVolume(knob);
+        return (volume > 0 ? volume : at, Math.Min(_mixer.GetPeakLevel(knob) * 2.3f, 1f));
+    }
+
     private void TickStreamControllerMixer()
     {
         if (StreamControllerMixerPanel.Visibility != Visibility.Visible) return;
@@ -449,30 +443,8 @@ public partial class MixerView
 
             try
             {
-                var baseTarget = knob.Target.Contains(':') ? knob.Target.Split(':')[0] : knob.Target;
-                bool isNonAudio = baseTarget.StartsWith("ha_") || baseTarget == "monitor" || baseTarget == "led_brightness";
-
-                float vol;
-                float peak;
-                if (App.TryGetObsMixerLevels(knob, App.StreamControllerKnobPositions[i], out vol, out peak))
-                {
-                    // OBS source: slider position + live meter come from OBS
-                }
-                else if (isNonAudio)
-                {
-                    vol = App.StreamControllerKnobPositions[i];
-                    peak = 0f;
-                }
-                else
-                {
-                    vol = _mixer.GetVolume(knob);
-                    if (vol <= 0f)
-                        vol = App.StreamControllerKnobPositions[i];
-                    peak = Math.Min(_mixer.GetPeakLevel(knob) * 2.3f, 1f);
-                }
-
+                var (vol, peak) = N3Level(knob);
                 bool level = ScHasLevel(knob.Target);
-                if (!level) vol = peak = 0f;
                 SetKnobLevel(_scKnobs[i], vol, peak, level ? $"{(int)Math.Round(vol * 100)}%" : "");
                 _scDevice.SetLevel(i, _scKnobs[i].Volume);
             }

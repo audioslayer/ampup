@@ -16,7 +16,7 @@ public partial class ButtonsView
 {
     private const int StreamControllerDisplayKeyBase = 100;
     internal const int StreamControllerSideButtonBase = 10000;
-    private const int StreamControllerEncoderPressBase = 10003;
+    internal const int StreamControllerEncoderPressBase = 10003;
     private const int StreamControllerKeysPerPage = 6;
 
     // Key grid
