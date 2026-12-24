@@ -191,9 +191,7 @@ public class ActionPicker : System.Windows.Controls.Border
 
     private Window? _flyout;
     private bool _isOpen;
-    private System.Windows.Controls.Border? _popupBorder;
     private TextBox? _searchBox;
-    private TextBlock? _searchPlaceholder;
     private ScrollViewer? _scroll;
     private StackPanel? _listPanel;
     private string _query = "";
@@ -426,55 +424,14 @@ public class ActionPicker : System.Windows.Controls.Border
             if (_selectedSubTag != null && _subMenuProviders.ContainsKey(v)) _expanded.Add(v);
         }
 
-        _searchBox = new TextBox
+        var searchBorder = FlyoutKit.SearchBox("Search actions, devices, profiles…", out var searchBox);
+        _searchBox = searchBox;
+        searchBox.TextChanged += (_, _) =>
         {
-            FontSize = 12.5,
-            BorderThickness = new Thickness(0),
-            Background = Brushes.Transparent,
-            Padding = new Thickness(0, 2, 0, 2),
-            VerticalContentAlignment = VerticalAlignment.Center,
-        };
-        _searchBox.SetResourceReference(TextBox.ForegroundProperty, "TextPrimaryBrush");
-        _searchBox.SetResourceReference(TextBox.CaretBrushProperty, "TextPrimaryBrush");
-        _searchPlaceholder = new TextBlock
-        {
-            Text = "Search actions, devices, profiles…",
-            FontSize = 12.5,
-            IsHitTestVisible = false,
-            VerticalAlignment = VerticalAlignment.Center,
-            Margin = new Thickness(2, 0, 0, 0),
-        };
-        _searchPlaceholder.SetResourceReference(TextBlock.ForegroundProperty, "TextDimBrush");
-        _searchBox.TextChanged += (_, _) =>
-        {
-            _query = _searchBox.Text.Trim();
-            _searchPlaceholder.Visibility = _searchBox.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+            _query = searchBox.Text.Trim();
             RebuildList();
             _scroll?.ScrollToTop();
         };
-
-        var searchGrid = new Grid();
-        searchGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        searchGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        var mag = UiKit.Icon(MaterialIconKind.Magnify, 16);
-        mag.Margin = new Thickness(0, 0, 8, 0);
-        searchGrid.Children.Add(mag);
-        var textHost = new Grid();
-        textHost.Children.Add(_searchBox);
-        textHost.Children.Add(_searchPlaceholder);
-        Grid.SetColumn(textHost, 1);
-        searchGrid.Children.Add(textHost);
-
-        var searchBorder = new System.Windows.Controls.Border
-        {
-            CornerRadius = new CornerRadius(8),
-            BorderThickness = new Thickness(1),
-            Padding = new Thickness(10, 7, 10, 7),
-            Margin = new Thickness(0, 0, 0, 8),
-            Child = searchGrid,
-        };
-        searchBorder.SetResourceReference(System.Windows.Controls.Border.BackgroundProperty, "InputBgBrush");
-        searchBorder.SetResourceReference(System.Windows.Controls.Border.BorderBrushProperty, "InputBorderBrush");
 
         _listPanel = new StackPanel();
         _scroll = new ScrollViewer
@@ -484,84 +441,27 @@ public class ActionPicker : System.Windows.Controls.Border
             Content = _listPanel,
             Focusable = false,
         };
+        var frame = FlyoutKit.Frame(FlyoutKit.SearchLayout(searchBorder, _scroll));
 
-        var hint = new TextBlock { Text = "↑ ↓ to move  ·  Enter to choose  ·  Esc to close", FontSize = 10, Margin = new Thickness(4, 8, 0, 0) };
-        hint.SetResourceReference(TextBlock.ForegroundProperty, "TextDimBrush");
-
-        var root = new DockPanel();
-        DockPanel.SetDock(searchBorder, Dock.Top);
-        DockPanel.SetDock(hint, Dock.Bottom);
-        root.Children.Add(searchBorder);
-        root.Children.Add(hint);
-        root.Children.Add(_scroll);
-
-        _popupBorder = new System.Windows.Controls.Border
-        {
-            BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(12),
-            Padding = new Thickness(10),
-            Child = root,
-        };
-        _popupBorder.SetResourceReference(System.Windows.Controls.Border.BackgroundProperty, "BgDarkBrush");
-        _popupBorder.SetResourceReference(System.Windows.Controls.Border.BorderBrushProperty, "InputBorderBrush");
-
-        // Placement — DPI-aware, flips upward when there's no room below.
-        var belowPx = PointToScreen(new Point(0, ActualHeight + 4));
-        var abovePx = PointToScreen(new Point(0, -4));
-        var source = PresentationSource.FromVisual(this);
-        double dpiX = 1, dpiY = 1;
-        if (source?.CompositionTarget != null)
-        {
-            dpiX = source.CompositionTarget.TransformToDevice.M11;
-            dpiY = source.CompositionTarget.TransformToDevice.M22;
-        }
-        var wa = System.Windows.Forms.Screen.FromPoint(new System.Drawing.Point((int)belowPx.X, (int)belowPx.Y)).WorkingArea;
-        double waTop = wa.Top / dpiY, waBottom = wa.Bottom / dpiY, waLeft = wa.Left / dpiX, waRight = wa.Right / dpiX;
-        double belowY = belowPx.Y / dpiY, aboveY = abovePx.Y / dpiY;
-        double spaceBelow = waBottom - belowY - 8, spaceAbove = aboveY - waTop - 8;
-        bool openUp = spaceBelow < 420 && spaceAbove > spaceBelow;
         // Short lists (e.g. Lights tab reactive modes) don't need the full-height panel.
         double wanted = _items.Count <= 6 && _subMenuProviders.Count == 0 ? 120 + _items.Count * 52 : 560;
-        double height = Math.Clamp(Math.Min(openUp ? spaceAbove : spaceBelow, wanted), 200, 560);
         double width = Math.Max(FlyoutWidth, ActualWidth);
-        _popupBorder.Width = width;
-        _popupBorder.Height = height;
+        var spot = FlyoutKit.Place(this, width, wanted, min: 200, flipBelow: Math.Min(wanted, 420));
+        frame.Width = width;
+        frame.Height = spot.Height;
 
-        double left = belowPx.X / dpiX;
-        if (left + width > waRight) left = Math.Max(waLeft, waRight - width);
-        double top = openUp ? aboveY - height : belowY;
-
-        _flyout = new Window
-        {
-            WindowStyle = WindowStyle.None,
-            ResizeMode = ResizeMode.NoResize,
-            SizeToContent = SizeToContent.WidthAndHeight,
-            ShowInTaskbar = false,
-            Topmost = true,
-            AllowsTransparency = false,
-            Content = _popupBorder,
-            Left = left,
-            Top = top,
-        };
-        _flyout.SetResourceReference(Window.BackgroundProperty, "BgDarkBrush");
+        _flyout = FlyoutKit.CreateWindow(frame, spot.Left, spot.Top);
         _flyout.Deactivated += (_, _) => CloseFlyout();
         _flyout.PreviewKeyDown += OnFlyoutKeyDown;
 
         RebuildList();
-
-        var translate = new TranslateTransform(0, openUp ? 8 : -8);
-        _popupBorder.RenderTransform = translate;
-        _popupBorder.Opacity = 0;
 
         _flyout.Show();
         _flyout.Activate();
         _isOpen = true;
         _searchBox.Focus();
         Keyboard.Focus(_searchBox);
-
-        translate.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(openUp ? 8 : -8, 0, TimeSpan.FromMilliseconds(130))
-            { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
-        _popupBorder.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(130)));
+        FlyoutKit.AnimateIn(frame, spot.Up);
 
         _flyout.Dispatcher.BeginInvoke(new Action(() => _selectedRowVisual?.BringIntoView(new Rect(0, -40, 10, 120))),
             System.Windows.Threading.DispatcherPriority.Loaded);
@@ -717,9 +617,7 @@ public class ActionPicker : System.Windows.Controls.Border
             if (count == 0) continue;
             if (name != null)
             {
-                var header = UiKit.SectionHeader(name, null);
-                ((FrameworkElement)header).Margin = new Thickness(4, shown == 0 ? 2 : 14, 0, 6);
-                _listPanel.Children.Add(header);
+                _listPanel.Children.Add(FlyoutKit.Section(FlyoutKit.SentenceCase(name), first: shown == 0));
             }
             _listPanel.Children.Add(section);
             shown++;
@@ -759,25 +657,7 @@ public class ActionPicker : System.Windows.Controls.Border
     }
 
     private System.Windows.Controls.Border MakeRowShell(bool selected, bool parentOfSelection = false)
-    {
-        var row = new System.Windows.Controls.Border
-        {
-            CornerRadius = new CornerRadius(8),
-            Padding = new Thickness(8, 6, 10, 6),
-            Margin = new Thickness(0, 1, 0, 1),
-            BorderThickness = new Thickness(1),
-            BorderBrush = Brushes.Transparent,
-            Cursor = Cursors.Hand,
-            SnapsToDevicePixels = true,
-            Background = selected
-                ? new SolidColorBrush(ThemeManager.WithAlpha(AccentColor, 0x22))
-                : parentOfSelection ? new SolidColorBrush(ThemeManager.WithAlpha(AccentColor, 0x10)) : Brushes.Transparent,
-        };
-        var normalBg = row.Background;
-        row.MouseEnter += (_, _) => { if (!selected) row.SetResourceReference(System.Windows.Controls.Border.BackgroundProperty, "InputBgBrush"); };
-        row.MouseLeave += (_, _) => { if (!selected) row.Background = normalBg; };
-        return row;
-    }
+        => FlyoutKit.RowShell(selected, AccentColor, parentOfSelection);
 
     private TextBlock MakeTitle(string text, bool accent)
     {

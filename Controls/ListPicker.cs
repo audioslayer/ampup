@@ -4,34 +4,32 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
-using System.Windows.Media.Animation;
-using System.Windows.Media.Effects;
 using Material.Icons;
 using Material.Icons.WPF;
 
 namespace AmpUp.Controls;
 
 /// <summary>
-/// SteelSeries Sonar-inspired list picker — styled trigger button that opens
-/// a floating borderless Window flyout with a clean scrollable list.
-/// Uses a borderless Window instead of Popup to avoid Win11 click-through bugs.
+/// Compact list picker: a field that opens a list of rows under it, or above when there's no room.
+/// Long lists get a search box. Speakers and microphones get an icon of their own.
 /// API-compatible with FlyoutPicker for easy swap.
 /// </summary>
 public class ListPicker : Border
 {
-    private readonly TextBlock _labelIcon;
-    private readonly TextBlock _label;
-    private readonly MaterialIcon _chevron;
-    private readonly StackPanel _itemsPanel;
-    private readonly ScrollViewer _scrollViewer;
-    private readonly TextBox _filterBox;
-    private readonly StackPanel _popupStack;
+    private const int SearchFrom = 9; // shorter lists are read faster than searched
+
+    private readonly ContentControl _icon = new() { Focusable = false, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0), Visibility = Visibility.Collapsed };
+    private readonly TextBlock _label = new() { FontSize = 12.5, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
+    private readonly MaterialIcon _chevron = UiKit.Icon(MaterialIconKind.ChevronDown, 16);
+    private readonly StackPanel _itemsPanel = new();
+    private readonly FlyoutKeys _keys = new();
     private Window? _flyout;
+    private TextBox? _search;
 
     private int _selectedIndex = -1;
     private readonly List<(string Display, object? Tag, string? Icon, Color? IconColor)> _items = new();
-    private string _filterText = "";
-    private bool _isOpen = false;
+    private bool _isOpen;
+    private DateTime _lastClose = DateTime.MinValue;
 
     public event EventHandler? SelectionChanged;
     public event EventHandler? DropdownOpening;
@@ -41,136 +39,60 @@ public class ListPicker : Border
     public void RefreshAccent()
     {
         AccentColor = ThemeManager.Accent;
-        if (_selectedIndex >= 0)
-            _label.Foreground = new SolidColorBrush(AccentColor);
+        UpdateLabel();
+        if (_isOpen) RebuildRows();
     }
 
     public ListPicker()
     {
-        // Trigger button
-        // Trigger matches GridPicker: rounded input-coloured field + Material chevron.
         BorderThickness = new Thickness(1);
-        CornerRadius = new CornerRadius(8);
+        CornerRadius = new CornerRadius(10);
         Padding = new Thickness(10, 6, 8, 6);
+        MinHeight = 32;
         Cursor = Cursors.Hand;
         SnapsToDevicePixels = true;
-        this.SetResourceReference(BackgroundProperty, "InputBgBrush");
-        this.SetResourceReference(BorderBrushProperty, "InputBorderBrush");
 
-        // Layout: [icon] label + chevron
         var grid = new Grid();
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-
-        var labelRow = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-
-        _labelIcon = new TextBlock
-        {
-            FontSize = 12,
-            VerticalAlignment = VerticalAlignment.Center,
-            Margin = new Thickness(0, 0, 5, 0),
-            Visibility = Visibility.Collapsed
-        };
-        labelRow.Children.Add(_labelIcon);
-
-        _label = new TextBlock
-        {
-            Text = "Select...",
-            FontSize = 11.5,
-            Foreground = new SolidColorBrush(Color.FromRgb(0x88, 0x88, 0x88)),
-            VerticalAlignment = VerticalAlignment.Center,
-            TextTrimming = TextTrimming.CharacterEllipsis
-        };
-        labelRow.Children.Add(_label);
-
-        Grid.SetColumn(labelRow, 0);
-        grid.Children.Add(labelRow);
-
-        _chevron = new MaterialIcon
-        {
-            Kind = MaterialIconKind.ChevronDown,
-            Width = 16, Height = 16,
-            VerticalAlignment = VerticalAlignment.Center,
-            Margin = new Thickness(6, 0, 0, 0)
-        };
-        _chevron.SetResourceReference(MaterialIcon.ForegroundProperty, "TextDimBrush");
-        Grid.SetColumn(_chevron, 1);
+        grid.Children.Add(_icon);
+        Grid.SetColumn(_label, 1);
+        grid.Children.Add(_label);
+        _chevron.Margin = new Thickness(6, 0, 0, 0);
+        Grid.SetColumn(_chevron, 2);
         grid.Children.Add(_chevron);
-
         Child = grid;
+        UpdateLabel();
+        PaintField(false);
 
-        // Popup content
-        _itemsPanel = new StackPanel();
-        _scrollViewer = new ScrollViewer
-        {
-            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-            MaxHeight = 250,
-            Content = _itemsPanel
-        };
-
-        var filterPlaceholder = new TextBlock
-        {
-            Text = "Filter…",
-            Foreground = new SolidColorBrush(Color.FromRgb(0x8A, 0x8A, 0x8A)),
-            FontSize = 12,
-            Padding = new Thickness(10, 7, 0, 0),
-            IsHitTestVisible = false,
-            Visibility = Visibility.Collapsed,
-        };
-
-        _filterBox = new TextBox
-        {
-            Foreground = new SolidColorBrush(Color.FromRgb(0xE8, 0xE8, 0xE8)),
-            CaretBrush = new SolidColorBrush(Color.FromRgb(0xE8, 0xE8, 0xE8)),
-            BorderThickness = new Thickness(0, 0, 0, 1),
-            Padding = new Thickness(8, 6, 8, 6),
-            Margin = new Thickness(0, 0, 0, 4),
-            FontSize = 12,
-            Visibility = Visibility.Collapsed,
-        };
-        _filterBox.SetResourceReference(TextBox.BackgroundProperty, "InputBgBrush");
-        _filterBox.SetResourceReference(TextBox.BorderBrushProperty, "InputBorderBrush");
-        _filterBox.TextChanged += (_, _) =>
-        {
-            _filterText = _filterBox.Text.Trim();
-            filterPlaceholder.Visibility = string.IsNullOrEmpty(_filterBox.Text) ? Visibility.Visible : Visibility.Collapsed;
-            ApplyFilter();
-        };
-
-        var filterContainer = new Grid();
-        filterContainer.Children.Add(_filterBox);
-        filterContainer.Children.Add(filterPlaceholder);
-
-        _popupStack = new StackPanel();
-        _popupStack.Children.Add(filterContainer);
-        _popupStack.Children.Add(_scrollViewer);
-
-        // Hover effects on trigger button
-        MouseEnter += (_, _) =>
-        {
-            if (!_isOpen)
-            {
-                BorderBrush = new SolidColorBrush(Color.FromArgb(0x80, AccentColor.R, AccentColor.G, AccentColor.B));
-                this.SetResourceReference(BackgroundProperty, "InputBgBrush");
-            }
-        };
-        MouseLeave += (_, _) =>
-        {
-            if (!_isOpen)
-            {
-                this.SetResourceReference(BorderBrushProperty, "InputBorderBrush");
-                this.SetResourceReference(BackgroundProperty, "InputBgBrush");
-                _chevron.SetResourceReference(MaterialIcon.ForegroundProperty, "TextDimBrush");
-            }
-        };
-
+        MouseEnter += (_, _) => PaintField(true);
+        MouseLeave += (_, _) => PaintField(_isOpen);
         MouseLeftButtonUp += (_, e) =>
         {
-            if (!_isOpen)
-                DropdownOpening?.Invoke(this, EventArgs.Empty);
-            if (_isOpen) CloseFlyout(); else OpenFlyout();
             e.Handled = true;
+            if (_isOpen) { CloseFlyout(); return; }
+            // The press that got here already closed the list, by taking the focus away from it
+            if ((DateTime.UtcNow - _lastClose).TotalMilliseconds <= 250) return;
+            DropdownOpening?.Invoke(this, EventArgs.Empty);
+            OpenFlyout();
         };
+    }
+
+    private void PaintField(bool hot)
+    {
+        if (hot)
+        {
+            BorderBrush = new SolidColorBrush(ThemeManager.WithAlpha(AccentColor, 0xAA));
+            Background = new SolidColorBrush(ThemeManager.WithAlpha(AccentColor, 0x14));
+            _chevron.Foreground = new SolidColorBrush(AccentColor);
+        }
+        else
+        {
+            SetResourceReference(BorderBrushProperty, "InputBorderBrush");
+            SetResourceReference(BackgroundProperty, "InputBgBrush");
+            _chevron.SetResourceReference(MaterialIcon.ForegroundProperty, "TextDimBrush");
+        }
     }
 
     // ── Item management ─────────────────────────────────────────
@@ -182,17 +104,15 @@ public class ListPicker : Border
     public void AddItem(string display, object? tag, string? icon, Color? iconColor)
     {
         _items.Add((display, tag, icon, iconColor));
-        if (_isOpen) RebuildPopupItems();
+        if (_isOpen) RebuildRows();
     }
 
     public void ClearItems()
     {
         _items.Clear();
         _selectedIndex = -1;
-        _label.Text = "Select...";
-        _label.Foreground = new SolidColorBrush(Color.FromRgb(0x88, 0x88, 0x88));
-        _labelIcon.Visibility = Visibility.Collapsed;
-        if (_isOpen) RebuildPopupItems();
+        UpdateLabel();
+        if (_isOpen) RebuildRows();
     }
 
     public int SelectedIndex
@@ -200,304 +120,115 @@ public class ListPicker : Border
         get => _selectedIndex;
         set
         {
-            if (value >= 0 && value < _items.Count)
-            {
-                _selectedIndex = value;
-                _label.Text = _items[value].Display;
-                _label.Foreground = new SolidColorBrush(Color.FromRgb(0xE8, 0xE8, 0xE8));
-                UpdateLabelIcon(value);
-                HighlightSelectedItem();
-            }
-            else
-            {
-                _selectedIndex = -1;
-                _label.Text = "Select...";
-                _label.Foreground = new SolidColorBrush(Color.FromRgb(0x88, 0x88, 0x88));
-                _labelIcon.Visibility = Visibility.Collapsed;
-            }
+            _selectedIndex = value >= 0 && value < _items.Count ? value : -1;
+            UpdateLabel();
+            if (_isOpen) RebuildRows();
         }
     }
 
-    public object? SelectedTag
-    {
-        get => _selectedIndex >= 0 && _selectedIndex < _items.Count
-            ? _items[_selectedIndex].Tag
-            : null;
-    }
+    public object? SelectedTag => GetTagAt(_selectedIndex);
 
-    public string SelectedDisplay
-    {
-        get => _selectedIndex >= 0 && _selectedIndex < _items.Count
-            ? _items[_selectedIndex].Display
-            : "";
-    }
+    public string SelectedDisplay => _selectedIndex >= 0 && _selectedIndex < _items.Count ? _items[_selectedIndex].Display : "";
 
     public int ItemCount => _items.Count;
 
-    public object? GetTagAt(int index)
+    public object? GetTagAt(int index) => index >= 0 && index < _items.Count ? _items[index].Tag : null;
+
+    private FrameworkElement? BuildIcon(int index, double size)
     {
-        return index >= 0 && index < _items.Count ? _items[index].Tag : null;
+        var (display, tag, icon, color) = _items[index];
+        if (!string.IsNullOrEmpty(icon)) return GridPicker.BuildTile(null, icon, null, color ?? AccentColor, size);
+        var kind = FlyoutKit.DeviceKind(tag as string, display);
+        return kind == null ? null : GridPicker.BuildTile(kind, null, null, kind == MaterialIconKind.Microphone ? FlyoutKit.InputColor : FlyoutKit.OutputColor, size);
+    }
+
+    private void UpdateLabel()
+    {
+        bool any = _selectedIndex >= 0 && _selectedIndex < _items.Count;
+        _label.Text = any ? _items[_selectedIndex].Display : "Select\u2026";
+        _label.SetResourceReference(TextBlock.ForegroundProperty, any ? "TextPrimaryBrush" : "TextDimBrush");
+        _icon.Content = any ? BuildIcon(_selectedIndex, 20) : null;
+        _icon.Visibility = _icon.Content != null ? Visibility.Visible : Visibility.Collapsed;
     }
 
     // ── Flyout window ────────────────────────────────────────────
 
     private void OpenFlyout()
     {
-        var showFilter = _items.Count > 8;
-        _filterBox.Visibility = showFilter ? Visibility.Visible : Visibility.Collapsed;
-        if (showFilter)
-            _filterBox.Text = "";
+        _itemsPanel.Children.Clear();
+        if (_itemsPanel.Parent is ScrollViewer old) old.Content = null;
+        var scroll = new ScrollViewer { Content = _itemsPanel, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Focusable = false };
 
-        RebuildPopupItems();
-
-        // Detach from any previous flyout so we can re-parent
-        if (_popupStack.Parent is Border oldParent)
-            oldParent.Child = null;
-
-        var popupBorder = new Border
+        Border frame;
+        _search = null;
+        if (_items.Count >= SearchFrom)
         {
-            BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(12),
-            Padding = new Thickness(6),
-            Child = _popupStack,
-            MinWidth = Math.Max(ActualWidth, 120),
-        };
-        popupBorder.SetResourceReference(Border.BackgroundProperty, "BgDarkBrush");
-        popupBorder.SetResourceReference(Border.BorderBrushProperty, "InputBorderBrush");
-
-        _flyout = new Window
-        {
-            WindowStyle = WindowStyle.None,
-            ResizeMode = ResizeMode.NoResize,
-            SizeToContent = SizeToContent.WidthAndHeight,
-            ShowInTaskbar = false,
-            Topmost = true,
-            AllowsTransparency = false,
-            Background = (Brush)Application.Current.FindResource("BgDarkBrush"),
-            Content = popupBorder
-        };
-
-        // Position below the trigger (convert physical pixels back to DIPs for PerMonitorV2)
-        var screenPos = PointToScreen(new Point(0, ActualHeight + 2));
-        var source = PresentationSource.FromVisual(this);
-        if (source?.CompositionTarget != null)
-        {
-            var dpiX = source.CompositionTarget.TransformToDevice.M11;
-            var dpiY = source.CompositionTarget.TransformToDevice.M22;
-            screenPos = new Point(screenPos.X / dpiX, screenPos.Y / dpiY);
+            var box = FlyoutKit.SearchBox("Search\u2026", out _search);
+            _search.TextChanged += (_, _) => { RebuildRows(); scroll.ScrollToTop(); };
+            frame = FlyoutKit.Frame(FlyoutKit.SearchLayout(box, scroll));
         }
-        _flyout.Left = screenPos.X;
-        _flyout.Top = screenPos.Y;
+        else frame = FlyoutKit.Frame(scroll, 6);
+        RebuildRows();
 
+        // As wide as the longest name, and at least as wide as the field
+        frame.MinWidth = Math.Max(ActualWidth, _search != null ? 280 : 120);
+        frame.MaxWidth = Math.Max(frame.MinWidth, 460);
+        frame.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+        double wanted = Math.Min(frame.DesiredSize.Height, 360);
+        var spot = FlyoutKit.Place(this, frame.DesiredSize.Width, wanted, Math.Min(wanted, 120), wanted, gap: 3);
+        // Fixed, so searching doesn't change it. A longer list needs room for the scroll bar
+        frame.Width = frame.DesiredSize.Width + (frame.DesiredSize.Height > spot.Height ? 12 : 0);
+        frame.Height = spot.Height;
+
+        _flyout = FlyoutKit.CreateWindow(frame, spot.Left, spot.Top);
         _flyout.Deactivated += (_, _) => CloseFlyout();
-        _flyout.KeyDown += (_, e) => { if (e.Key == Key.Escape) CloseFlyout(); };
-
-        // Slide-down + fade-in animation (120ms)
-        var translate = new TranslateTransform(0, -8);
-        popupBorder.RenderTransform = translate;
-        popupBorder.Opacity = 0;
-
+        _flyout.PreviewKeyDown += (_, e) => _keys.Handle(e, _search, CloseFlyout);
         _flyout.Show();
         _isOpen = true;
-
-        var slideAnim = new DoubleAnimation(-8, 0, new Duration(TimeSpan.FromMilliseconds(120)))
-            { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } };
-        var fadeAnim = new DoubleAnimation(0, 1, new Duration(TimeSpan.FromMilliseconds(120)));
-        translate.BeginAnimation(TranslateTransform.YProperty, slideAnim);
-        popupBorder.BeginAnimation(UIElement.OpacityProperty, fadeAnim);
-
-        BorderBrush = new SolidColorBrush(AccentColor);
-        this.SetResourceReference(BackgroundProperty, "InputBgBrush");
-        _chevron.Foreground = new SolidColorBrush(AccentColor);
-
-        if (showFilter)
-            _filterBox.Focus();
+        _flyout.Activate();
+        _search?.Focus();
+        FlyoutKit.AnimateIn(frame, spot.Up);
+        PaintField(true);
+        if (_selectedIndex >= 0 && _selectedIndex < _itemsPanel.Children.Count)
+            ((FrameworkElement)_itemsPanel.Children[_selectedIndex]).BringIntoView();
     }
 
     private void CloseFlyout()
     {
         if (!_isOpen) return;
         _isOpen = false;
-
-        // Detach child before close so _popupStack can be reused
-        if (_flyout?.Content is Border b)
-            b.Child = null;
-
-        _flyout?.Close();
+        _lastClose = DateTime.UtcNow;
+        _keys.Clear();
+        var flyout = _flyout;
         _flyout = null;
-        this.SetResourceReference(BorderBrushProperty, "InputBorderBrush");
-        this.SetResourceReference(BackgroundProperty, "InputBgBrush");
-        _chevron.SetResourceReference(MaterialIcon.ForegroundProperty, "TextDimBrush");
+        flyout?.Close();
+        PaintField(IsMouseOver);
     }
 
-    // ── Popup item rendering ────────────────────────────────────
-
-    private void ApplyFilter()
-    {
-        if (string.IsNullOrEmpty(_filterText))
-        {
-            foreach (UIElement child in _itemsPanel.Children)
-                child.Visibility = Visibility.Visible;
-            return;
-        }
-
-        for (int i = 0; i < _items.Count && i < _itemsPanel.Children.Count; i++)
-        {
-            var match = _items[i].Display.Contains(_filterText, StringComparison.OrdinalIgnoreCase);
-            _itemsPanel.Children[i].Visibility = match ? Visibility.Visible : Visibility.Collapsed;
-        }
-    }
-
-    private void RebuildPopupItems()
+    private void RebuildRows()
     {
         _itemsPanel.Children.Clear();
+        _keys.Clear();
+        string query = _search?.Text.Trim() ?? "";
         for (int i = 0; i < _items.Count; i++)
         {
-            int idx = i;
-            var (display, _, icon, iconColor) = _items[i];
-            bool selected = idx == _selectedIndex;
-
-            var accentBar = new Border
+            int index = i;
+            if (!_items[i].Display.Contains(query, StringComparison.OrdinalIgnoreCase)) continue;
+            void Pick()
             {
-                Width = 2,
-                Background = selected
-                    ? new SolidColorBrush(AccentColor)
-                    : Brushes.Transparent,
-                CornerRadius = new CornerRadius(1),
-                Margin = new Thickness(0, 2, 8, 2)
-            };
-
-            var rowGrid = new Grid();
-            rowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            Grid.SetColumn(accentBar, 0);
-            rowGrid.Children.Add(accentBar);
-
-            int textCol = 1;
-
-            if (!string.IsNullOrEmpty(icon))
-            {
-                rowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-                var iconText = new TextBlock
-                {
-                    Text = icon,
-                    FontSize = 12,
-                    Foreground = new SolidColorBrush(iconColor ?? AccentColor),
-                    VerticalAlignment = VerticalAlignment.Center,
-                    Margin = new Thickness(0, 0, 6, 0)
-                };
-                Grid.SetColumn(iconText, 1);
-                rowGrid.Children.Add(iconText);
-                textCol = 2;
-            }
-
-            rowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-
-            var itemText = new TextBlock
-            {
-                Text = display,
-                FontSize = 11.5,
-                Foreground = selected
-                    ? new SolidColorBrush(AccentColor)
-                    : new SolidColorBrush(Color.FromRgb(0xCC, 0xCC, 0xCC)),
-                FontWeight = selected ? FontWeights.Medium : FontWeights.Normal,
-                VerticalAlignment = VerticalAlignment.Center,
-                TextTrimming = TextTrimming.CharacterEllipsis
-            };
-            Grid.SetColumn(itemText, textCol);
-            rowGrid.Children.Add(itemText);
-
-            var itemBorder = new Border
-            {
-                CornerRadius = new CornerRadius(8),
-                Margin = new Thickness(0, 1, 0, 1),
-                Padding = new Thickness(6, 7, 10, 7),
-                Cursor = Cursors.Hand,
-                Background = selected
-                    ? new SolidColorBrush(Color.FromArgb(0x1F, AccentColor.R, AccentColor.G, AccentColor.B))
-                    : Brushes.Transparent,
-                SnapsToDevicePixels = true,
-                Child = rowGrid
-            };
-
-            itemBorder.MouseEnter += (_, _) =>
-            {
-                if (idx != _selectedIndex)
-                {
-                    itemBorder.SetResourceReference(Border.BackgroundProperty, "InputBgBrush");
-                    itemText.Foreground = new SolidColorBrush(Color.FromRgb(0xE8, 0xE8, 0xE8));
-                }
-            };
-            itemBorder.MouseLeave += (_, _) =>
-            {
-                bool sel = idx == _selectedIndex;
-                itemBorder.Background = sel
-                    ? new SolidColorBrush(Color.FromArgb(0x1F, AccentColor.R, AccentColor.G, AccentColor.B))
-                    : Brushes.Transparent;
-                itemText.Foreground = sel
-                    ? new SolidColorBrush(AccentColor)
-                    : new SolidColorBrush(Color.FromRgb(0xCC, 0xCC, 0xCC));
-            };
-
-            itemBorder.MouseLeftButtonUp += (_, e) =>
-            {
-                _selectedIndex = idx;
-                _label.Text = _items[idx].Display;
-                _label.Foreground = new SolidColorBrush(Color.FromRgb(0xE8, 0xE8, 0xE8));
-                UpdateLabelIcon(idx);
+                _selectedIndex = index;
+                UpdateLabel();
                 CloseFlyout();
-                HighlightSelectedItem();
                 SelectionChanged?.Invoke(this, EventArgs.Empty);
-                e.Handled = true;
-            };
-
-            _itemsPanel.Children.Add(itemBorder);
-        }
-        HighlightSelectedItem();
-    }
-
-    private void UpdateLabelIcon(int idx)
-    {
-        if (idx >= 0 && idx < _items.Count)
-        {
-            var (_, _, icon, iconColor) = _items[idx];
-            if (!string.IsNullOrEmpty(icon))
-            {
-                _labelIcon.Text = icon;
-                _labelIcon.Foreground = new SolidColorBrush(iconColor ?? AccentColor);
-                _labelIcon.Visibility = Visibility.Visible;
-                return;
             }
+            var row = FlyoutKit.Row(BuildIcon(i, 24), _items[i].Display, null, i == _selectedIndex, Pick, color: AccentColor);
+            _itemsPanel.Children.Add(row);
+            _keys.Add(row, Pick);
         }
-        _labelIcon.Visibility = Visibility.Collapsed;
-    }
-
-    private void HighlightSelectedItem()
-    {
-        for (int i = 0; i < _itemsPanel.Children.Count; i++)
-        {
-            if (_itemsPanel.Children[i] is Border b && b.Child is Grid g)
-            {
-                bool selected = i == _selectedIndex;
-
-                b.Background = selected
-                    ? new SolidColorBrush(Color.FromArgb(0x1F, AccentColor.R, AccentColor.G, AccentColor.B))
-                    : Brushes.Transparent;
-
-                if (g.Children[0] is Border accentBar)
-                {
-                    accentBar.Background = selected
-                        ? new SolidColorBrush(AccentColor)
-                        : Brushes.Transparent;
-                }
-
-                if (g.Children[g.Children.Count - 1] is TextBlock t)
-                {
-                    t.Foreground = selected
-                        ? new SolidColorBrush(AccentColor)
-                        : new SolidColorBrush(Color.FromRgb(0xCC, 0xCC, 0xCC));
-                    t.FontWeight = selected ? FontWeights.Medium : FontWeights.Normal;
-                }
-            }
-        }
+        if (query.Length > 0 && _keys.Count > 0) _keys.Set(0);
+        if (_itemsPanel.Children.Count > 0) return;
+        var none = UiKit.MutedText(query.Length > 0 ? $"Nothing matches \u201C{query}\u201D." : "Nothing to choose from.", 12);
+        none.Margin = new Thickness(8, 6, 8, 6);
+        _itemsPanel.Children.Add(none);
     }
 }

@@ -1,29 +1,28 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
-using System.Windows.Media.Animation;
-using System.Windows.Media.Effects;
 using Material.Icons;
 using Material.Icons.WPF;
 
 namespace AmpUp.Controls;
 
 /// <summary>
-/// Multi-select list picker with checkboxes — for cycle device subset selection.
-/// Opens a floating borderless Window flyout with a scrollable checklist.
-/// Uses Window instead of Popup to avoid Win11 click-through bugs. API mirrors ListPicker.
+/// The same field and list as <see cref="ListPicker"/>, but any number of rows can be ticked and the list
+/// stays open. Used to choose which devices a button cycles through.
 /// </summary>
 public class CheckListPicker : Border
 {
-    private readonly TextBlock _label;
-    private readonly MaterialIcon _chevron;
-    private readonly StackPanel _itemsPanel;
-    private readonly ScrollViewer _scrollViewer;
+    private readonly TextBlock _label = new() { FontSize = 12.5, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
+    private readonly MaterialIcon _chevron = UiKit.Icon(MaterialIconKind.ChevronDown, 16);
+    private readonly StackPanel _itemsPanel = new();
+    private readonly FlyoutKeys _keys = new();
     private Window? _flyout;
-    private bool _isOpen = false;
+    private bool _isOpen;
+    private DateTime _lastClose = DateTime.MinValue;
 
     private readonly List<(string Display, string Id, bool Checked)> _items = new();
 
@@ -35,97 +34,65 @@ public class CheckListPicker : Border
 
     public CheckListPicker()
     {
-        // Trigger matches GridPicker / ListPicker: rounded input-coloured field + Material chevron.
         BorderThickness = new Thickness(1);
-        CornerRadius = new CornerRadius(8);
+        CornerRadius = new CornerRadius(10);
         Padding = new Thickness(10, 6, 8, 6);
+        MinHeight = 32;
         Cursor = Cursors.Hand;
         SnapsToDevicePixels = true;
-        this.SetResourceReference(BackgroundProperty, "InputBgBrush");
-        this.SetResourceReference(BorderBrushProperty, "InputBorderBrush");
 
         var grid = new Grid();
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-
-        _label = new TextBlock
-        {
-            Text = "All devices",
-            FontSize = 11.5,
-            Foreground = new SolidColorBrush(Color.FromRgb(0x88, 0x88, 0x88)),
-            VerticalAlignment = VerticalAlignment.Center,
-            TextTrimming = TextTrimming.CharacterEllipsis
-        };
-        Grid.SetColumn(_label, 0);
         grid.Children.Add(_label);
-
-        _chevron = new MaterialIcon
-        {
-            Kind = MaterialIconKind.ChevronDown,
-            Width = 16, Height = 16,
-            VerticalAlignment = VerticalAlignment.Center,
-            Margin = new Thickness(6, 0, 0, 0)
-        };
-        _chevron.SetResourceReference(MaterialIcon.ForegroundProperty, "TextDimBrush");
+        _chevron.Margin = new Thickness(6, 0, 0, 0);
         Grid.SetColumn(_chevron, 1);
         grid.Children.Add(_chevron);
-
         Child = grid;
+        UpdateLabel();
+        PaintField(false);
 
-        _itemsPanel = new StackPanel();
-        _scrollViewer = new ScrollViewer
-        {
-            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-            MaxHeight = 250,
-            Content = _itemsPanel
-        };
-
-        MouseEnter += (_, _) =>
-        {
-            if (!_isOpen)
-            {
-                BorderBrush = new SolidColorBrush(Color.FromArgb(0x80, AccentColor.R, AccentColor.G, AccentColor.B));
-                this.SetResourceReference(BackgroundProperty, "InputBgBrush");
-            }
-        };
-        MouseLeave += (_, _) =>
-        {
-            if (!_isOpen)
-            {
-                this.SetResourceReference(BorderBrushProperty, "InputBorderBrush");
-                this.SetResourceReference(BackgroundProperty, "InputBgBrush");
-            }
-        };
-
+        MouseEnter += (_, _) => PaintField(true);
+        MouseLeave += (_, _) => PaintField(_isOpen);
         MouseLeftButtonUp += (_, e) =>
         {
-            if (_isOpen) CloseFlyout(); else OpenFlyout();
             e.Handled = true;
+            if (_isOpen) CloseFlyout();
+            // The press that got here already closed the list, by taking the focus away from it
+            else if ((DateTime.UtcNow - _lastClose).TotalMilliseconds > 250) OpenFlyout();
         };
+    }
+
+    private void PaintField(bool hot)
+    {
+        if (hot)
+        {
+            BorderBrush = new SolidColorBrush(ThemeManager.WithAlpha(AccentColor, 0xAA));
+            Background = new SolidColorBrush(ThemeManager.WithAlpha(AccentColor, 0x14));
+            _chevron.Foreground = new SolidColorBrush(AccentColor);
+        }
+        else
+        {
+            SetResourceReference(BorderBrushProperty, "InputBorderBrush");
+            SetResourceReference(BackgroundProperty, "InputBgBrush");
+            _chevron.SetResourceReference(MaterialIcon.ForegroundProperty, "TextDimBrush");
+        }
     }
 
     public void AddItem(string display, string id, bool isChecked = false)
     {
         _items.Add((display, id, isChecked));
-        RebuildPopupItems();
-        UpdateLabel();
+        ItemsChanged();
     }
 
     public void ClearItems()
     {
         _items.Clear();
-        RebuildPopupItems();
-        UpdateLabel();
+        ItemsChanged();
     }
 
     /// <summary>Returns device IDs of all checked items. Empty list = cycle all.</summary>
-    public List<string> GetCheckedIds()
-    {
-        var result = new List<string>();
-        foreach (var (_, id, ch) in _items)
-            if (ch) result.Add(id);
-        return result;
-    }
+    public List<string> GetCheckedIds() => _items.Where(item => item.Checked).Select(item => item.Id).ToList();
 
     /// <summary>
     /// Sets checked state by matching IDs. Selected devices that are currently
@@ -151,216 +118,91 @@ public class CheckListPicker : Border
             var (display, id, _) = _items[i];
             _items[i] = (display, id, idSet.Contains(id));
         }
-        RebuildPopupItems();
-        UpdateLabel();
+        ItemsChanged();
     }
 
     private void ToggleItem(int idx)
     {
         var (display, id, ch) = _items[idx];
         _items[idx] = (display, id, !ch);
-        RebuildPopupItems();
-        UpdateLabel();
+        ItemsChanged();
+        if (_isOpen) _keys.Set(idx);
         SelectionChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    // OpenFlyout builds the rows, so filling a closed list costs nothing.
+    private void ItemsChanged()
+    {
+        UpdateLabel();
+        if (_isOpen) RebuildRows();
     }
 
     private void UpdateLabel()
     {
-        var checkedCount = 0;
-        foreach (var (_, _, ch) in _items)
-            if (ch) checkedCount++;
-
-        if (checkedCount == 0)
-        {
-            _label.Text = "All devices";
-            _label.Foreground = new SolidColorBrush(Color.FromRgb(0x88, 0x88, 0x88));
-        }
-        else if (checkedCount == 1)
-        {
-            foreach (var (display, _, ch) in _items)
-                if (ch) { _label.Text = display; break; }
-            _label.Foreground = new SolidColorBrush(Color.FromRgb(0xE8, 0xE8, 0xE8));
-        }
-        else
-        {
-            _label.Text = $"{checkedCount} devices";
-            _label.Foreground = new SolidColorBrush(Color.FromRgb(0xE8, 0xE8, 0xE8));
-        }
+        var on = _items.Where(item => item.Checked).ToList();
+        _label.Text = on.Count switch { 0 => "All devices", 1 => on[0].Display, _ => $"{on.Count} devices" };
+        _label.ToolTip = on.Count > 1 ? string.Join("\n", on.Select(item => item.Display)) : null;
+        _label.SetResourceReference(TextBlock.ForegroundProperty, on.Count == 0 ? "TextSecBrush" : "TextPrimaryBrush");
     }
 
     // ── Flyout window ────────────────────────────────────────────
 
     private void OpenFlyout()
     {
-        RebuildPopupItems();
+        if (_itemsPanel.Parent is ScrollViewer old) old.Content = null;
+        RebuildRows();
+        var scroll = new ScrollViewer { Content = _itemsPanel, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Focusable = false };
+        var frame = FlyoutKit.Frame(scroll, 6);
+        frame.MinWidth = Math.Max(ActualWidth, 160);
+        frame.MaxWidth = Math.Max(frame.MinWidth, 460);
+        frame.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+        double wanted = Math.Min(frame.DesiredSize.Height, 360);
+        var spot = FlyoutKit.Place(this, frame.DesiredSize.Width, wanted, Math.Min(wanted, 120), wanted, gap: 3);
+        frame.Width = frame.DesiredSize.Width + (frame.DesiredSize.Height > spot.Height ? 12 : 0);
+        frame.Height = spot.Height;
 
-        // Detach scroll viewer from any previous flyout
-        if (_scrollViewer.Parent != null)
-        {
-            var oldParent = _scrollViewer.Parent as Border;
-            if (oldParent != null) oldParent.Child = null;
-        }
-
-        var popupBorder = new Border
-        {
-            BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(12),
-            Padding = new Thickness(6),
-            Child = _scrollViewer,
-            MinWidth = Math.Max(ActualWidth, 120),
-        };
-        popupBorder.SetResourceReference(Border.BackgroundProperty, "BgDarkBrush");
-        popupBorder.SetResourceReference(Border.BorderBrushProperty, "InputBorderBrush");
-
-        _flyout = new Window
-        {
-            WindowStyle = WindowStyle.None,
-            ResizeMode = ResizeMode.NoResize,
-            SizeToContent = SizeToContent.WidthAndHeight,
-            ShowInTaskbar = false,
-            Topmost = true,
-            AllowsTransparency = false,
-            Background = (Brush)Application.Current.FindResource("BgDarkBrush"),
-            Content = popupBorder
-        };
-
-        var screenPos = PointToScreen(new Point(0, ActualHeight + 2));
-        var source = PresentationSource.FromVisual(this);
-        if (source?.CompositionTarget != null)
-        {
-            var dpiX = source.CompositionTarget.TransformToDevice.M11;
-            var dpiY = source.CompositionTarget.TransformToDevice.M22;
-            screenPos = new Point(screenPos.X / dpiX, screenPos.Y / dpiY);
-        }
-        _flyout.Left = screenPos.X;
-        _flyout.Top = screenPos.Y;
-
+        _flyout = FlyoutKit.CreateWindow(frame, spot.Left, spot.Top);
         _flyout.Deactivated += (_, _) => CloseFlyout();
-        _flyout.KeyDown += (_, e) => { if (e.Key == Key.Escape) CloseFlyout(); };
-
-        // Slide-down + fade-in animation (120ms)
-        var translate = new TranslateTransform(0, -8);
-        popupBorder.RenderTransform = translate;
-        popupBorder.Opacity = 0;
-
+        _flyout.PreviewKeyDown += (_, e) => _keys.Handle(e, null, CloseFlyout);
         _flyout.Show();
         _isOpen = true;
-
-        var slideAnim = new DoubleAnimation(-8, 0, new Duration(TimeSpan.FromMilliseconds(120)))
-            { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } };
-        var fadeAnim = new DoubleAnimation(0, 1, new Duration(TimeSpan.FromMilliseconds(120)));
-        translate.BeginAnimation(TranslateTransform.YProperty, slideAnim);
-        popupBorder.BeginAnimation(UIElement.OpacityProperty, fadeAnim);
-
-        BorderBrush = new SolidColorBrush(AccentColor);
-        this.SetResourceReference(BackgroundProperty, "InputBgBrush");
-        _chevron.Foreground = new SolidColorBrush(AccentColor);
+        _flyout.Activate();
+        FlyoutKit.AnimateIn(frame, spot.Up);
+        PaintField(true);
     }
 
     private void CloseFlyout()
     {
         if (!_isOpen) return;
         _isOpen = false;
-
-        // Detach child before close so ScrollViewer can be reused
-        if (_flyout?.Content is Border b)
-            b.Child = null;
-
-        _flyout?.Close();
+        _lastClose = DateTime.UtcNow;
+        _keys.Clear();
+        var flyout = _flyout;
         _flyout = null;
-
-        this.SetResourceReference(BorderBrushProperty, "InputBorderBrush");
-        this.SetResourceReference(BackgroundProperty, "InputBgBrush");
-        _chevron.SetResourceReference(MaterialIcon.ForegroundProperty, "TextDimBrush");
+        flyout?.Close();
+        PaintField(IsMouseOver);
     }
 
-    private void RebuildPopupItems()
+    private void RebuildRows()
     {
         _itemsPanel.Children.Clear();
-
+        _keys.Clear();
         for (int i = 0; i < _items.Count; i++)
         {
             int idx = i;
-            var (display, _, isChecked) = _items[i];
-
-            var checkBox = new Border
-            {
-                Width = 16, Height = 16,
-                BorderBrush = isChecked
-                    ? new SolidColorBrush(AccentColor)
-                    : new SolidColorBrush(Color.FromRgb(0x8A, 0x8A, 0x8A)),
-                BorderThickness = new Thickness(1.5),
-                CornerRadius = new CornerRadius(4),
-                Background = isChecked
-                    ? new SolidColorBrush(Color.FromArgb(0x40, AccentColor.R, AccentColor.G, AccentColor.B))
-                    : Brushes.Transparent,
-                VerticalAlignment = VerticalAlignment.Center,
-                Margin = new Thickness(2, 0, 8, 0)
-            };
-
-            if (isChecked)
-            {
-                checkBox.Child = new MaterialIcon
-                {
-                    Kind = MaterialIconKind.Check,
-                    Width = 12, Height = 12,
-                    Foreground = new SolidColorBrush(AccentColor),
-                    HorizontalAlignment = HorizontalAlignment.Center,
-                    VerticalAlignment = VerticalAlignment.Center
-                };
-            }
-
-            var itemText = new TextBlock
-            {
-                Text = display,
-                FontSize = 11.5,
-                Foreground = isChecked
-                    ? new SolidColorBrush(AccentColor)
-                    : new SolidColorBrush(Color.FromRgb(0xCC, 0xCC, 0xCC)),
-                VerticalAlignment = VerticalAlignment.Center,
-                TextTrimming = TextTrimming.CharacterEllipsis
-            };
-
-            var rowGrid = new Grid();
-            rowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            rowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            Grid.SetColumn(checkBox, 0);
-            Grid.SetColumn(itemText, 1);
-            rowGrid.Children.Add(checkBox);
-            rowGrid.Children.Add(itemText);
-
-            var itemBorder = new Border
-            {
-                CornerRadius = new CornerRadius(8),
-                Margin = new Thickness(0, 1, 0, 1),
-                Padding = new Thickness(6, 7, 10, 7),
-                Cursor = Cursors.Hand,
-                Background = isChecked
-                    ? new SolidColorBrush(Color.FromArgb(0x1F, AccentColor.R, AccentColor.G, AccentColor.B))
-                    : Brushes.Transparent,
-                SnapsToDevicePixels = true,
-                Child = rowGrid
-            };
-
-            itemBorder.MouseEnter += (_, _) =>
-            {
-                if (!_items[idx].Checked)
-                    itemBorder.SetResourceReference(Border.BackgroundProperty, "InputBgBrush");
-            };
-            itemBorder.MouseLeave += (_, _) =>
-            {
-                itemBorder.Background = _items[idx].Checked
-                    ? new SolidColorBrush(Color.FromArgb(0x1F, AccentColor.R, AccentColor.G, AccentColor.B))
-                    : Brushes.Transparent;
-            };
-
-            itemBorder.MouseLeftButtonUp += (_, e) =>
-            {
-                ToggleItem(idx);
-                e.Handled = true;
-            };
-
-            _itemsPanel.Children.Add(itemBorder);
+            var (display, id, on) = _items[i];
+            var kind = FlyoutKit.DeviceKind(id, display);
+            var icon = kind == null ? null : GridPicker.BuildTile(kind, null, null, kind == MaterialIconKind.Microphone ? FlyoutKit.InputColor : FlyoutKit.OutputColor, 24);
+            var box = UiKit.Icon(on ? MaterialIconKind.CheckboxMarked : MaterialIconKind.CheckboxBlankOutline, 17);
+            if (on) box.Foreground = new SolidColorBrush(AccentColor);
+            box.Margin = new Thickness(10, 0, 0, 0);
+            var row = FlyoutKit.Row(icon, display, null, on, () => ToggleItem(idx), box, AccentColor);
+            _itemsPanel.Children.Add(row);
+            _keys.Add(row, () => ToggleItem(idx));
         }
+        if (_items.Count > 0) return;
+        var none = UiKit.MutedText("No devices found.", 12);
+        none.Margin = new Thickness(8, 6, 8, 6);
+        _itemsPanel.Children.Add(none);
     }
 }

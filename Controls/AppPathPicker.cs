@@ -421,7 +421,7 @@ public class AppPathPicker : System.Windows.Controls.Border
         CloseFlyout();
         var dlg = new Microsoft.Win32.OpenFileDialog
         {
-            Title = "Select Application",
+            Title = "Pick an app",
             Filter = "Executables (*.exe)|*.exe|Batch Files (*.bat)|*.bat|All Files (*.*)|*.*",
             FilterIndex = 1,
         };
@@ -441,140 +441,34 @@ public class AppPathPicker : System.Windows.Controls.Border
 
     private void OpenFlyout()
     {
-        var accent = ThemeManager.Accent;
         var running = BuildRunning();
         var recent = BuildRecent();
         var common = BuildCommon();
 
-        var listPanel = new StackPanel();
-        var scroll = new ScrollViewer
-        {
-            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
-            Content = listPanel,
-            Focusable = false,
-        };
-
-        var searchBox = new TextBox
-        {
-            FontSize = 12.5, BorderThickness = new Thickness(0), Background = Brushes.Transparent,
-            Padding = new Thickness(0, 2, 0, 2), VerticalContentAlignment = VerticalAlignment.Center,
-        };
-        searchBox.SetResourceReference(TextBox.ForegroundProperty, "TextPrimaryBrush");
-        searchBox.SetResourceReference(TextBox.CaretBrushProperty, "TextPrimaryBrush");
-        var ph = new TextBlock
-        {
-            Text = _mode == PickerMode.ProcessName ? "Search apps or type a process name…" : "Search apps…",
-            FontSize = 12.5, IsHitTestVisible = false, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(2, 0, 0, 0),
-        };
-        ph.SetResourceReference(TextBlock.ForegroundProperty, "TextDimBrush");
-
-        var searchGrid = new Grid();
-        searchGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        searchGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        var mag = UiKit.Icon(MaterialIconKind.Magnify, 16);
-        mag.Margin = new Thickness(0, 0, 8, 0);
-        searchGrid.Children.Add(mag);
-        var textHost = new Grid();
-        textHost.Children.Add(searchBox);
-        textHost.Children.Add(ph);
-        Grid.SetColumn(textHost, 1);
-        searchGrid.Children.Add(textHost);
-        var searchBorder = new System.Windows.Controls.Border
-        {
-            CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1),
-            Padding = new Thickness(10, 7, 10, 7), Margin = new Thickness(0, 0, 0, 8), Child = searchGrid,
-        };
-        searchBorder.SetResourceReference(System.Windows.Controls.Border.BackgroundProperty, "InputBgBrush");
-        searchBorder.SetResourceReference(System.Windows.Controls.Border.BorderBrushProperty, "InputBorderBrush");
-
-        var hint = new TextBlock { Text = "↑ ↓ to move  ·  Enter to choose  ·  Esc to close", FontSize = 10, Margin = new Thickness(4, 8, 0, 0) };
-        hint.SetResourceReference(TextBlock.ForegroundProperty, "TextDimBrush");
-
-        var root = new DockPanel();
-        DockPanel.SetDock(searchBorder, Dock.Top);
-        DockPanel.SetDock(hint, Dock.Bottom);
-        root.Children.Add(searchBorder);
-        root.Children.Add(hint);
-        root.Children.Add(scroll);
-
-        var popup = new System.Windows.Controls.Border
-        {
-            BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(12), Padding = new Thickness(10), Child = root,
-        };
-        popup.SetResourceReference(System.Windows.Controls.Border.BackgroundProperty, "BgDarkBrush");
-        popup.SetResourceReference(System.Windows.Controls.Border.BorderBrushProperty, "InputBorderBrush");
-
-        var navRows = new List<(System.Windows.Controls.Border Row, Action Activate)>();
-        int nav = -1;
+        bool byName = _mode == PickerMode.ProcessName;
+        var keys = new FlyoutKeys();
+        var list = new StackPanel();
+        var scroll = new ScrollViewer { Content = list, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Focusable = false };
+        var searchBorder = FlyoutKit.SearchBox(byName ? "Search apps or type a process name…" : "Search apps…", out var search);
+        var frame = FlyoutKit.Frame(FlyoutKit.SearchLayout(searchBorder, scroll));
         System.Windows.Controls.Border? currentRow = null;
 
-        void SetNav(int idx)
+        void AddRow(ImageSource? icon, MaterialIconKind? kind, string title, string description, bool selected, Action pick)
         {
-            if (nav >= 0 && nav < navRows.Count) navRows[nav].Row.BorderBrush = Brushes.Transparent;
-            nav = idx;
-            if (idx >= 0 && idx < navRows.Count)
-            {
-                navRows[idx].Row.BorderBrush = new SolidColorBrush(ThemeManager.WithAlpha(accent, 0x88));
-                navRows[idx].Row.BringIntoView();
-            }
-        }
-
-        FrameworkElement Tile(ImageSource? icon, MaterialIconKind? kind, Color color)
-            => GridPicker.BuildTile(kind ?? MaterialIconKind.Application, null, icon, color, 32);
-
-        System.Windows.Controls.Border MakeRow(FrameworkElement tile, string title, string? desc, bool selected, Action activate)
-        {
-            var row = new System.Windows.Controls.Border
-            {
-                CornerRadius = new CornerRadius(8), Padding = new Thickness(8, 6, 10, 6), Margin = new Thickness(0, 1, 0, 1),
-                BorderThickness = new Thickness(1), BorderBrush = Brushes.Transparent, Cursor = Cursors.Hand, SnapsToDevicePixels = true,
-                Background = selected ? new SolidColorBrush(ThemeManager.WithAlpha(accent, 0x22)) : Brushes.Transparent,
-            };
-            var normalBg = row.Background;
-            var g = new Grid();
-            g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            tile.Margin = new Thickness(0, 0, 10, 0);
-            g.Children.Add(tile);
-            var sp = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-            var t = new TextBlock { Text = title, FontSize = 12.5, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis };
-            if (selected) t.Foreground = new SolidColorBrush(accent);
-            else t.SetResourceReference(TextBlock.ForegroundProperty, "TextPrimaryBrush");
-            sp.Children.Add(t);
-            if (!string.IsNullOrEmpty(desc))
-            {
-                var d = new TextBlock { Text = desc, FontSize = 10.5, Margin = new Thickness(0, 1, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis, ToolTip = desc };
-                d.SetResourceReference(TextBlock.ForegroundProperty, "TextSecBrush");
-                sp.Children.Add(d);
-            }
-            Grid.SetColumn(sp, 1);
-            g.Children.Add(sp);
-            if (selected)
-            {
-                var check = new MaterialIcon { Kind = MaterialIconKind.Check, Width = 16, Height = 16, Foreground = new SolidColorBrush(accent), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0) };
-                Grid.SetColumn(check, 2);
-                g.Children.Add(check);
-                currentRow = row;
-            }
-            row.Child = g;
-            row.MouseEnter += (_, _) => { if (!selected) row.SetResourceReference(System.Windows.Controls.Border.BackgroundProperty, "InputBgBrush"); };
-            row.MouseLeave += (_, _) => { if (!selected) row.Background = normalBg; };
-            row.MouseLeftButtonUp += (_, e) => { e.Handled = true; activate(); };
-            navRows.Add((row, activate));
-            return row;
+            var row = FlyoutKit.Row(GridPicker.BuildTile(kind ?? MaterialIconKind.Application, null, icon, ThemeManager.Accent, 32), title, description, selected, pick);
+            if (selected) currentRow = row;
+            list.Children.Add(row);
+            keys.Add(row, pick);
         }
 
         bool IsCurrent(string v) => !string.IsNullOrWhiteSpace(_value) && v.Equals(_value.Trim(), StringComparison.OrdinalIgnoreCase);
 
         void Rebuild()
         {
-            listPanel.Children.Clear();
-            navRows.Clear();
-            nav = -1;
+            list.Children.Clear();
+            keys.Clear();
             currentRow = null;
-            string q = searchBox.Text.Trim();
+            string q = search.Text.Trim();
             var terms = q.Split(' ', StringSplitOptions.RemoveEmptyEntries);
             bool Match(Row r) => terms.All(t => (r.Title + " " + r.Value + " " + r.Description).Contains(t, StringComparison.OrdinalIgnoreCase));
 
@@ -583,127 +477,60 @@ public class AppPathPicker : System.Windows.Controls.Border
             {
                 var items = source.Where(Match).Where(r => !shown.Contains(r.Value)).ToList();
                 if (items.Count == 0) return;
-                listPanel.Children.Add(UiKit.SectionHeader(header, items.Count.ToString()));
+                list.Children.Add(FlyoutKit.Section(header, first: list.Children.Count == 0));
                 foreach (var r in items)
                 {
                     shown.Add(r.Value);
-                    var v = r.Value;
-                    listPanel.Children.Add(MakeRow(Tile(r.Icon, r.Kind, accent), r.Title, r.Description, IsCurrent(v), () => Commit(v)));
+                    AddRow(r.Icon, r.Kind, r.Title, r.Description, IsCurrent(r.Value), () => Commit(r.Value));
                 }
             }
 
-            Section("RUNNING APPS", running);
-            Section("RECENTLY USED", recent);
-            Section("COMMON APPS", common);
+            Section("Open now", running);
+            Section("Recently used", recent);
+            Section("Common apps", common);
 
-            if (navRows.Count == 0 && q.Length > 0)
+            if (keys.Count == 0 && q.Length > 0)
             {
-                var none = new TextBlock { Text = "No matching apps.", FontSize = 11.5, Margin = new Thickness(6, 4, 6, 8) };
-                none.SetResourceReference(TextBlock.ForegroundProperty, "TextSecBrush");
-                listPanel.Children.Add(none);
+                var none = UiKit.MutedText($"Nothing matches “{q}”.", 12);
+                none.Margin = new Thickness(6, 4, 6, 4);
+                list.Children.Add(none);
             }
 
-            listPanel.Children.Add(UiKit.SectionHeader("OTHER"));
+            list.Children.Add(FlyoutKit.Section("Something else", first: false));
             bool looksLikePath = q.Contains('\\') || q.Contains('/') || q.EndsWith(".exe", StringComparison.OrdinalIgnoreCase);
-            if (q.Length > 0 && (_mode == PickerMode.ProcessName || looksLikePath)
-                && !shown.Contains(q))
-            {
-                string custom = q;
-                listPanel.Children.Add(MakeRow(Tile(null, MaterialIconKind.FormTextbox, accent), $"Use “{custom}”",
-                    _mode == PickerMode.ProcessName ? "Match any process whose name contains this text" : "Launch this path or command",
-                    false, () => Commit(custom)));
-            }
-            else if (_mode == PickerMode.ProcessName && q.Length == 0)
-            {
-                listPanel.Children.Add(MakeRow(Tile(null, MaterialIconKind.FormTextbox, accent), "Type a process name…",
-                    "Start typing above (e.g. discord, game.exe) to target an app that isn't running", false,
-                    () => { searchBox.Focus(); Keyboard.Focus(searchBox); }));
-            }
-            listPanel.Children.Add(MakeRow(Tile(null, MaterialIconKind.FolderOpenOutline, accent), "Browse for a file…",
-                _mode == PickerMode.ProcessName ? "Pick an .exe — its process name is used" : "Choose an .exe or .bat on disk",
-                false, BrowseForFile));
+            if (q.Length > 0 && (byName || looksLikePath) && !shown.Contains(q))
+                AddRow(null, MaterialIconKind.FormTextbox, $"Use “{q}”", byName ? "Match any process whose name contains this text" : "Launch this path or command", false, () => Commit(q));
+            else if (byName && q.Length == 0)
+                AddRow(null, MaterialIconKind.FormTextbox, "Type a process name…", "Start typing above (e.g. discord, game.exe) to target an app that isn't running", false,
+                    () => { search.Focus(); Keyboard.Focus(search); });
+            AddRow(null, MaterialIconKind.FolderOpenOutline, "Browse for a file…", byName ? "Pick an .exe and its process name is used" : "Choose an .exe or .bat on disk", false, BrowseForFile);
 
-            if (navRows.Count > 0 && q.Length > 0) SetNav(0);
+            if (keys.Count > 0 && q.Length > 0) keys.Set(0);
         }
 
-        searchBox.TextChanged += (_, _) =>
+        search.TextChanged += (_, _) =>
         {
-            ph.Visibility = searchBox.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
             Rebuild();
             scroll.ScrollToTop();
         };
 
-        // ── Placement (DPI-aware, flips upward when there's no room below) ──
         double width = Math.Max(ActualWidth, 380);
-        var belowPx = PointToScreen(new Point(0, ActualHeight + 4));
-        var abovePx = PointToScreen(new Point(0, -4));
-        var source = PresentationSource.FromVisual(this);
-        double dpiX = 1, dpiY = 1;
-        if (source?.CompositionTarget != null)
-        {
-            dpiX = source.CompositionTarget.TransformToDevice.M11;
-            dpiY = source.CompositionTarget.TransformToDevice.M22;
-        }
-        var wa = System.Windows.Forms.Screen.FromPoint(new System.Drawing.Point((int)belowPx.X, (int)belowPx.Y)).WorkingArea;
-        double waTop = wa.Top / dpiY, waBottom = wa.Bottom / dpiY, waLeft = wa.Left / dpiX, waRight = wa.Right / dpiX;
-        double belowY = belowPx.Y / dpiY, aboveY = abovePx.Y / dpiY;
-        double spaceBelow = waBottom - belowY - 8, spaceAbove = aboveY - waTop - 8;
-        bool openUp = spaceBelow < 380 && spaceAbove > spaceBelow;
-        double height = Math.Clamp(openUp ? spaceAbove : spaceBelow, 240, 480);
-        popup.Width = width;
-        popup.Height = height;
-        double left = belowPx.X / dpiX;
-        if (left + width > waRight) left = Math.Max(waLeft, waRight - width);
-        double top = openUp ? aboveY - height : belowY;
-
-        _flyout = new Window
-        {
-            WindowStyle = WindowStyle.None,
-            ResizeMode = ResizeMode.NoResize,
-            SizeToContent = SizeToContent.WidthAndHeight,
-            ShowInTaskbar = false,
-            Topmost = true,
-            AllowsTransparency = false,
-            Content = popup,
-            Left = left,
-            Top = top,
-        };
-        _flyout.SetResourceReference(Window.BackgroundProperty, "BgDarkBrush");
+        var spot = FlyoutKit.Place(this, width, wanted: 480, min: 240, flipBelow: 380);
+        frame.Width = width;
+        frame.Height = spot.Height;
+        _flyout = FlyoutKit.CreateWindow(frame, spot.Left, spot.Top);
         _flyout.Deactivated += (_, _) => CloseFlyout();
-        _flyout.PreviewKeyDown += (_, e) =>
-        {
-            switch (e.Key)
-            {
-                case Key.Escape:
-                    if (searchBox.Text.Length > 0) searchBox.Text = ""; else CloseFlyout();
-                    e.Handled = true; break;
-                case Key.Down:
-                    if (navRows.Count > 0) SetNav(nav < 0 ? 0 : Math.Min(nav + 1, navRows.Count - 1));
-                    e.Handled = true; break;
-                case Key.Up:
-                    if (navRows.Count > 0) SetNav(nav < 0 ? navRows.Count - 1 : Math.Max(nav - 1, 0));
-                    e.Handled = true; break;
-                case Key.Enter:
-                    if (nav >= 0 && nav < navRows.Count) navRows[nav].Activate();
-                    else if (navRows.Count > 0) navRows[0].Activate();
-                    e.Handled = true; break;
-            }
-        };
+        _flyout.PreviewKeyDown += (_, e) => keys.Handle(e, search, CloseFlyout);
 
         _isOpen = true;
         ApplyHotChrome();
         RotateChevron(180);
         Rebuild();
-        var translate = new TranslateTransform(0, openUp ? 8 : -8);
-        popup.RenderTransform = translate;
-        popup.Opacity = 0;
         _flyout.Show();
         _flyout.Activate();
-        searchBox.Focus();
-        Keyboard.Focus(searchBox);
+        search.Focus();
+        Keyboard.Focus(search);
         currentRow?.BringIntoView();
-        translate.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(openUp ? 8 : -8, 0, TimeSpan.FromMilliseconds(130))
-            { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
-        popup.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(130)));
+        FlyoutKit.AnimateIn(frame, spot.Up);
     }
 }
