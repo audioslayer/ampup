@@ -156,7 +156,7 @@ public partial class MixerView
             mine.Contains(r.App, StringComparer.OrdinalIgnoreCase), () => ToggleGroupApp(n3, idx, r.App), IsCheckbox: true)).ToList();
         list.Add(new GridPicker.Choice("Another app\u2026", "Find one on this PC", "browse other add", SectionClosed, MaterialIconKind.Plus, null, null, AppGroupColor, false, () =>
         {
-            string? app = AppPickerDialog.PickProcessName(Window.GetWindow(this));
+            string? app = AppPickerDialog.PickProcessName(Window.GetWindow(this), GroupedApps(n3, idx));
             if (app != null && !GroupedApps(n3, idx).Contains(app, StringComparer.OrdinalIgnoreCase)) ToggleGroupApp(n3, idx, app);
         }, StaysOpen: true));
         return list;

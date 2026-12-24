@@ -1501,7 +1501,7 @@ public partial class LightsView : UserControl
 
     private void OnProgramAppChipClick(int idx)
     {
-        var picker = new AppPickerDialog { Owner = Window.GetWindow(this) };
+        var picker = new AppPickerDialog(Window.GetWindow(this));
         if (picker.ShowDialog() != true) return;
 
         var processName = picker.SelectedProcessName;

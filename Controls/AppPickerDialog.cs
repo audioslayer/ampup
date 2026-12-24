@@ -1,33 +1,23 @@
-using System;
-using System.Collections.Generic;
 using System.Diagnostics;
-using System.Drawing;
 using System.IO;
-using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
+using System.Windows.Media.Effects;
 using System.Windows.Media.Imaging;
 using Material.Icons;
-using Material.Icons.WPF;
 
 namespace AmpUp.Controls;
 
 /// <summary>
-/// Modal app picker dialog — shows running apps + common presets.
-/// Returns the selected app's launch path plus its process name.
+/// Pick an app: the ones open now, the ones in the Start menu, or a file. Icon tiles with a search,
+/// like the lists in the Mixer. Returns the launch path and the process name.
 /// </summary>
-public class AppPickerDialog : Window
+public sealed class AppPickerDialog : Window
 {
-    private string? _selectedPath;
-    private string? _selectedProcessName;
-    private string? _selectedName;
-    private TextBox? _searchBox;
-    private StackPanel? _resultsPanel;
-    private readonly List<AppEntry> _allEntries = new();
-
     // Common apps with their typical install paths
     internal static readonly (string Name, string Path, string ProcessName, MaterialIconKind Icon)[] CommonApps =
     {
@@ -47,194 +37,74 @@ public class AppPickerDialog : Window
         ("Slack", @"%LocalAppData%\slack\slack.exe", "slack", MaterialIconKind.Slack),
         ("Teams", @"%LocalAppData%\Microsoft\Teams\Update.exe --processStart ms-teams.exe", "ms-teams", MaterialIconKind.MicrosoftTeams),
     };
+    private sealed record AppEntry(string Name, string Path, string ProcessName, ImageSource? Icon, MaterialIconKind Kind = MaterialIconKind.Application);
 
-    private record AppEntry(string Name, string Path, string ProcessName, ImageSource? Icon, bool IsRunning, MaterialIconKind? MaterialIcon = null);
+    private const double MinTileWidth = 200;
 
-    public string? SelectedPath => _selectedPath;
-    public string? SelectedProcessName => _selectedProcessName;
-    public string? SelectedName => _selectedName;
+    private readonly HashSet<string> _hidden;
+    private readonly TextBox _search = new() { FontSize = 13, BorderThickness = new Thickness(0), Background = Brushes.Transparent, Padding = new Thickness(0), VerticalContentAlignment = VerticalAlignment.Center };
+    private readonly StackPanel _results = new() { Margin = new Thickness(18, 0, 12, 16) };
+    private readonly ScrollViewer _scroll = new() { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Focusable = false };
+    private List<AppEntry> _open = new();
+    private List<AppEntry>? _installed; // null while they're being read
+    private AppEntry? _first;
+    private bool _done;
 
-    public AppPickerDialog()
+    public string? SelectedPath { get; private set; }
+    public string? SelectedProcessName { get; private set; }
+    public string? SelectedName { get; private set; }
+
+    /// <param name="hide">Process names to leave out, because they're chosen already.</param>
+    public AppPickerDialog(Window? owner, IEnumerable<string>? hide = null)
     {
-        Title = "Pick an App";
-        Width = 400;
-        Height = 520;
-        WindowStartupLocation = WindowStartupLocation.CenterOwner;
+        Owner = owner;
+        _hidden = new HashSet<string>(hide ?? Enumerable.Empty<string>(), StringComparer.OrdinalIgnoreCase);
+        Title = "Pick an app";
+        Width = 700;
+        Height = Math.Clamp((owner?.ActualHeight ?? 700) - 80, 380, 580);
+        WindowStartupLocation = owner != null ? WindowStartupLocation.CenterOwner : WindowStartupLocation.CenterScreen;
         ResizeMode = ResizeMode.NoResize;
-        WindowStyle = WindowStyle.None;
-        AllowsTransparency = false;
-        Background = (System.Windows.Media.Brush)Application.Current.FindResource("BgDarkBrush");
+        WindowStyle = WindowStyle.None; // no AllowsTransparency: layered windows break hit-testing on Win11
+        ShowInTaskbar = false;
+        SetResourceReference(BackgroundProperty, "BgDarkBrush");
+        BuildUi();
 
-        BuildUI();
-        LoadApps();
-    }
-
-    private void BuildUI()
-    {
-        var root = new Border
+        PreviewKeyDown += (_, e) =>
         {
-            Background = (System.Windows.Media.Brush)Application.Current.FindResource("BgDarkBrush"),
-            BorderBrush = (System.Windows.Media.Brush)Application.Current.FindResource("InputBorderBrush"),
-            BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(10),
-        };
-
-        var mainPanel = new StackPanel { Margin = new Thickness(16) };
-
-        // Header row with title + close button
-        var headerRow = new DockPanel { Margin = new Thickness(0, 0, 0, 12) };
-        var title = new TextBlock
-        {
-            Text = "PICK AN APP",
-            FontSize = 13,
-            FontWeight = FontWeights.Bold,
-            Foreground = new SolidColorBrush(ThemeManager.Accent),
-            VerticalAlignment = VerticalAlignment.Center,
-        };
-        var closeBtn = new TextBlock
-        {
-            Text = "✕",
-            FontSize = 16,
-            Foreground = new SolidColorBrush(System.Windows.Media.Color.FromRgb(0x66, 0x66, 0x66)),
-            Cursor = Cursors.Hand,
-            VerticalAlignment = VerticalAlignment.Center,
-        };
-        closeBtn.MouseLeftButtonDown += (_, e) =>
-        {
+            if (e.Key == Key.Escape && _search.Text.Length > 0) _search.Text = "";
+            else if (e.Key == Key.Escape) Close();
+            else if (e.Key == Key.Enter && _search.Text.Trim().Length > 0 && _first != null) Choose(_first);
+            else return;
             e.Handled = true;
-            DialogResult = false;
-            Close();
         };
-        DockPanel.SetDock(closeBtn, Dock.Right);
-        headerRow.Children.Add(closeBtn);
-        headerRow.Children.Add(title);
-        mainPanel.Children.Add(headerRow);
+        Closed += (_, _) => _done = true;
+        Loaded += (_, _) => _search.Focus();
 
-        // Search box
-        var searchBorder = new Border
+        _open = OpenApps();
+        ShowApps();
+        // Shortcuts are read by the Windows shell, which wants a thread of this kind
+        var reader = new Thread(() =>
         {
-            Background = (System.Windows.Media.Brush)Application.Current.FindResource("CardBgBrush"),
-            BorderBrush = (System.Windows.Media.Brush)Application.Current.FindResource("InputBorderBrush"),
-            BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(6),
-            Padding = new Thickness(8, 0, 8, 0),
-            Margin = new Thickness(0, 0, 0, 10),
-        };
-        _searchBox = new TextBox
-        {
-            Background = System.Windows.Media.Brushes.Transparent,
-            BorderThickness = new Thickness(0),
-            Foreground = new SolidColorBrush(System.Windows.Media.Color.FromRgb(0xE8, 0xE8, 0xE8)),
-            FontSize = 12,
-            Height = 32,
-            VerticalContentAlignment = VerticalAlignment.Center,
-        };
-        // Placeholder
-        var placeholder = new TextBlock
-        {
-            Text = "Search apps...",
-            Foreground = new SolidColorBrush(System.Windows.Media.Color.FromRgb(0x8A, 0x8A, 0x8A)),
-            FontSize = 12,
-            IsHitTestVisible = false,
-            VerticalAlignment = VerticalAlignment.Center,
-            Margin = new Thickness(2, 0, 0, 0),
-        };
-        var searchGrid = new Grid();
-        searchGrid.Children.Add(_searchBox);
-        searchGrid.Children.Add(placeholder);
-        _searchBox.TextChanged += (_, _) =>
-        {
-            placeholder.Visibility = string.IsNullOrEmpty(_searchBox.Text)
-                ? Visibility.Visible : Visibility.Collapsed;
-            FilterApps(_searchBox.Text);
-        };
-        searchBorder.Child = searchGrid;
-        mainPanel.Children.Add(searchBorder);
-
-        // Scrollable results
-        var scroll = new ScrollViewer
-        {
-            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-            MaxHeight = 400,
-        };
-        _resultsPanel = new StackPanel();
-        scroll.Content = _resultsPanel;
-        mainPanel.Children.Add(scroll);
-
-        root.Child = mainPanel;
-        Content = root;
-
-        // Drag to move
-        MouseLeftButtonDown += (_, e) =>
-        {
-            if (e.Handled || e.ChangedButton != MouseButton.Left) return;
-            try { DragMove(); }
-            catch (InvalidOperationException) { }
-        };
-
-        // Escape to close
-        KeyDown += (_, e) => { if (e.Key == Key.Escape) { DialogResult = false; Close(); } };
+            var found = StartMenuApps();
+            Dispatcher.BeginInvoke(() =>
+            {
+                if (_done) return;
+                _installed = found;
+                // The Start menu has the name people know; the file often has a long description
+                _open = _open.Select(a => found.Find(f => f.ProcessName.Equals(a.ProcessName, StringComparison.OrdinalIgnoreCase)) is { } known ? a with { Name = known.Name } : a)
+                    .OrderBy(a => a.Name, StringComparer.OrdinalIgnoreCase).ToList();
+                ShowApps();
+            });
+        }) { IsBackground = true, Name = "Start menu apps" };
+        reader.SetApartmentState(ApartmentState.STA);
+        reader.Start();
     }
 
-    private void LoadApps()
+    /// <summary>Ask for an app. Returns its process name in lower case, without .exe.</summary>
+    internal static string? PickProcessName(Window? owner, IEnumerable<string>? hide = null)
     {
-        _allEntries.Clear();
-
-        // Get running processes with their exe paths
-        var runningApps = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var proc in Process.GetProcesses())
-        {
-            try
-            {
-                if (proc.MainWindowHandle == IntPtr.Zero) continue;
-                var name = proc.ProcessName;
-                if (string.Equals(name, "AmpUp", StringComparison.OrdinalIgnoreCase)) continue;
-                if (string.Equals(name, "explorer", StringComparison.OrdinalIgnoreCase)) continue;
-                if (runningApps.ContainsKey(name)) continue;
-
-                string? exePath = null;
-                try { exePath = proc.MainModule?.FileName; } catch { }
-                runningApps[name] = exePath ?? name;
-            }
-            catch { }
-            finally { proc.Dispose(); }
-        }
-
-        // Add running apps
-        foreach (var (name, path) in runningApps.OrderBy(kv => kv.Key))
-        {
-            ImageSource? icon = null;
-            try
-            {
-                if (File.Exists(path))
-                {
-                    using var sysIcon = System.Drawing.Icon.ExtractAssociatedIcon(path);
-                    if (sysIcon != null)
-                        icon = Imaging.CreateBitmapSourceFromHIcon(sysIcon.Handle, Int32Rect.Empty, BitmapSizeOptions.FromEmptyOptions());
-                }
-            }
-            catch { }
-
-            _allEntries.Add(new AppEntry(name, path, name, icon, true));
-        }
-
-        // Add common apps (only if they exist and aren't already in running list)
-        foreach (var (name, rawPath, processName, matIcon) in CommonApps)
-        {
-            var expandedPath = Environment.ExpandEnvironmentVariables(rawPath);
-            var exePath = ExtractExecutablePath(expandedPath);
-
-            // Skip if already shown as running
-            if (runningApps.Keys.Any(k => ProcessNameMatches(k, processName) || ProcessNameMatches(k, name)))
-                continue;
-
-            if (File.Exists(exePath) || exePath == "explorer.exe" || exePath == "taskmgr.exe" || exePath == "calc.exe")
-            {
-                _allEntries.Add(new AppEntry(name, rawPath, processName, null, false, matIcon));
-            }
-        }
-
-        RenderEntries(_allEntries);
+        var picker = new AppPickerDialog(owner, hide);
+        return picker.ShowDialog() == true ? picker.SelectedProcessName!.ToLowerInvariant() : null;
     }
 
     /// <summary>Process names of well-known apps that play sound and are installed here.</summary>
@@ -243,20 +113,247 @@ public class AppPickerDialog : Window
             && File.Exists(ExtractExecutablePath(Environment.ExpandEnvironmentVariables(a.Path))))
         .Select(a => a.ProcessName).ToList();
 
-    /// <summary>Ask for an app. Returns its process name in lower case, without .exe.</summary>
-    internal static string? PickProcessName(Window? owner)
+    // ── Layout ────────────────────────────────────────────────────────
+
+    private void BuildUi()
     {
-        var picker = new AppPickerDialog { Owner = owner };
-        if (picker.ShowDialog() != true) return null;
-        string? name = picker.SelectedProcessName;
-        if (string.IsNullOrWhiteSpace(name) && !string.IsNullOrWhiteSpace(picker.SelectedPath))
+        var accent = ThemeManager.Accent;
+        var head = new Grid { Margin = new Thickness(20, 16, 16, 14), Background = Brushes.Transparent };
+        head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        var tile = UiKit.IconTile(accent, MaterialIconKind.Apps, 38);
+        tile.Margin = new Thickness(0, 0, 12, 0);
+        tile.Effect = new DropShadowEffect { Color = accent, BlurRadius = 18, ShadowDepth = 0, Opacity = 0.35 };
+        head.Children.Add(tile);
+        var titles = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+        var title = new TextBlock { Text = "Pick an app", FontSize = 15, FontWeight = FontWeights.SemiBold };
+        title.SetResourceReference(TextBlock.ForegroundProperty, "TextPrimaryBrush");
+        titles.Children.Add(title);
+        var sub = UiKit.MutedText("Open now, or installed on this PC", 12);
+        sub.Margin = new Thickness(0, 2, 0, 0);
+        titles.Children.Add(sub);
+        Grid.SetColumn(titles, 1);
+        head.Children.Add(titles);
+        var close = UiKit.IconButton(MaterialIconKind.Close, "Cancel (Esc)", _ => Close());
+        close.VerticalAlignment = VerticalAlignment.Top;
+        Grid.SetColumn(close, 2);
+        head.Children.Add(close);
+        head.MouseLeftButtonDown += (_, e) =>
         {
-            try { name = Path.GetFileNameWithoutExtension(Environment.ExpandEnvironmentVariables(picker.SelectedPath.Trim().Trim('"'))); }
-            catch { return null; }
+            if (e.OriginalSource is not (Grid or TextBlock or StackPanel)) return;
+            try { DragMove(); } catch (InvalidOperationException) { }
+        };
+
+        _search.SetResourceReference(Control.ForegroundProperty, "TextPrimaryBrush");
+        _search.CaretBrush = new SolidColorBrush(accent);
+        var placeholder = new TextBlock { Text = "Search apps", FontSize = 13, IsHitTestVisible = false, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(2, 0, 0, 0) };
+        placeholder.SetResourceReference(TextBlock.ForegroundProperty, "TextDimBrush");
+        _search.TextChanged += (_, _) =>
+        {
+            placeholder.Visibility = _search.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+            ShowApps();
+            _scroll.ScrollToTop();
+        };
+        var typing = new Grid();
+        typing.Children.Add(placeholder);
+        typing.Children.Add(_search);
+        var icon = UiKit.Icon(MaterialIconKind.Magnify, 17);
+        icon.Margin = new Thickness(0, 0, 9, 0);
+        DockPanel.SetDock(icon, Dock.Left);
+        var inside = new DockPanel();
+        inside.Children.Add(icon);
+        inside.Children.Add(typing);
+        var box = new Border { Height = 38, CornerRadius = new CornerRadius(10), BorderThickness = new Thickness(1), Padding = new Thickness(12, 0, 12, 0), Child = inside, Cursor = Cursors.IBeam };
+        box.SetResourceReference(Border.BackgroundProperty, "InputBgBrush");
+        box.SetResourceReference(Border.BorderBrushProperty, "InputBorderBrush");
+        box.MouseLeftButtonUp += (_, _) => _search.Focus();
+        _search.GotKeyboardFocus += (_, _) => box.BorderBrush = new SolidColorBrush(ThemeManager.WithAlpha(accent, 0x88));
+        _search.LostKeyboardFocus += (_, _) => box.SetResourceReference(Border.BorderBrushProperty, "InputBorderBrush");
+
+        var browse = BuildBrowseButton();
+        DockPanel.SetDock(browse, Dock.Right);
+        var bar = new DockPanel { Margin = new Thickness(20, 0, 20, 10) };
+        bar.Children.Add(browse);
+        bar.Children.Add(box);
+
+        _scroll.Content = _results;
+        var layout = new DockPanel();
+        DockPanel.SetDock(head, Dock.Top);
+        DockPanel.SetDock(bar, Dock.Top);
+        layout.Children.Add(head);
+        layout.Children.Add(bar);
+        layout.Children.Add(_scroll);
+        var root = new Border { BorderThickness = new Thickness(1), Child = layout };
+        root.SetResourceReference(Border.BackgroundProperty, "BgDarkBrush");
+        root.SetResourceReference(Border.BorderBrushProperty, "CardBorderBrush");
+        Content = root;
+    }
+
+    private Border BuildBrowseButton()
+    {
+        var row = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+        var icon = UiKit.Icon(MaterialIconKind.FolderOpenOutline, 16, "TextSecBrush");
+        icon.Margin = new Thickness(0, 0, 8, 0);
+        row.Children.Add(icon);
+        var text = new TextBlock { Text = "Browse\u2026", FontSize = 12.5, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
+        text.SetResourceReference(TextBlock.ForegroundProperty, "TextPrimaryBrush");
+        row.Children.Add(text);
+        var button = new Border { Height = 38, CornerRadius = new CornerRadius(10), BorderThickness = new Thickness(1), Padding = new Thickness(14, 0, 16, 0), Margin = new Thickness(8, 0, 0, 0), Cursor = Cursors.Hand, Child = row, ToolTip = "Find the app's .exe file yourself" };
+        button.SetResourceReference(Border.BackgroundProperty, "InputBgBrush");
+        button.SetResourceReference(Border.BorderBrushProperty, "InputBorderBrush");
+        button.MouseEnter += (_, _) => button.BorderBrush = new SolidColorBrush(ThemeManager.WithAlpha(ThemeManager.Accent, 0xCC));
+        button.MouseLeave += (_, _) => button.SetResourceReference(Border.BorderBrushProperty, "InputBorderBrush");
+        button.MouseLeftButtonUp += (_, e) =>
+        {
+            e.Handled = true;
+            var file = new Microsoft.Win32.OpenFileDialog { Title = "Pick an app", Filter = "Apps (*.exe)|*.exe", CheckFileExists = true };
+            if (file.ShowDialog(this) != true) return;
+            string process = Path.GetFileNameWithoutExtension(file.FileName);
+            Choose(new AppEntry(AppPathPicker.FriendlyName(file.FileName, process), file.FileName, process, null));
+        };
+        return button;
+    }
+
+    private void ShowApps()
+    {
+        var words = _search.Text.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        List<AppEntry> Match(IEnumerable<AppEntry> apps) => apps.Where(a => !_hidden.Contains(a.ProcessName)
+            && words.All(w => $"{a.Name} {a.ProcessName}".Contains(w, StringComparison.OrdinalIgnoreCase))).ToList();
+        var open = Match(_open);
+        var running = _open.Select(a => a.ProcessName).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var installed = Match((_installed ?? new()).Where(a => !running.Contains(a.ProcessName)));
+        _first = open.Concat(installed).FirstOrDefault();
+
+        _results.Children.Clear();
+        AddSection("Open now", open);
+        AddSection("Installed", installed);
+        string? note = _installed == null ? "Looking for installed apps\u2026"
+            : _first != null ? null
+            : words.Length > 0 ? $"Nothing matches \u201C{_search.Text.Trim()}\u201D. Use Browse to find the app's file." : "No apps found. Use Browse to find the app's file.";
+        if (note == null) return;
+        var text = UiKit.MutedText(note, 13);
+        text.Margin = new Thickness(4, 10, 0, 0);
+        _results.Children.Add(text);
+    }
+
+    private void AddSection(string name, List<AppEntry> apps)
+    {
+        if (apps.Count == 0) return;
+        var label = UiKit.SectionHeader(name);
+        label.Margin = new Thickness(4, _results.Children.Count == 0 ? 0 : 12, 0, 5);
+        _results.Children.Add(label);
+        var grid = new UniformGrid { Columns = (int)((Width - 40) / MinTileWidth) };
+        foreach (var app in apps)
+            grid.Children.Add(CatalogPanel.BuildTile(new CatalogItem("", app.Name, app.ProcessName + ".exe", app.Kind, ThemeManager.Accent, "", null, app.Icon),
+                on: false, enterPicks: app == _first && _search.Text.Trim().Length > 0, () => Choose(app)));
+        _results.Children.Add(grid);
+    }
+
+    private void Choose(AppEntry app)
+    {
+        SelectedPath = app.Path;
+        SelectedProcessName = app.ProcessName;
+        SelectedName = app.Name;
+        DialogResult = true;
+    }
+
+    // ── Apps ──────────────────────────────────────────────────────────
+
+    private static List<AppEntry> OpenApps()
+    {
+        var apps = new Dictionary<string, AppEntry>(StringComparer.OrdinalIgnoreCase);
+        foreach (var process in Process.GetProcesses())
+        {
+            try
+            {
+                string name = process.ProcessName;
+                if (process.MainWindowHandle == IntPtr.Zero || string.IsNullOrWhiteSpace(process.MainWindowTitle)
+                    || AppPathPicker.SystemHosts.Contains(name) || apps.ContainsKey(name)) continue;
+                string? path = null;
+                try { path = process.MainModule?.FileName; } catch { } // runs as administrator
+                apps[name] = new AppEntry(DisplayName(name, path), path ?? name, name, path != null ? IconOf(path) : null);
+            }
+            catch { } // it just closed
+            finally { process.Dispose(); }
         }
-        name = name?.Trim().ToLowerInvariant() ?? "";
-        if (name.EndsWith(".exe")) name = name[..^4];
-        return name.Length > 0 ? name : null;
+        return apps.Values.OrderBy(a => a.Name, StringComparer.OrdinalIgnoreCase).ToList();
+    }
+
+    /// <summary>The well-known name, else what the app calls itself.</summary>
+    private static string DisplayName(string process, string? path)
+    {
+        foreach (var known in CommonApps)
+            if (known.ProcessName.Equals(process, StringComparison.OrdinalIgnoreCase)) return known.Name;
+        return path != null ? AppPathPicker.FriendlyName(path, process) : AppPathPicker.NameFor(process);
+    }
+
+    /// <summary>Apps with a Start menu shortcut, and the well-known ones that are installed.</summary>
+    private static List<AppEntry> StartMenuApps()
+    {
+        var apps = new Dictionary<string, AppEntry>(StringComparer.OrdinalIgnoreCase);
+        foreach (var (name, path, process, kind) in CommonApps)
+        {
+            string exe = ExtractExecutablePath(Environment.ExpandEnvironmentVariables(path));
+            if (!File.Exists(exe)) exe = Path.Combine(Environment.SystemDirectory, exe); // Task Manager, Calculator
+            if (!File.Exists(exe) && process == "explorer") exe = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe");
+            if (File.Exists(exe)) apps[process] = new AppEntry(name, path, process, IconOf(exe), kind);
+        }
+
+        try
+        {
+            dynamic shell = Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell")!)!;
+            var all = new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true };
+            foreach (var menu in new[] { Environment.SpecialFolder.Programs, Environment.SpecialFolder.CommonPrograms })
+            {
+                string folder = Environment.GetFolderPath(menu);
+                if (!Directory.Exists(folder)) continue;
+                foreach (string shortcut in Directory.EnumerateFiles(folder, "*.lnk", all))
+                {
+                    try
+                    {
+                        dynamic link = shell.CreateShortcut(shortcut);
+                        AddShortcut(apps, Path.GetFileNameWithoutExtension(shortcut), (string)link.TargetPath, (string)link.Arguments);
+                    }
+                    catch { } // a broken shortcut
+                }
+            }
+        }
+        catch (Exception ex) { Logger.Log($"Start menu apps: {ex.Message}"); }
+        return apps.Values.OrderBy(a => a.Name, StringComparer.OrdinalIgnoreCase).ToList();
+    }
+
+    private static void AddShortcut(Dictionary<string, AppEntry> apps, string name, string target, string arguments)
+    {
+        if (!target.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) || !File.Exists(target)) return;
+        // Tools that come with Windows, and what installers add next to the app
+        if (target.StartsWith(Environment.GetFolderPath(Environment.SpecialFolder.Windows), StringComparison.OrdinalIgnoreCase)) return;
+        string process = Path.GetFileNameWithoutExtension(target), command = target;
+        if (new[] { "uninst", "setup", "unins0" }.Any(w => process.Contains(w, StringComparison.OrdinalIgnoreCase) || name.Contains(w, StringComparison.OrdinalIgnoreCase))) return;
+
+        // Discord and the like start through an updater
+        const string start = "--processStart ";
+        int at = arguments.IndexOf(start, StringComparison.OrdinalIgnoreCase);
+        if (at >= 0)
+        {
+            process = Path.GetFileNameWithoutExtension(arguments[(at + start.Length)..].Trim().Split(' ')[0].Trim('"'));
+            command = $"{target} {arguments}";
+        }
+        if (process.Length == 0 || AppPathPicker.SystemHosts.Contains(process) || apps.ContainsKey(process)) return;
+        apps[process] = new AppEntry(name, command, process, IconOf(target));
+    }
+
+    private static ImageSource? IconOf(string exe)
+    {
+        try
+        {
+            using var icon = System.Drawing.Icon.ExtractAssociatedIcon(exe);
+            if (icon == null) return null;
+            var image = Imaging.CreateBitmapSourceFromHIcon(icon.Handle, Int32Rect.Empty, BitmapSizeOptions.FromEmptyOptions());
+            image.Freeze(); // read on another thread
+            return image;
+        }
+        catch { return null; }
     }
 
     private static string ExtractExecutablePath(string command)
@@ -276,177 +373,5 @@ public class AppPickerDialog : Window
             return command[..(exeEnd + 4)];
 
         return command.Split(' ', 2)[0];
-    }
-
-    private static bool ProcessNameMatches(string processName, string configuredName)
-    {
-        var needle = (configuredName ?? "").Trim();
-        if (needle.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
-            needle = needle[..^4];
-        if (needle.Length == 0) return false;
-
-        var compactNeedle = needle.Replace(" ", "");
-        var compactProcessName = processName.Replace(" ", "");
-        return compactProcessName.Contains(compactNeedle, StringComparison.OrdinalIgnoreCase)
-            || compactNeedle.Contains(compactProcessName, StringComparison.OrdinalIgnoreCase);
-    }
-
-    private void FilterApps(string query)
-    {
-        if (string.IsNullOrWhiteSpace(query))
-        {
-            RenderEntries(_allEntries);
-            return;
-        }
-
-        var filtered = _allEntries
-            .Where(e => e.Name.Contains(query, StringComparison.OrdinalIgnoreCase)
-                     || e.Path.Contains(query, StringComparison.OrdinalIgnoreCase))
-            .ToList();
-        RenderEntries(filtered);
-    }
-
-    private void RenderEntries(List<AppEntry> entries)
-    {
-        if (_resultsPanel == null) return;
-        _resultsPanel.Children.Clear();
-
-        var runningApps = entries.Where(e => e.IsRunning).ToList();
-        var commonApps = entries.Where(e => !e.IsRunning).ToList();
-
-        if (runningApps.Count > 0)
-        {
-            _resultsPanel.Children.Add(MakeCategoryHeader("RUNNING"));
-            foreach (var entry in runningApps)
-                _resultsPanel.Children.Add(MakeAppRow(entry));
-        }
-
-        if (commonApps.Count > 0)
-        {
-            _resultsPanel.Children.Add(MakeCategoryHeader("COMMON APPS"));
-            foreach (var entry in commonApps)
-                _resultsPanel.Children.Add(MakeAppRow(entry));
-        }
-
-        if (entries.Count == 0)
-        {
-            _resultsPanel.Children.Add(new TextBlock
-            {
-                Text = "No apps found",
-                Foreground = new SolidColorBrush(System.Windows.Media.Color.FromRgb(0x8A, 0x8A, 0x8A)),
-                FontSize = 12,
-                Margin = new Thickness(4, 20, 0, 0),
-                HorizontalAlignment = HorizontalAlignment.Center,
-            });
-        }
-    }
-
-    private static TextBlock MakeCategoryHeader(string text) => new()
-    {
-        Text = text,
-        FontSize = 9,
-        FontWeight = FontWeights.SemiBold,
-        Foreground = new SolidColorBrush(System.Windows.Media.Color.FromRgb(0x8A, 0x8A, 0x8A)),
-        Margin = new Thickness(4, 10, 0, 4),
-    };
-
-    private Border MakeAppRow(AppEntry entry)
-    {
-        var row = new Border
-        {
-            Background = (System.Windows.Media.Brush)Application.Current.FindResource("CardBgBrush"),
-            CornerRadius = new CornerRadius(6),
-            Padding = new Thickness(10, 8, 10, 8),
-            Margin = new Thickness(0, 2, 0, 2),
-            Cursor = Cursors.Hand,
-        };
-
-        var content = new DockPanel();
-
-        // Icon (extracted exe icon or material icon)
-        FrameworkElement iconElement;
-        if (entry.Icon != null)
-        {
-            iconElement = new System.Windows.Controls.Image
-            {
-                Source = entry.Icon,
-                Width = 24, Height = 24,
-                VerticalAlignment = VerticalAlignment.Center,
-                Margin = new Thickness(0, 0, 10, 0),
-            };
-        }
-        else if (entry.MaterialIcon.HasValue)
-        {
-            iconElement = new MaterialIcon
-            {
-                Kind = entry.MaterialIcon.Value,
-                Width = 24, Height = 24,
-                VerticalAlignment = VerticalAlignment.Center,
-                Foreground = new SolidColorBrush(ThemeManager.Accent),
-                Margin = new Thickness(0, 0, 10, 0),
-            };
-        }
-        else
-        {
-            iconElement = new MaterialIcon
-            {
-                Kind = MaterialIconKind.Application,
-                Width = 24, Height = 24,
-                VerticalAlignment = VerticalAlignment.Center,
-                Foreground = new SolidColorBrush(System.Windows.Media.Color.FromRgb(0x66, 0x66, 0x66)),
-                Margin = new Thickness(0, 0, 10, 0),
-            };
-        }
-        DockPanel.SetDock(iconElement, Dock.Left);
-        content.Children.Add(iconElement);
-
-        // Name + path
-        var textPanel = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-        textPanel.Children.Add(new TextBlock
-        {
-            Text = entry.Name,
-            FontSize = 12,
-            FontWeight = FontWeights.SemiBold,
-            Foreground = new SolidColorBrush(System.Windows.Media.Color.FromRgb(0xE8, 0xE8, 0xE8)),
-        });
-
-        // Show abbreviated path
-        var displayPath = entry.Path.Replace(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), @"%LocalAppData%")
-                                    .Replace(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), @"%AppData%");
-        textPanel.Children.Add(new TextBlock
-        {
-            Text = displayPath,
-            FontSize = 9,
-            Foreground = new SolidColorBrush(System.Windows.Media.Color.FromRgb(0x8A, 0x8A, 0x8A)),
-            TextTrimming = TextTrimming.CharacterEllipsis,
-        });
-        content.Children.Add(textPanel);
-
-        row.Child = content;
-
-        // Hover effect
-        row.MouseEnter += (_, _) =>
-        {
-            row.Background = new SolidColorBrush(System.Windows.Media.Color.FromArgb(0x30,
-                ThemeManager.Accent.R, ThemeManager.Accent.G, ThemeManager.Accent.B));
-        };
-        row.MouseLeave += (_, _) =>
-        {
-            row.Background = (System.Windows.Media.Brush)Application.Current.FindResource("CardBgBrush");
-        };
-
-        // Click to select
-        row.MouseLeftButtonDown += (_, e) =>
-        {
-            e.Handled = true;
-            // Use unexpanded path with env vars for portability
-            _selectedPath = entry.Path;
-            _selectedProcessName = entry.ProcessName;
-            _selectedName = entry.Name;
-            DialogResult = true;
-            Close();
-        };
-
-        return row;
     }
 }

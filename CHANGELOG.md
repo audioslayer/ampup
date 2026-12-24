@@ -37,6 +37,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   - Click a key or round button to open its settings on the Buttons page. Round buttons show the icon of what they do.
 - **What a knob controls is picked from tiles** below the device in Mixer, like the effects on Lights, with categories and search. Click a knob, then a tile. Speakers, monitors and smart lights open their own list in the same place.
   - **App group** opens a list of your apps to tick: playing now, open and not running, or type a name. AmpUp makes and names the group for you, and saved groups are one click away. A knob on a single app keeps it as the first one.
+- **Pick an app** window redesigned: icon tiles with proper names, everything in your Start menu instead of a short fixed list, Browse for any other app, and no Windows background processes.
 - **Turn Up / N3 tabs** at the top of Mixer and Buttons when you use both controllers. AmpUp remembers which one you were on, and Overview shows both. This replaces "Show in Mixer, Buttons & Lights" in Settings.
 - Every page is drawn a little smaller, so more fits on screen.
 - Page titles line up on every page, and Settings and On-Screen Display use the full width.
