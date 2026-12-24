@@ -1,198 +1,201 @@
-using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Media.Effects;
 using System.Windows.Shapes;
+using AmpUp.Controls;
+using AmpUp.Services;
 using Material.Icons;
 using Material.Icons.WPF;
 
 namespace AmpUp.Views;
 
-// Integrations page: a sidebar of services (LIGHTING / APPS & SERVICES) on the left,
-// and only the selected service's existing section Border on the right, under a
-// header with its icon, description, status pill and Setup guide button.
+// Integrations tab: a tile per service on the left. The selected one on the right: a header with its
+// status, switch and setup guide, its settings, and what you can do with it.
+// Settings for each service are in SettingsView.Services.cs.
 public partial class SettingsView
 {
     private enum IntegrationId { Govee, Corsair, SignalRgb, HomeAssistant, Obs, VoiceMeeter, Discord, Spotify }
+
+    private enum IntegrationState { Off, NotSetUp, Waiting, Connected, Problem }
 
     private sealed class IntegrationEntry
     {
         public IntegrationId Id;
         public string Name = "";
-        public string Description = "";
+        public Color Color;
         public MaterialIconKind Kind;
         public bool Lighting;
         public FrameworkElement Section = null!;
-        public Border IconHost = null!;
-        public Border? Row;
-        public Border? RowIcon;
-        public Ellipse? RowDot;
-        public TextBlock? RowStatus;
+        public SettingsSwitch? Switch; // Govee has two in its section; Discord and Spotify connect with a button
+        public (MaterialIconKind Kind, string Title, string Description)[] Features = null!;
+        public ImageSource? Icon; // the installed app's own
+        public IntegrationState State;
+        public string Status = "";
     }
 
     private readonly List<IntegrationEntry> _integrations = new();
+    private Action _layoutIntegration = null!;
 
     // Survives tab switches and config reloads for the life of the view (the session).
     private IntegrationId _selectedIntegration = IntegrationId.Govee;
 
-    private static readonly Color StatusConnected = Color.FromRgb(0x00, 0xE6, 0x76);
-    private static readonly Color StatusOn = Color.FromRgb(0xFF, 0xB8, 0x00);
-    private static readonly Color StatusOff = Color.FromRgb(0x55, 0x55, 0x55);
+    private IntegrationEntry Integration(IntegrationId id) => _integrations.First(i => i.Id == id);
 
     private void InitIntegrationsPage()
     {
-        void Add(IntegrationId id, string name, string description, MaterialIconKind kind, bool lighting,
-                 FrameworkElement section, Border iconHost)
+        void Add(IntegrationId id, string name, uint rgb, MaterialIconKind kind, bool lighting, FrameworkElement section, SettingsSwitch? sw,
+                 params (MaterialIconKind, string, string)[] features)
             => _integrations.Add(new IntegrationEntry
             {
-                Id = id, Name = name, Description = description, Kind = kind, Lighting = lighting,
-                Section = section, IconHost = iconHost,
+                Id = id, Name = name, Color = Color.FromRgb((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb), Kind = kind, Lighting = lighting,
+                Section = section, Switch = sw, Features = features,
             });
 
-        Add(IntegrationId.Govee, "Govee", "Connect room lighting through LAN sync or the Cloud API.",
-            MaterialIconKind.LightbulbOutline, true, GoveeIntegration, GoveeIconHost);
-        Add(IntegrationId.Corsair, "Corsair iCUE", "Bring Corsair devices into your room lighting setup.",
-            MaterialIconKind.Chip, true, CorsairIntegration, CorsairIconHost);
-        Add(IntegrationId.SignalRgb, "SignalRGB", "Sync Turn Up lighting and link effects to your Amp Up profiles.",
-            MaterialIconKind.PaletteSwatchOutline, true, SignalRgbIntegration, SignalRgbIconHost);
-        Add(IntegrationId.HomeAssistant, "Home Assistant", "Connect your home controls and entities to Amp Up.",
-            MaterialIconKind.HomeAssistant, false, HomeAssistantIntegration, HomeAssistantIconHost);
-        Add(IntegrationId.Obs, "OBS Studio", "Control source audio and switch scenes from your controller.",
-            MaterialIconKind.Video, false, ObsIntegration, ObsIconHost);
-        Add(IntegrationId.VoiceMeeter, "VoiceMeeter", "Adjust strip and bus volume, and toggle mute.",
-            MaterialIconKind.TuneVertical, false, VoiceMeeterIntegration, VoiceMeeterIconHost);
-        Add(IntegrationId.Discord, "Discord", "Discord voice controls and connection status.",
-            MaterialIconKind.Headset, false, DiscordIntegration, DiscordIconHost);
-        Add(IntegrationId.Spotify, "Spotify", "Control playback, likes and shuffle, and show album art on LCD keys.",
-            MaterialIconKind.Spotify, false, SpotifyIntegration, SpotifyIconHost);
+        Add(IntegrationId.Govee, "Govee", 0x1FB6F0, MaterialIconKind.LightbulbOutline, true, GoveeIntegration, null,
+            (MaterialIconKind.SofaOutline, "Room lighting", "Effects across your lights, on the Room page"),
+            (MaterialIconKind.Knob, "Brightness on a knob", "One light, a group or the whole room"),
+            (MaterialIconKind.PaletteOutline, "Power and color on a button", "On, off, white or any color"),
+            (MaterialIconKind.CloudOutline, "Scenes and music mode", "With a Govee API key"));
+        Add(IntegrationId.Corsair, "Corsair iCUE", 0xF2C500, MaterialIconKind.Chip, true, CorsairIntegration, ChkCorsairEnabled,
+            (MaterialIconKind.SofaOutline, "Part of your room", "Your PC's lights join the effects on the Room page"),
+            (MaterialIconKind.Fan, "Fans on a knob", "Pump and case fan speed"),
+            (MaterialIconKind.GestureTapButton, "Lights on a button", "Turn them on or off"));
+        Add(IntegrationId.SignalRgb, "SignalRGB", 0xB57BFF, MaterialIconKind.PaletteSwatchOutline, true, SignalRgbIntegration, ChkSignalRgbEnabled,
+            (MaterialIconKind.Knob, "Turn Up lights", "SignalRGB effects run on your knobs"),
+            (MaterialIconKind.GestureTapButton, "Effects on a button", "Pick one, go through a list, or black out"),
+            (MaterialIconKind.AccountSwitchOutline, "Follows your profile", "An effect for each Amp Up profile"));
+        Add(IntegrationId.HomeAssistant, "Home Assistant", 0x18BCF2, MaterialIconKind.HomeAssistant, false, HomeAssistantIntegration, ChkHaEnabled,
+            (MaterialIconKind.Knob, "Devices on a knob", "Dim lights and set other levels"),
+            (MaterialIconKind.GestureTapButton, "Switches and scenes", "Toggle devices or run a scene with a button"),
+            (MaterialIconKind.PaletteOutline, "Light colors", "Set a color or white tone with a button"),
+            (MaterialIconKind.SofaOutline, "Room effects", "Add lights in Room, under Devices"));
+        Add(IntegrationId.Obs, "OBS Studio", 0x9AA7BD, MaterialIconKind.Video, false, ObsIntegration, ChkObsEnabled,
+            (MaterialIconKind.Knob, "Source volume", "Any OBS audio source on a knob"),
+            (MaterialIconKind.Video, "Record and stream", "Start, stop, pause and add chapters"),
+            (MaterialIconKind.ViewCarouselOutline, "Scenes and sources", "Switch scenes, show or hide sources and filters"),
+            (MaterialIconKind.Replay, "Replays", "Save the last moments with one press"));
+        Add(IntegrationId.VoiceMeeter, "VoiceMeeter", 0xFF6A5C, MaterialIconKind.TuneVertical, false, VoiceMeeterIntegration, ChkVmEnabled,
+            (MaterialIconKind.Knob, "Strips and buses", "Their volume on a knob"),
+            (MaterialIconKind.VolumeOff, "Mute", "Any strip or bus with a button"));
+        Add(IntegrationId.Discord, "Discord", 0x7280FF, MaterialIconKind.Headset, false, DiscordIntegration, null,
+            (MaterialIconKind.MicrophoneOff, "Mute and deafen", "Switch them, or always on or off"),
+            (MaterialIconKind.AccountVoice, "Push to talk", "Hold a button to speak"),
+            (MaterialIconKind.PhoneHangupOutline, "Leave the call", "With one press"),
+            (MaterialIconKind.Waveform, "Voice settings", "Noise suppression, echo cancellation, auto gain"));
+        Add(IntegrationId.Spotify, "Spotify", 0x1ED760, MaterialIconKind.Spotify, false, SpotifyIntegration, null,
+            (MaterialIconKind.PlayPause, "Playback", "Play, pause and skip"),
+            (MaterialIconKind.HeartOutline, "Like and shuffle", "For the song that's playing"),
+            (MaterialIconKind.ImageOutline, "Album art", "On an N3 screen key"));
 
-        BuildIntegrationNav();
-
-        // Keep the sidebar dots and the header pill in step with the existing status text.
-        foreach (var sw in new[] { ChkGoveeEnabled, ChkGoveeCloudEnabled, ChkCorsairEnabled, ChkSignalRgbEnabled,
-                                   ChkHaEnabled, ChkObsEnabled, ChkVmEnabled })
-        {
-            sw.Checked += (_, _) => RefreshIntegrationStatuses();
-            sw.Unchecked += (_, _) => RefreshIntegrationStatuses();
-        }
-        var textDescriptor = DependencyPropertyDescriptor.FromProperty(TextBlock.TextProperty, typeof(TextBlock));
-        foreach (var text in new[] { TxtGoveeStatus, TxtGoveeCloudStatus, TxtCorsairStatus, TxtSignalRgbStatus,
-                                     TxtHaStatusHeader, TxtObsStatusHeader, TxtVmStatusHeader, TxtDiscordStatus, TxtSpotifyStatus })
-            textDescriptor.AddValueChanged(text, (_, _) => RefreshIntegrationStatuses());
+        _layoutIntegration = SideBySide(IntegrationBody, IntegrationSettings, IntegrationFeatures, 3, 2, 760);
+        AutoColumns(IntegrationFeatureList, 230, 4);
+        AutoColumns(GoveeDeviceList, 200, 4);
+        AutoColumns(CorsairDeviceList, 200, 4);
+        InitServices();
 
         BtnIntegrationSetupGuide.Click += OnIntegrationSetupGuide;
-        ThemeManager.OnAccentChanged += () => Dispatcher.Invoke(RefreshIntegrationNavSelection);
-
         SelectIntegration(_selectedIntegration);
     }
 
-    private void BuildIntegrationNav()
+    // ── Tiles ──────────────────────────────────────────────────────────
+
+    private void RefreshIntegrationNav()
     {
         IntegrationNavList.Children.Clear();
-        bool? lastGroup = null;
-        foreach (var entry in _integrations)
+        foreach (var group in _integrations.GroupBy(i => i.Lighting))
         {
-            if (lastGroup != entry.Lighting)
-            {
-                var header = new TextBlock
-                {
-                    Text = entry.Lighting ? "LIGHTING" : "APPS & SERVICES",
-                    FontSize = 12,
-                    FontWeight = FontWeights.SemiBold,
-                    Margin = new Thickness(10, lastGroup == null ? 0 : 14, 0, 6),
-                };
-                header.SetResourceReference(TextBlock.ForegroundProperty, "TextDimBrush");
-                IntegrationNavList.Children.Add(header);
-                lastGroup = entry.Lighting;
-            }
-            IntegrationNavList.Children.Add(BuildIntegrationRow(entry));
+            var head = UiKit.SectionHeader(group.Key ? "Lighting" : "Apps and services");
+            head.Margin = new Thickness(4, IntegrationNavList.Children.Count == 0 ? 0 : 12, 0, 6);
+            IntegrationNavList.Children.Add(head);
+            foreach (var entry in group) IntegrationNavList.Children.Add(BuildIntegrationTile(entry));
         }
-        RefreshIntegrationIcons();
-        RefreshIntegrationStatuses();
+        RefreshIntegrationHeader();
     }
 
-    private Border BuildIntegrationRow(IntegrationEntry entry)
+    private Border BuildIntegrationTile(IntegrationEntry entry)
     {
-        var grid = new Grid();
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        bool on = entry.Id == _selectedIntegration;
+        var icon = BuildIntegrationIcon(entry, 34);
+        var name = new TextBlock { Text = entry.Name, FontSize = 12.5, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis };
+        name.SetResourceReference(TextBlock.ForegroundProperty, "TextPrimaryBrush");
 
-        var icon = new Border
+        var dot = new Ellipse { Width = 6, Height = 6, Margin = new Thickness(0, 1, 5, 0), VerticalAlignment = VerticalAlignment.Center };
+        dot.SetResourceReference(Shape.FillProperty, StateBrush(entry.State));
+        var word = UiKit.MutedText(entry.State switch
         {
-            Width = 28,
-            Height = 28,
-            CornerRadius = new CornerRadius(7),
-            Margin = new Thickness(0, 0, 10, 0),
-            VerticalAlignment = VerticalAlignment.Center,
-        };
-        grid.Children.Add(icon);
+            IntegrationState.Connected => "Connected",
+            IntegrationState.Waiting => "On",
+            IntegrationState.Problem => "Not connected",
+            IntegrationState.NotSetUp => "Not set up",
+            _ => "Off",
+        });
+        word.Margin = new Thickness(0);
+        var status = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 1, 0, 0) };
+        status.Children.Add(dot);
+        status.Children.Add(word);
 
-        var names = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-        Grid.SetColumn(names, 1);
-        var title = new TextBlock
-        {
-            Text = entry.Name,
-            FontSize = 13,
-            FontWeight = FontWeights.SemiBold,
-            TextTrimming = TextTrimming.CharacterEllipsis,
-        };
-        title.SetResourceReference(TextBlock.ForegroundProperty, "TextPrimaryBrush");
-        names.Children.Add(title);
+        var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 0, 0) };
+        text.Children.Add(name);
+        text.Children.Add(status);
+        var row = new DockPanel();
+        row.Children.Add(icon);
+        row.Children.Add(text);
 
-        var statusRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 2, 0, 0) };
-        var dot = new Ellipse { Width = 6, Height = 6, Margin = new Thickness(0, 0, 5, 0), VerticalAlignment = VerticalAlignment.Center };
-        var status = new TextBlock { FontSize = 12, VerticalAlignment = VerticalAlignment.Center };
-        status.SetResourceReference(TextBlock.ForegroundProperty, "TextSecBrush");
-        statusRow.Children.Add(dot);
-        statusRow.Children.Add(status);
-        names.Children.Add(statusRow);
-        grid.Children.Add(names);
-
-        var row = new Border
+        var tile = new Border { Margin = new Thickness(0, 0, 0, 5), Padding = new Thickness(7, 6, 8, 6), CornerRadius = new CornerRadius(10), BorderThickness = new Thickness(1), Cursor = Cursors.Hand, Child = row };
+        void Paint(bool hover)
         {
-            Padding = new Thickness(10, 8, 10, 8),
-            Margin = new Thickness(0, 0, 0, 4),
-            CornerRadius = new CornerRadius(10),
-            BorderThickness = new Thickness(0),
-            Background = Brushes.Transparent,
-            Cursor = Cursors.Hand,
-            Child = grid,
-        };
-        row.MouseEnter += (_, _) =>
-        {
-            if (entry.Id != _selectedIntegration)
-                row.Background = new SolidColorBrush(Color.FromArgb(0x10, 0xFF, 0xFF, 0xFF));
-        };
-        row.MouseLeave += (_, _) =>
-        {
-            if (entry.Id != _selectedIntegration)
-                row.Background = Brushes.Transparent;
-        };
-        row.MouseLeftButtonDown += (_, _) => SelectIntegration(entry.Id);
-
-        entry.Row = row;
-        entry.RowIcon = icon;
-        entry.RowDot = dot;
-        entry.RowStatus = status;
-        return row;
+            if (on) tile.Background = new SolidColorBrush(ThemeManager.WithAlpha(entry.Color, 0x24));
+            else tile.SetResourceReference(Border.BackgroundProperty, "CardBgBrush");
+            if (on || hover) tile.BorderBrush = new SolidColorBrush(ThemeManager.WithAlpha(entry.Color, 0xCC));
+            else tile.SetResourceReference(Border.BorderBrushProperty, "CardBorderBrush");
+            icon.Effect = on || hover ? new DropShadowEffect { Color = entry.Color, BlurRadius = 18, ShadowDepth = 0, Opacity = 0.6 } : null;
+        }
+        Paint(false);
+        tile.MouseEnter += (_, _) => Paint(true);
+        tile.MouseLeave += (_, _) => Paint(false);
+        tile.MouseLeftButtonUp += (_, e) => { e.Handled = true; SelectIntegration(entry.Id); };
+        return tile;
     }
+
+    /// <summary>The app's own icon when it's installed, else a tinted tile in the service's color.</summary>
+    private static FrameworkElement BuildIntegrationIcon(IntegrationEntry entry, double size)
+    {
+        if (entry.Icon == null) return UiKit.IconTile(entry.Color, entry.Kind, size);
+        var image = new Image
+        {
+            Source = entry.Icon, Width = size, Height = size, Stretch = Stretch.Uniform,
+            Clip = new RectangleGeometry(new Rect(0, 0, size, size), size * 0.26, size * 0.26),
+        };
+        RenderOptions.SetBitmapScalingMode(image, BitmapScalingMode.HighQuality);
+        return new Border { Width = size, Height = size, VerticalAlignment = VerticalAlignment.Center, Child = image };
+    }
+
+    /// <summary>Look up the icons of the installed apps. Services without one keep their tinted tile.</summary>
+    private void LoadIntegrationIcons(string? voiceMeeterDir)
+    {
+        _ = Task.Run(() =>
+        {
+            var icons = _integrations.Where(i => i.Id != IntegrationId.HomeAssistant) // no desktop app
+                .Select(i => (Entry: i, Icon: IntegrationAppIcons.Get(i.Id.ToString().ToLowerInvariant(), voiceMeeterDir))).ToList();
+            Dispatcher.BeginInvoke(() =>
+            {
+                if (icons.All(i => i.Entry.Icon == i.Icon)) return;
+                foreach (var (entry, icon) in icons) entry.Icon = icon;
+                RefreshIntegrationNav();
+            });
+        });
+    }
+
+    // ── Selected service ───────────────────────────────────────────────
 
     private void SelectIntegration(IntegrationId id)
     {
-        if (_integrations.Count == 0) return;
-        var selected = _integrations.FirstOrDefault(i => i.Id == id) ?? _integrations[0];
-        _selectedIntegration = selected.Id;
-
-        foreach (var entry in _integrations)
-            entry.Section.Visibility = entry == selected ? Visibility.Visible : Visibility.Collapsed;
-
-        IntegrationDetailTitle.Text = selected.Name;
-        IntegrationDetailDescription.Text = selected.Description;
-        IntegrationDetailIconHost.Child = CloneIntegrationIcon(selected, IntegrationDetailIconHost, 52, 28, 14);
-
-        RefreshIntegrationNavSelection();
-        RefreshIntegrationStatuses();
+        _selectedIntegration = id;
+        if (id == IntegrationId.Corsair) RefreshCorsairStatus();
+        RefreshIntegrationNav();
+        RefreshIntegrationBody();
     }
 
     /// <summary>
@@ -207,145 +210,72 @@ public partial class SettingsView
             SelectIntegration(id);
     }
 
-    private void RefreshIntegrationNavSelection()
+    private void RefreshIntegrationHeader()
     {
-        var accent = ThemeManager.Accent;
+        var entry = Integration(_selectedIntegration);
+        IntegrationDetailTitle.Text = entry.Name;
+        IntegrationDetailIconHost.Child = BuildIntegrationIcon(entry, 50);
+        IntegrationDetailStatusDot.SetResourceReference(Shape.FillProperty, StateBrush(entry.State));
+        IntegrationDetailStatusText.Text = entry.Status;
+    }
+
+    /// <summary>Settings of the selected service, when it's on, and what it's good for.</summary>
+    private void RefreshIntegrationBody()
+    {
+        var selected = Integration(_selectedIntegration);
         foreach (var entry in _integrations)
         {
-            if (entry.Row == null) continue;
-            bool active = entry.Id == _selectedIntegration;
-            // Fill only: selected = accent-tinted fill, no outline or glow.
-            entry.Row.Background = active
-                ? new SolidColorBrush(ThemeManager.WithAlpha(accent, 0x30))
-                : Brushes.Transparent;
+            entry.Section.Visibility = entry == selected ? Visibility.Visible : Visibility.Collapsed;
+            if (entry.Switch != null) entry.Switch.Visibility = entry.Section.Visibility;
+        }
+        IntegrationSettings.Visibility = selected.Switch == null || selected.Switch.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+        _layoutIntegration();
+
+        IntegrationFeatureList.Children.Clear();
+        foreach (var (kind, title, description) in selected.Features)
+        {
+            var name = new TextBlock { Text = title, FontSize = 12.5, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap };
+            name.SetResourceReference(TextBlock.ForegroundProperty, "TextPrimaryBrush");
+            var about = UiKit.MutedText(description, 11.5);
+            about.Margin = new Thickness(0, 1, 0, 0);
+            about.TextWrapping = TextWrapping.Wrap;
+            var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(11, 0, 0, 0) };
+            text.Children.Add(name);
+            text.Children.Add(about);
+            var row = new DockPanel { Margin = new Thickness(0, 5, 12, 5), VerticalAlignment = VerticalAlignment.Top };
+            row.Children.Add(UiKit.IconTile(selected.Color, kind, 32));
+            row.Children.Add(text);
+            IntegrationFeatureList.Children.Add(row);
         }
     }
 
-    /// <summary>
-    /// Copies each section's icon tile (real app icon once ApplyIntegrationAppIcons
-    /// has resolved it, otherwise the Phosphor glyph) into the sidebar and header.
-    /// </summary>
-    private void RefreshIntegrationIcons()
+    // ── Status ─────────────────────────────────────────────────────────
+
+    private static string StateBrush(IntegrationState state) => state switch
     {
-        foreach (var entry in _integrations)
-        {
-            if (entry.RowIcon != null)
-                entry.RowIcon.Child = CloneIntegrationIcon(entry, entry.RowIcon, 28, 16, 7);
-        }
-        var selected = _integrations.FirstOrDefault(i => i.Id == _selectedIntegration);
-        if (selected != null)
-            IntegrationDetailIconHost.Child = CloneIntegrationIcon(selected, IntegrationDetailIconHost, 52, 28, 14);
-    }
+        IntegrationState.Connected => "SuccessGrnBrush",
+        IntegrationState.Waiting => "WarnYellowBrush",
+        IntegrationState.Problem => "DangerRedBrush",
+        _ => "TextDimBrush",
+    };
 
-    private static UIElement CloneIntegrationIcon(IntegrationEntry entry, Border target, double size, double glyph, double radius)
+    private void SetStatus(IntegrationId id, IntegrationState state, string status)
     {
-        var source = entry.IconHost;
-        if (source.Child is System.Windows.Controls.Image image && image.Source != null)
-        {
-            target.Background = Brushes.Transparent;
-            target.BorderBrush = Brushes.Transparent;
-            var copy = new System.Windows.Controls.Image
-            {
-                Source = image.Source,
-                Width = size,
-                Height = size,
-                Stretch = Stretch.Uniform,
-                Clip = new RectangleGeometry(new Rect(0, 0, size, size), radius, radius),
-            };
-            RenderOptions.SetBitmapScalingMode(copy, BitmapScalingMode.HighQuality);
-            return copy;
-        }
-
-        // Glyph tile: Home Assistant's branded tile is a solid background; others use the accent tile.
-        if (entry.Id == IntegrationId.HomeAssistant && source.Background is SolidColorBrush solid
-            && source.Child is MaterialIcon brand)
-        {
-            target.Background = solid;
-            target.BorderBrush = Brushes.Transparent;
-            return new MaterialIcon
-            {
-                Kind = brand.Kind, Width = glyph, Height = glyph, Foreground = Brushes.White,
-                HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
-            };
-        }
-
-        target.SetResourceReference(Border.BackgroundProperty, "AccentBg30Brush");
-        target.SetResourceReference(Border.BorderBrushProperty, "AccentBorder55Brush");
-        target.BorderThickness = new Thickness(1);
-        var icon = new MaterialIcon
-        {
-            Kind = entry.Kind, Width = glyph, Height = glyph,
-            HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
-        };
-        icon.SetResourceReference(MaterialIcon.ForegroundProperty, "AccentBrush");
-        return icon;
+        var entry = Integration(id);
+        if (entry.State == state && entry.Status == status) return;
+        entry.State = state;
+        entry.Status = status;
+        if (!_loading) RefreshIntegrationNav();
     }
 
-    /// <summary>One-word status: Connected / On / Off / Not set up, from the existing toggles and status text.</summary>
-    private (string Word, Color Fill) GetIntegrationStatus(IntegrationId id)
+    /// <summary>Result of a test next to its button: green, red, or grey while it runs.</summary>
+    private static void SetResult(TextBlock text, bool? ok, string result)
     {
-        static bool Connected(TextBlock t) => t.Text.StartsWith("Connected", StringComparison.OrdinalIgnoreCase);
-        (string, Color) Toggle(bool enabled, bool connected) =>
-            !enabled ? ("Off", StatusOff) : connected ? ("Connected", StatusConnected) : ("On", StatusOn);
-
-        switch (id)
-        {
-            case IntegrationId.Govee:
-                bool lan = ChkGoveeEnabled.IsChecked == true, cloud = ChkGoveeCloudEnabled.IsChecked == true;
-                bool goveeLive = (lan && (_config?.Ambience.GoveeDevices.Count ?? 0) > 0) || (cloud && Connected(TxtGoveeCloudStatus));
-                return Toggle(lan || cloud, goveeLive);
-            case IntegrationId.Corsair:
-                return Toggle(ChkCorsairEnabled.IsChecked == true, IsICueRunning());
-            case IntegrationId.SignalRgb:
-                return Toggle(ChkSignalRgbEnabled.IsChecked == true, TxtSignalRgbStatus.Text == "Receiving");
-            case IntegrationId.HomeAssistant:
-                return Toggle(ChkHaEnabled.IsChecked == true, Connected(TxtHaStatusHeader));
-            case IntegrationId.Obs:
-                return Toggle(ChkObsEnabled.IsChecked == true, Connected(TxtObsStatusHeader));
-            case IntegrationId.VoiceMeeter:
-                return Toggle(ChkVmEnabled.IsChecked == true, Connected(TxtVmStatusHeader));
-            case IntegrationId.Discord:
-                return Connected(TxtDiscordStatus) ? ("Connected", StatusConnected) : ("Not set up", StatusOff);
-            case IntegrationId.Spotify:
-                if (Connected(TxtSpotifyStatus)) return ("Connected", StatusConnected);
-                return string.IsNullOrWhiteSpace(_config?.Spotify.ClientId) ? ("Not set up", StatusOff) : ("Off", StatusOff);
-            default:
-                return ("Off", StatusOff);
-        }
+        text.Text = result;
+        text.SetResourceReference(TextBlock.ForegroundProperty, ok switch { true => "SuccessGrnBrush", false => "DangerRedBrush", _ => "TextSecBrush" });
     }
 
-    /// <summary>True when the Corsair iCUE app is running (the SDK needs it).</summary>
-    private static bool IsICueRunning()
-    {
-        try
-        {
-            foreach (var p in System.Diagnostics.Process.GetProcessesByName("iCUE"))
-            {
-                p.Dispose();
-                return true;
-            }
-        }
-        catch
-        {
-            // Process list unavailable: report not running.
-        }
-        return false;
-    }
-
-    private void RefreshIntegrationStatuses()
-    {
-        foreach (var entry in _integrations)
-        {
-            var (word, color) = GetIntegrationStatus(entry.Id);
-            if (entry.RowDot != null) entry.RowDot.Fill = new SolidColorBrush(color);
-            if (entry.RowStatus != null) entry.RowStatus.Text = word;
-            if (entry.Id == _selectedIntegration)
-            {
-                IntegrationDetailStatusDot.Fill = new SolidColorBrush(color);
-                IntegrationDetailStatusText.Text = word;
-            }
-        }
-    }
+    // ── Setup guides ───────────────────────────────────────────────────
 
     private void OnIntegrationSetupGuide(object sender, RoutedEventArgs e)
     {

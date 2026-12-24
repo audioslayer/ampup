@@ -10,79 +10,52 @@
         <Geometry x:Key="DiscordLogoGeometry">M20.317 4.3698a19.7913 19.7913 0 00-4.8851-1.5152.0741.0741 0 00-.0785.0371c-.211.3753-.4447.8648-.6083 1.2495-1.8447-.2762-3.68-.2762-5.4868 0-.1636-.3933-.4058-.8742-.6177-1.2495a.077.077 0 00-.0785-.037 19.7363 19.7363 0 00-4.8852 1.515.0699.0699 0 00-.0321.0277C.5334 9.0458-.319 13.5799.0992 18.0578a.0824.0824 0 00.0312.0561c2.0528 1.5076 4.0413 2.4228 5.9929 3.0294a.0777.0777 0 00.0842-.0276c.4616-.6304.8731-1.2952 1.226-1.9942a.076.076 0 00-.0416-.1057c-.6528-.2476-1.2743-.5495-1.8722-.8923a.077.077 0 01-.0076-.1277c.1258-.0943.2517-.1923.3718-.2914a.0743.0743 0 01.0776-.0105c3.9278 1.7933 8.18 1.7933 12.0614 0a.0739.0739 0 01.0785.0095c.1202.099.246.1981.3728.2924a.077.077 0 01-.0066.1276 12.2986 12.2986 0 01-1.873.8914.0766.0766 0 00-.0407.1067c.3604.698.7719 1.3628 1.225 1.9932a.076.076 0 00.0842.0286c1.961-.6067 3.9495-1.5219 6.0023-3.0294a.077.077 0 00.0313-.0552c.5004-5.177-.8382-9.6739-3.5485-13.6604a.061.061 0 00-.0312-.0286zM8.02 15.3312c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9555-2.4189 2.157-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.9555 2.4189-2.1569 2.4189zm7.9748 0c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9554-2.4189 2.1569-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.946 2.4189-2.1568 2.4189Z</Geometry>
         <Geometry x:Key="CoffeeLogoGeometry">M20.216 6.415l-.132-.666c-.119-.598-.388-1.163-1.001-1.379-.197-.069-.42-.098-.57-.241-.152-.143-.196-.366-.231-.572-.065-.378-.125-.756-.192-1.133-.057-.325-.102-.69-.25-.987-.195-.4-.597-.634-.996-.788a5.723 5.723 0 00-.626-.194c-1-.263-2.05-.36-3.077-.416a25.834 25.834 0 00-3.7.062c-.915.083-1.88.184-2.75.5-.318.116-.646.256-.888.501-.297.302-.393.77-.177 1.146.154.267.415.456.692.58.36.162.737.284 1.123.366 1.075.238 2.189.331 3.287.37 1.218.05 2.437.01 3.65-.118.299-.033.598-.073.896-.119.352-.054.578-.513.474-.834-.124-.383-.457-.531-.834-.473-.466.074-.96.108-1.382.146-1.177.08-2.358.082-3.536.006a22.228 22.228 0 01-1.157-.107c-.086-.01-.18-.025-.258-.036-.243-.036-.484-.08-.724-.13-.111-.027-.111-.185 0-.212h.005c.277-.06.557-.108.838-.147h.002c.131-.009.263-.032.394-.048a25.076 25.076 0 013.426-.12c.674.019 1.347.067 2.017.144l.228.031c.267.04.533.088.798.145.392.085.895.113 1.07.542.055.137.08.288.111.431l.319 1.484a.237.237 0 01-.199.284h-.003c-.037.006-.075.01-.112.015a36.704 36.704 0 01-4.743.295 37.059 37.059 0 01-4.699-.304c-.14-.017-.293-.042-.417-.06-.326-.048-.649-.108-.973-.161-.393-.065-.768-.032-1.123.161-.29.16-.527.404-.675.701-.154.316-.199.66-.267 1-.069.34-.176.707-.135 1.056.087.753.613 1.365 1.37 1.502a39.69 39.69 0 0011.343.376.483.483 0 01.535.53l-.071.697-1.018 9.907c-.041.41-.047.832-.125 1.237-.122.637-.553 1.028-1.182 1.171-.577.131-1.165.2-1.756.205-.656.004-1.31-.025-1.966-.022-.699.004-1.556-.06-2.095-.58-.475-.458-.54-1.174-.605-1.793l-.731-7.013-.322-3.094c-.037-.351-.286-.695-.678-.678-.336.015-.718.3-.678.679l.228 2.185.949 9.112c.147 1.344 1.174 2.068 2.446 2.272.742.12 1.503.144 2.257.156.966.016 1.942.053 2.892-.122 1.408-.258 2.465-1.198 2.616-2.657.34-3.332.683-6.663 1.024-9.995l.215-2.087a.484.484 0 01.39-.426c.402-.078.787-.212 1.074-.518.455-.488.546-1.124.385-1.766zm-1.478.772c-.145.137-.363.201-.578.233-2.416.359-4.866.54-7.308.46-1.748-.06-3.477-.254-5.207-.498-.17-.024-.353-.055-.47-.18-.22-.236-.111-.71-.054-.995.052-.26.152-.609.463-.646.484-.057 1.046.148 1.526.22.577.088 1.156.159 1.737.212 2.48.226 5.002.19 7.472-.14.45-.06.899-.13 1.345-.21.399-.072.84-.206 1.08.206.166.281.188.657.162.974a.544.544 0 01-.169.364zm-6.159 3.9c-.862.37-1.84.788-3.109.788a5.884 5.884 0 01-1.569-.217l.877 9.004c.065.78.717 1.38 1.5 1.38 0 0 1.243.065 1.658.065.447 0 1.786-.065 1.786-.065.783 0 1.434-.6 1.499-1.38l.94-9.95a3.996 3.996 0 00-1.322-.238c-.826 0-1.491.284-2.26.613z</Geometry>
 
-        <!-- Card: [thin accent bar] [icon tile] [title / subtitle] [actions], body below (matches UiKit.Card) -->
-        <Style x:Key="SCard" TargetType="Border" BasedOn="{StaticResource CardPanel}">
-            <Setter Property="Padding" Value="0" />
+        <Style x:Key="SCard" TargetType="Border">
+            <Setter Property="Background" Value="{DynamicResource CardBgBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource CardBorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="15" />
+            <Setter Property="Padding" Value="18,14,18,16" />
             <Setter Property="Margin" Value="0,0,0,12" />
         </Style>
-        <!-- Former accent stripe on card left edges: retired in the "fewer boxes" pass (kept collapsed so markup stays put) -->
-        <Style x:Key="SBar" TargetType="Border">
-            <Setter Property="Width" Value="0" />
-            <Setter Property="Visibility" Value="Collapsed" />
-        </Style>
-        <Style x:Key="SBody" TargetType="StackPanel">
-            <Setter Property="Grid.Column" Value="1" />
-            <Setter Property="Margin" Value="18,16,18,18" />
-        </Style>
-        <!-- Quiet grey section label (matches UiKit.SectionHeader) -->
-        <Style x:Key="SSection" TargetType="TextBlock">
-            <Setter Property="FontSize" Value="12" />
-            <Setter Property="FontWeight" Value="SemiBold" />
-            <Setter Property="Foreground" Value="{DynamicResource TextDimBrush}" />
-            <Setter Property="VerticalAlignment" Value="Center" />
-        </Style>
-        <Style x:Key="STile" TargetType="Border">
-            <Setter Property="Width" Value="38" />
-            <Setter Property="Height" Value="38" />
-            <Setter Property="CornerRadius" Value="9" />
+        <!-- One setting, or a few that belong together, inside a card -->
+        <Style x:Key="SRow" TargetType="Border">
+            <Setter Property="Background" Value="{DynamicResource CardInsetBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource CardBorderBrush}" />
             <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="Background" Value="{DynamicResource AccentBg30Brush}" />
-            <Setter Property="BorderBrush" Value="{DynamicResource AccentBorder55Brush}" />
-            <Setter Property="Margin" Value="0,0,12,0" />
-            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="CornerRadius" Value="10" />
+            <Setter Property="Padding" Value="10,8,12,8" />
+            <Setter Property="Margin" Value="0,0,0,6" />
         </Style>
-        <Style x:Key="STileIcon" TargetType="mi:MaterialIcon">
-            <Setter Property="Width" Value="20" />
-            <Setter Property="Height" Value="20" />
-            <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
-            <Setter Property="HorizontalAlignment" Value="Center" />
-            <Setter Property="VerticalAlignment" Value="Center" />
+        <Style x:Key="SHead" TargetType="StackPanel">
+            <Setter Property="Orientation" Value="Horizontal" />
+            <Setter Property="MinHeight" Value="24" />
+            <Setter Property="Margin" Value="0,0,0,10" />
         </Style>
         <Style x:Key="STitle" TargetType="TextBlock">
-            <Setter Property="FontSize" Value="15" />
+            <Setter Property="FontSize" Value="14" />
             <Setter Property="FontWeight" Value="SemiBold" />
             <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
             <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+            <Setter Property="VerticalAlignment" Value="Center" />
         </Style>
         <Style x:Key="SSub" TargetType="TextBlock">
             <Setter Property="FontSize" Value="12" />
             <Setter Property="Foreground" Value="{DynamicResource TextDimBrush}" />
             <Setter Property="TextWrapping" Value="Wrap" />
-            <Setter Property="Margin" Value="0,2,0,0" />
-        </Style>
-        <Style x:Key="SHeaderNames" TargetType="StackPanel">
-            <Setter Property="Grid.Column" Value="1" />
-            <Setter Property="VerticalAlignment" Value="Center" />
-            <Setter Property="Margin" Value="0,0,12,0" />
-        </Style>
-        <Style x:Key="SContent" TargetType="StackPanel">
-            <Setter Property="Margin" Value="0,16,0,0" />
         </Style>
         <Style x:Key="SField" TargetType="TextBlock">
             <Setter Property="FontSize" Value="12" />
             <Setter Property="FontWeight" Value="SemiBold" />
             <Setter Property="Foreground" Value="{DynamicResource TextSecBrush}" />
             <Setter Property="Margin" Value="0,0,0,6" />
-        </Style>
-        <Style x:Key="SHint" TargetType="TextBlock">
-            <Setter Property="FontSize" Value="12" />
-            <Setter Property="Foreground" Value="{DynamicResource TextDimBrush}" />
-            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="VerticalAlignment" Value="Center" />
         </Style>
         <Style x:Key="SStatusText" TargetType="TextBlock">
             <Setter Property="FontSize" Value="12" />
             <Setter Property="Foreground" Value="{DynamicResource TextSecBrush}" />
             <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="TextTrimming" Value="CharacterEllipsis" />
         </Style>
         <Style x:Key="SDot" TargetType="Ellipse">
             <Setter Property="Width" Value="7" />
@@ -95,16 +68,7 @@
             <Setter Property="Background" Value="{DynamicResource InputBgBrush}" />
             <Setter Property="CornerRadius" Value="11" />
             <Setter Property="Padding" Value="9,4" />
-            <Setter Property="Margin" Value="0,0,12,0" />
             <Setter Property="VerticalAlignment" Value="Center" />
-        </Style>
-        <Style x:Key="SDivider" TargetType="Border">
-            <Setter Property="Height" Value="1" />
-            <Setter Property="Background" Value="{DynamicResource CardBorderBrush}" />
-            <Setter Property="Margin" Value="0,16,0,16" />
-        </Style>
-        <Style x:Key="SGroup" TargetType="StackPanel">
-            <Setter Property="Margin" Value="0,0,0,16" />
         </Style>
         <Style x:Key="SInput" TargetType="ui:TextBox">
             <Setter Property="Background" Value="{DynamicResource InputBgBrush}" />
@@ -113,7 +77,6 @@
             <Setter Property="CaretBrush" Value="{DynamicResource AccentBrush}" />
             <Setter Property="SelectionBrush" Value="{DynamicResource AccentBrush}" />
             <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="MaxWidth" Value="440" />
             <Setter Property="HorizontalAlignment" Value="Stretch" />
             <Setter Property="MinHeight" Value="34" />
             <Setter Property="Padding" Value="10,0" />
@@ -126,10 +89,10 @@
                         <Border x:Name="Bd" CornerRadius="8" Background="{TemplateBinding Background}"
                                 BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}"
                                 SnapsToDevicePixels="True">
-                            <Grid Margin="{TemplateBinding Padding}">
+                            <Grid>
                                 <TextBlock x:Name="Placeholder" Text="{TemplateBinding PlaceholderText}"
                                            Foreground="{DynamicResource TextDimBrush}" VerticalAlignment="Center"
-                                           Margin="2,0,0,0" IsHitTestVisible="False" Visibility="Collapsed" />
+                                           Margin="12,0" IsHitTestVisible="False" Visibility="Collapsed" />
                                 <ScrollViewer x:Name="PART_ContentHost" VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
                                               Focusable="False" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Hidden" />
                             </Grid>
@@ -159,121 +122,6 @@
                 </Setter.Value>
             </Setter>
         </Style>
-        <!-- Devices page: hardware mode chooser cards + large device cards (hover lift; glow set in code) -->
-        <Style x:Key="HwModeCard" TargetType="Border">
-            <Setter Property="Margin" Value="5" />
-            <Setter Property="Padding" Value="16,14" />
-            <Setter Property="CornerRadius" Value="12" />
-            <Setter Property="BorderThickness" Value="0" />
-            <Setter Property="Background" Value="{DynamicResource CardBgBrush}" />
-            <Setter Property="Cursor" Value="Hand" />
-            <Setter Property="RenderTransform">
-                <Setter.Value><TranslateTransform /></Setter.Value>
-            </Setter>
-            <Style.Triggers>
-                <Trigger Property="IsMouseOver" Value="True">
-                    <Setter Property="RenderTransform">
-                        <Setter.Value><TranslateTransform Y="-2" /></Setter.Value>
-                    </Setter>
-                </Trigger>
-            </Style.Triggers>
-        </Style>
-        <Style x:Key="HwModeCheck" TargetType="mi:MaterialIcon">
-            <Setter Property="Width" Value="20" />
-            <Setter Property="Height" Value="20" />
-            <Setter Property="HorizontalAlignment" Value="Right" />
-            <Setter Property="VerticalAlignment" Value="Top" />
-            <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
-            <Setter Property="Visibility" Value="Collapsed" />
-        </Style>
-        <Style x:Key="HwDeviceCard" TargetType="Border">
-            <Setter Property="Margin" Value="6" />
-            <Setter Property="CornerRadius" Value="16" />
-            <Setter Property="BorderThickness" Value="0" />
-            <Setter Property="Background" Value="{DynamicResource CardBgBrush}" />
-            <Setter Property="VerticalAlignment" Value="Stretch" />
-            <Setter Property="RenderTransform">
-                <Setter.Value><TranslateTransform /></Setter.Value>
-            </Setter>
-            <Style.Triggers>
-                <Trigger Property="IsMouseOver" Value="True">
-                    <Setter Property="RenderTransform">
-                        <Setter.Value><TranslateTransform Y="-3" /></Setter.Value>
-                    </Setter>
-                </Trigger>
-            </Style.Triggers>
-        </Style>
-        <Style x:Key="HwDeviceStage" TargetType="Border">
-            <Setter Property="Height" Value="200" />
-            <Setter Property="CornerRadius" Value="15,15,0,0" />
-            <Setter Property="ClipToBounds" Value="True" />
-            <Setter Property="Background">
-                <Setter.Value>
-                    <RadialGradientBrush Center="0.5,0.45" GradientOrigin="0.5,0.4" RadiusX="0.7" RadiusY="0.8">
-                        <GradientStop Color="#22FFFFFF" Offset="0" />
-                        <GradientStop Color="#00FFFFFF" Offset="1" />
-                    </RadialGradientBrush>
-                </Setter.Value>
-            </Setter>
-        </Style>
-
-        <!-- General / Profiles pages: hero header + large glass cards with setting rows (Devices-page look) -->
-        <Style x:Key="SetHero" TargetType="Border">
-            <Setter Property="CornerRadius" Value="14" />
-            <Setter Property="BorderThickness" Value="0" />
-            <Setter Property="Padding" Value="18,16" />
-            <Setter Property="Margin" Value="0,0,0,14" />
-            <Setter Property="Background">
-                <Setter.Value>
-                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                        <GradientStop Color="#2AFFFFFF" Offset="0" />
-                        <GradientStop Color="#06FFFFFF" Offset="1" />
-                    </LinearGradientBrush>
-                </Setter.Value>
-            </Setter>
-        </Style>
-        <Style x:Key="SetHeroTile" TargetType="Border" BasedOn="{StaticResource STile}">
-            <Setter Property="Width" Value="52" />
-            <Setter Property="Height" Value="52" />
-            <Setter Property="CornerRadius" Value="14" />
-        </Style>
-        <Style x:Key="SetHeroTitle" TargetType="TextBlock">
-            <Setter Property="FontSize" Value="20" />
-            <Setter Property="FontWeight" Value="SemiBold" />
-            <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
-        </Style>
-        <Style x:Key="SetCard" TargetType="Border" BasedOn="{StaticResource SCard}">
-            <Setter Property="CornerRadius" Value="16" />
-            <Setter Property="Margin" Value="0,0,0,14" />
-        </Style>
-        <Style x:Key="SetCardGlass" TargetType="Border">
-            <Setter Property="CornerRadius" Value="16" />
-            <Setter Property="Padding" Value="22,20,22,22" />
-            <Setter Property="Background">
-                <Setter.Value>
-                    <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                        <GradientStop Color="#12FFFFFF" Offset="0" />
-                        <GradientStop Color="#00FFFFFF" Offset="1" />
-                    </LinearGradientBrush>
-                </Setter.Value>
-            </Setter>
-        </Style>
-        <Style x:Key="SetCardTitle" TargetType="TextBlock" BasedOn="{StaticResource STitle}">
-            <Setter Property="FontSize" Value="16" />
-        </Style>
-        <Style x:Key="SetRow" TargetType="Border">
-            <Setter Property="CornerRadius" Value="12" />
-            <Setter Property="BorderThickness" Value="0" />
-            <Setter Property="Padding" Value="16,14" />
-            <Setter Property="Margin" Value="0,0,0,10" />
-            <Setter Property="Background" Value="{DynamicResource CardInsetBrush}" />
-        </Style>
-        <Style x:Key="SetRowTitle" TargetType="TextBlock">
-            <Setter Property="FontSize" Value="13" />
-            <Setter Property="FontWeight" Value="SemiBold" />
-            <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
-        </Style>
-
         <!-- These keyed styles replace WPF-UI's implicit ones, so they carry full
              templates; without them WPF falls back to the grey Windows chrome. -->
         <Style x:Key="SPassword" TargetType="PasswordBox">
@@ -283,7 +131,6 @@
             <Setter Property="CaretBrush" Value="{DynamicResource AccentBrush}" />
             <Setter Property="SelectionBrush" Value="{DynamicResource AccentBrush}" />
             <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="MaxWidth" Value="440" />
             <Setter Property="HorizontalAlignment" Value="Stretch" />
             <Setter Property="MinHeight" Value="34" />
             <Setter Property="Padding" Value="10,0" />
@@ -295,7 +142,7 @@
                         <Border x:Name="Bd" CornerRadius="8" Background="{TemplateBinding Background}"
                                 BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}"
                                 SnapsToDevicePixels="True">
-                            <ScrollViewer x:Name="PART_ContentHost" Margin="{TemplateBinding Padding}"
+                            <ScrollViewer x:Name="PART_ContentHost"
                                           VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
                                           Focusable="False" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Hidden" />
                         </Border>
@@ -314,12 +161,12 @@
                 </Setter.Value>
             </Setter>
         </Style>
-        <!-- Rounded app button: input-coloured with an accent hover; Appearance="Primary"
-             fills it with the accent colour. -->
+        <!-- Rounded app button. Tag = name of its icon; Appearance="Primary" fills it with the accent
+             color, "Danger" turns it red on hover. -->
         <Style x:Key="SButton" TargetType="ui:Button">
             <Setter Property="Height" Value="32" />
             <Setter Property="Margin" Value="0,0,8,8" />
-            <Setter Property="Padding" Value="14,0" />
+            <Setter Property="Padding" Value="12,0,13,0" />
             <Setter Property="FontSize" Value="12.5" />
             <Setter Property="FontWeight" Value="SemiBold" />
             <Setter Property="Cursor" Value="Hand" />
@@ -332,20 +179,35 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="ui:Button">
-                        <Border x:Name="Bd" CornerRadius="8" Background="{TemplateBinding Background}"
+                        <Border x:Name="Bd" CornerRadius="9" Background="{TemplateBinding Background}"
                                 BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}"
                                 Padding="{TemplateBinding Padding}" SnapsToDevicePixels="True">
-                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"
-                                              TextElement.Foreground="{TemplateBinding Foreground}" />
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                <mi:MaterialIcon x:Name="Ic" Kind="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}, FallbackValue=Check, TargetNullValue=Check}"
+                                                 Width="15" Height="15" Margin="0,0,7,0" VerticalAlignment="Center"
+                                                 Foreground="{DynamicResource AccentBrush}" />
+                                <ContentPresenter VerticalAlignment="Center" TextElement.Foreground="{TemplateBinding Foreground}" />
+                            </StackPanel>
                         </Border>
                         <ControlTemplate.Triggers>
+                            <Trigger Property="Tag" Value="{x:Null}">
+                                <Setter TargetName="Ic" Property="Visibility" Value="Collapsed" />
+                            </Trigger>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource AccentHover1ABrush}" />
                                 <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
                             </Trigger>
+                            <MultiTrigger>
+                                <MultiTrigger.Conditions>
+                                    <Condition Property="Appearance" Value="Danger" />
+                                    <Condition Property="IsMouseOver" Value="True" />
+                                </MultiTrigger.Conditions>
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource DangerRedBrush}" />
+                                <Setter TargetName="Ic" Property="Foreground" Value="{DynamicResource DangerRedBrush}" />
+                            </MultiTrigger>
                             <Trigger Property="Appearance" Value="Primary">
                                 <Setter TargetName="Bd" Property="Background" Value="{DynamicResource AccentBrush}" />
                                 <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+                                <Setter TargetName="Ic" Property="Foreground" Value="{DynamicResource BgBaseBrush}" />
                                 <Setter Property="Foreground" Value="{DynamicResource BgBaseBrush}" />
                             </Trigger>
                             <MultiTrigger>
@@ -374,1224 +236,601 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <!-- Slim header: current section title on the left, section tab dock on the right -->
+        <!-- Slim header: page title on the left, tabs on the right -->
         <Grid Grid.Row="0" Margin="2,0,2,12" MinHeight="40">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
-            <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+            <DockPanel VerticalAlignment="Center" LastChildFill="False">
                 <ContentControl x:Name="SettingsIconHost" Focusable="False" />
                 <TextBlock x:Name="SettingsSectionTitle" Text="Settings" FontSize="19" FontWeight="SemiBold"
                            VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
                            Foreground="{DynamicResource TextPrimaryBrush}" />
-                <!-- Devices tab only: hardware mode + connection summary (fed by RefreshDevicesPage) -->
+                <!-- Devices tab only: mode + connection summary (fed by RefreshDevicesPage) -->
                 <Border x:Name="DevicesStatusPill" Style="{StaticResource SPill}" Margin="12,0,0,0" Padding="10,4"
                         Visibility="Collapsed">
-                    <StackPanel Orientation="Horizontal">
+                    <DockPanel>
                         <Ellipse x:Name="HeroStatusDot" Style="{StaticResource SDot}" Fill="{DynamicResource DangerRedBrush}" />
                         <TextBlock x:Name="TxtHwSummary" Text="Auto" FontSize="12" FontWeight="SemiBold"
                                    Foreground="{DynamicResource TextPrimaryBrush}" VerticalAlignment="Center" />
-                        <TextBlock x:Name="TxtHeroStatus" Text=" · no devices connected" FontSize="12"
+                        <TextBlock x:Name="TxtHeroStatus" Text=" · no devices connected" FontSize="12" TextTrimming="CharacterEllipsis"
                                    Foreground="{DynamicResource TextSecBrush}" VerticalAlignment="Center" />
-                    </StackPanel>
+                    </DockPanel>
                 </Border>
-            </StackPanel>
+            </DockPanel>
             <controls:IconDock x:Name="SettingsDock" Grid.Column="1" Margin="16,0,0,0" VerticalAlignment="Center" />
         </Grid>
 
         <ScrollViewer x:Name="SettingsScrollViewer" Grid.Row="1" VerticalScrollBarVisibility="Auto"
                       HorizontalScrollBarVisibility="Disabled" Background="Transparent">
-            <StackPanel Margin="0,0,0,18">
+            <Grid MaxWidth="2200" Margin="0,0,0,18">
 
-                <!-- ═══ DEVICES ═══ -->
-                <!-- Hero (setup summary) → Hardware mode chooser cards → device cards (photo slot + status + actions).
-                     Device photos load from Assets/devices/<id>.png (see SettingsView.Devices.cs); a drawn
-                     placeholder shows until the PNG exists. SegHardwareMode stays the source of truth (hidden). -->
-                <!-- Plain container (no panel of its own): sections sit directly on the page.
-                     The mode/connection summary lives in DevicesStatusPill next to the page title. -->
-                <Border x:Name="ConnectionCard" Background="Transparent" BorderThickness="0">
-                    <StackPanel Margin="2,0,2,8">
-                        <!-- Hardware mode chooser -->
-                        <StackPanel Orientation="Horizontal" Margin="0,4,0,10">
-                            <TextBlock Text="HARDWARE MODE" Style="{StaticResource SSection}"
-                                       ToolTip="Choose whether Amp Up listens to Turn Up, Stream Controller, or both at once" />
-                        </StackPanel>
-                        <controls:SegmentedControl x:Name="SegHardwareMode" Visibility="Collapsed" />
-                        <UniformGrid x:Name="ModeCardGrid" Columns="4" Margin="-5,0,-5,0">
-                            <Border x:Name="ModeCardAuto" Tag="0" Style="{StaticResource HwModeCard}" MouseLeftButtonUp="ModeCard_Click">
-                                <Grid>
-                                    <StackPanel>
-                                        <Border Style="{StaticResource STile}" HorizontalAlignment="Left" Margin="0,0,0,10">
-                                            <mi:MaterialIcon Kind="Autorenew" Style="{StaticResource STileIcon}" />
+                <!-- Devices: which controllers to use, then each one as it looks, with its own settings -->
+                <StackPanel x:Name="ConnectionCard">
+                    <StackPanel x:Name="ModeHead" Style="{StaticResource SHead}" Margin="4,0,0,4">
+                        <TextBlock Text="Controllers to use" Style="{StaticResource STitle}" />
+                    </StackPanel>
+                    <UniformGrid x:Name="ModeTiles" Margin="0,0,0,10" />
+
+                    <UniformGrid x:Name="DeviceCardGrid" Columns="2" Margin="-4,0">
+                        <Border x:Name="DevCardTurnUp" Style="{StaticResource SCard}" Padding="0,0,0,16" Margin="4,0,4,8">
+                            <StackPanel>
+                                <Grid x:Name="StageTurnUp" Height="220" />
+                                <StackPanel Margin="18,0">
+                                    <DockPanel>
+                                        <Border DockPanel.Dock="Right" Style="{StaticResource SPill}" Margin="8,0,0,0">
+                                            <DockPanel>
+                                                <Ellipse x:Name="ConnectionDot" Style="{StaticResource SDot}" Fill="{DynamicResource DangerRedBrush}" />
+                                                <TextBlock x:Name="TxtConnectionStatus" Text="Not connected" Style="{StaticResource SStatusText}" />
+                                            </DockPanel>
                                         </Border>
-                                        <TextBlock Text="Auto" Style="{StaticResource STitle}" />
-                                        <TextBlock Text="Use whatever is plugged in" Style="{StaticResource SSub}" />
-                                    </StackPanel>
-                                    <mi:MaterialIcon x:Name="ModeCheckAuto" Kind="CheckCircle" Style="{StaticResource HwModeCheck}" />
-                                </Grid>
-                            </Border>
-                            <Border x:Name="ModeCardTurnUp" Tag="1" Style="{StaticResource HwModeCard}" MouseLeftButtonUp="ModeCard_Click">
-                                <Grid>
-                                    <StackPanel>
-                                        <Border Style="{StaticResource STile}" HorizontalAlignment="Left" Margin="0,0,0,10">
-                                            <mi:MaterialIcon Kind="Knob" Style="{StaticResource STileIcon}" />
-                                        </Border>
-                                        <TextBlock Text="Turn Up only" Style="{StaticResource STitle}" />
-                                        <TextBlock Text="5-knob mixer over USB serial" Style="{StaticResource SSub}" />
-                                    </StackPanel>
-                                    <mi:MaterialIcon x:Name="ModeCheckTurnUp" Kind="CheckCircle" Style="{StaticResource HwModeCheck}" />
-                                </Grid>
-                            </Border>
-                            <Border x:Name="ModeCardStreamController" Tag="2" Style="{StaticResource HwModeCard}" MouseLeftButtonUp="ModeCard_Click">
-                                <Grid>
-                                    <StackPanel>
-                                        <Border Style="{StaticResource STile}" HorizontalAlignment="Left" Margin="0,0,0,10">
-                                            <mi:MaterialIcon Kind="ViewGridOutline" Style="{StaticResource STileIcon}" />
-                                        </Border>
-                                        <TextBlock Text="Stream Controller only" Style="{StaticResource STitle}" />
-                                        <TextBlock Text="N3 LCD keys and knobs" Style="{StaticResource SSub}" />
-                                    </StackPanel>
-                                    <mi:MaterialIcon x:Name="ModeCheckStreamController" Kind="CheckCircle" Style="{StaticResource HwModeCheck}" />
-                                </Grid>
-                            </Border>
-                            <Border x:Name="ModeCardBoth" Tag="3" Style="{StaticResource HwModeCard}" MouseLeftButtonUp="ModeCard_Click">
-                                <Grid>
-                                    <StackPanel>
-                                        <Border Style="{StaticResource STile}" HorizontalAlignment="Left" Margin="0,0,0,10">
-                                            <mi:MaterialIcon Kind="LinkVariant" Style="{StaticResource STileIcon}" />
-                                        </Border>
-                                        <TextBlock Text="Both" Style="{StaticResource STitle}" />
-                                        <TextBlock Text="Run both controllers at once" Style="{StaticResource SSub}" />
-                                    </StackPanel>
-                                    <mi:MaterialIcon x:Name="ModeCheckBoth" Kind="CheckCircle" Style="{StaticResource HwModeCheck}" />
-                                </Grid>
-                            </Border>
-                        </UniformGrid>
-
-                        <!-- Device cards -->
-                        <StackPanel Orientation="Horizontal" Margin="0,22,0,10">
-                            <TextBlock Text="DEVICES" Style="{StaticResource SSection}" />
-                        </StackPanel>
-                        <UniformGrid x:Name="DeviceCardGrid" Columns="2" Margin="-6,0,-6,0">
-
-                            <!-- Turn Up -->
-                            <Border x:Name="DevCardTurnUp" Style="{StaticResource HwDeviceCard}">
-                                <DockPanel LastChildFill="True">
-                                    <Border DockPanel.Dock="Top" Style="{StaticResource HwDeviceStage}">
-                                        <Grid>
-                                            <Viewbox x:Name="ArtTurnUp" Stretch="Uniform" Margin="18">
-                                                <Canvas Width="360" Height="150">
-                                                    <Rectangle Width="360" Height="150" RadiusX="22" RadiusY="22" Stroke="#33FFFFFF" StrokeThickness="1.5">
-                                                        <Rectangle.Fill>
-                                                            <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                                                                <GradientStop Color="#FF2A2D33" Offset="0" />
-                                                                <GradientStop Color="#FF15171B" Offset="1" />
-                                                            </LinearGradientBrush>
-                                                        </Rectangle.Fill>
-                                                    </Rectangle>
-                                                    <!-- 5 knobs: accent LED ring + dark cap + pointer -->
-                                                    <Ellipse Canvas.Left="20" Canvas.Top="18" Width="56" Height="56" Stroke="{DynamicResource AccentBrush}" StrokeThickness="3" Opacity="0.85" />
-                                                    <Ellipse Canvas.Left="27" Canvas.Top="25" Width="42" Height="42" Fill="#FF0E0F12" Stroke="#44FFFFFF" StrokeThickness="1" />
-                                                    <Rectangle Canvas.Left="47" Canvas.Top="29" Width="2" Height="12" RadiusX="1" RadiusY="1" Fill="#DDFFFFFF" />
-                                                    <Ellipse Canvas.Left="88" Canvas.Top="18" Width="56" Height="56" Stroke="{DynamicResource AccentBrush}" StrokeThickness="3" Opacity="0.85" />
-                                                    <Ellipse Canvas.Left="95" Canvas.Top="25" Width="42" Height="42" Fill="#FF0E0F12" Stroke="#44FFFFFF" StrokeThickness="1" />
-                                                    <Rectangle Canvas.Left="115" Canvas.Top="29" Width="2" Height="12" RadiusX="1" RadiusY="1" Fill="#DDFFFFFF" />
-                                                    <Ellipse Canvas.Left="156" Canvas.Top="18" Width="56" Height="56" Stroke="{DynamicResource AccentBrush}" StrokeThickness="3" Opacity="0.85" />
-                                                    <Ellipse Canvas.Left="163" Canvas.Top="25" Width="42" Height="42" Fill="#FF0E0F12" Stroke="#44FFFFFF" StrokeThickness="1" />
-                                                    <Rectangle Canvas.Left="183" Canvas.Top="29" Width="2" Height="12" RadiusX="1" RadiusY="1" Fill="#DDFFFFFF" />
-                                                    <Ellipse Canvas.Left="224" Canvas.Top="18" Width="56" Height="56" Stroke="{DynamicResource AccentBrush}" StrokeThickness="3" Opacity="0.85" />
-                                                    <Ellipse Canvas.Left="231" Canvas.Top="25" Width="42" Height="42" Fill="#FF0E0F12" Stroke="#44FFFFFF" StrokeThickness="1" />
-                                                    <Rectangle Canvas.Left="251" Canvas.Top="29" Width="2" Height="12" RadiusX="1" RadiusY="1" Fill="#DDFFFFFF" />
-                                                    <Ellipse Canvas.Left="292" Canvas.Top="18" Width="56" Height="56" Stroke="{DynamicResource AccentBrush}" StrokeThickness="3" Opacity="0.85" />
-                                                    <Ellipse Canvas.Left="299" Canvas.Top="25" Width="42" Height="42" Fill="#FF0E0F12" Stroke="#44FFFFFF" StrokeThickness="1" />
-                                                    <Rectangle Canvas.Left="319" Canvas.Top="29" Width="2" Height="12" RadiusX="1" RadiusY="1" Fill="#DDFFFFFF" />
-                                                    <!-- 5 buttons -->
-                                                    <Rectangle Canvas.Left="26" Canvas.Top="98" Width="44" Height="30" RadiusX="7" RadiusY="7" Fill="#FF22252B" Stroke="#40FFFFFF" StrokeThickness="1" />
-                                                    <Rectangle Canvas.Left="94" Canvas.Top="98" Width="44" Height="30" RadiusX="7" RadiusY="7" Fill="#FF22252B" Stroke="#40FFFFFF" StrokeThickness="1" />
-                                                    <Rectangle Canvas.Left="162" Canvas.Top="98" Width="44" Height="30" RadiusX="7" RadiusY="7" Fill="#FF22252B" Stroke="#40FFFFFF" StrokeThickness="1" />
-                                                    <Rectangle Canvas.Left="230" Canvas.Top="98" Width="44" Height="30" RadiusX="7" RadiusY="7" Fill="#FF22252B" Stroke="#40FFFFFF" StrokeThickness="1" />
-                                                    <Rectangle Canvas.Left="298" Canvas.Top="98" Width="44" Height="30" RadiusX="7" RadiusY="7" Fill="#FF22252B" Stroke="#40FFFFFF" StrokeThickness="1" />
-                                                </Canvas>
-                                            </Viewbox>
-                                            <Image x:Name="ImgTurnUp" Visibility="Collapsed" Stretch="Uniform" Margin="14"
-                                                   RenderOptions.BitmapScalingMode="HighQuality" />
-                                        </Grid>
-                                    </Border>
-                                <StackPanel Margin="18,14,18,10">
-                                        <Grid>
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="*" />
-                                                <ColumnDefinition Width="Auto" />
-                                            </Grid.ColumnDefinitions>
-                                            <StackPanel>
-                                                <TextBlock Text="Turn Up" FontSize="17" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
-                                                <TextBlock Text="5 knobs · 5 buttons · 15 RGB LEDs" Style="{StaticResource SSub}" />
-                                            </StackPanel>
-                                            <Border Grid.Column="1" Style="{StaticResource SPill}" Margin="8,0,0,0">
-                                                <StackPanel Orientation="Horizontal">
-                                                    <Ellipse x:Name="ConnectionDot" Style="{StaticResource SDot}" Fill="{DynamicResource DangerRedBrush}" />
-                                                    <TextBlock x:Name="TxtConnectionStatus" Text="Disconnected" Style="{StaticResource SStatusText}" />
-                                                </StackPanel>
-                                            </Border>
-                                        </Grid>
-
-                                        <TextBlock Text="Port" Style="{StaticResource SField}" Margin="0,16,0,6"
-                                                   ToolTip="Select the COM port for your AmpUp hardware" />
-                                        <WrapPanel Orientation="Horizontal">
-                                            <controls:ListPicker x:Name="CmbSerialPort" Width="160" Margin="0,0,8,8" VerticalAlignment="Center"
-                                                                 ToolTip="Available COM ports — select the one for your AmpUp hardware" />
-                                            <ui:Button x:Name="BtnRefreshPorts" Content="Refresh" Style="{StaticResource SButton}"
-                                                       ToolTip="Rescan for available COM ports">
-                                                <ui:Button.Icon><ui:SymbolIcon Symbol="ArrowClockwise24" /></ui:Button.Icon>
-                                            </ui:Button>
-                                            <ui:Button x:Name="BtnAutoDetect" Content="Auto-detect" Style="{StaticResource SButton}" Appearance="Primary"
-                                                       ToolTip="Automatically find the AmpUp hardware by probing available ports" />
-                                        </WrapPanel>
-
-                                        <Border Style="{StaticResource SDivider}" Margin="0,6,0,10" />
-                                        <StackPanel Orientation="Horizontal" Cursor="Hand" Background="Transparent"
-                                                    x:Name="AdvancedToggle" MouseLeftButtonDown="AdvancedToggle_Click">
-                                            <mi:MaterialIcon x:Name="AdvancedArrow" Kind="ChevronRight" Width="16" Height="16"
-                                                             Foreground="{DynamicResource TextDimBrush}" VerticalAlignment="Center" Margin="0,0,6,0" />
-                                            <TextBlock Text="Connection settings" FontSize="12" Foreground="{DynamicResource TextSecBrush}" VerticalAlignment="Center" />
+                                        <StackPanel>
+                                            <TextBlock Text="Turn Up" Style="{StaticResource STitle}" FontSize="16" />
+                                            <TextBlock Text="5 knobs, 5 buttons, 15 lights" Style="{StaticResource SSub}" />
                                         </StackPanel>
-                                        <StackPanel x:Name="AdvancedSection" Visibility="Collapsed" Margin="22,12,0,0">
-                                            <TextBlock Text="Serial port" Style="{StaticResource SField}"
-                                                       ToolTip="COM port for the AmpUp hardware (e.g. COM3)" />
-                                            <ui:TextBox x:Name="TxtSerialPort" Style="{StaticResource SInput}" MaxWidth="220" HorizontalAlignment="Left" Width="220"
-                                                        PlaceholderText="COM3" Margin="0,0,0,12"
-                                                        ToolTip="COM port for the AmpUp hardware (e.g. COM3)" />
-                                            <TextBlock Text="Baud rate" Style="{StaticResource SField}"
-                                                       ToolTip="Communication speed — leave at 115200" />
-                                            <ui:TextBox x:Name="TxtBaudRate" Style="{StaticResource SInput}" MaxWidth="220" HorizontalAlignment="Left" Width="220"
-                                                        PlaceholderText="115200"
-                                                        ToolTip="Communication speed — leave at 115200" />
-                                        </StackPanel>
-                                    </StackPanel>
-                                </DockPanel>
-                            </Border>
+                                    </DockPanel>
 
-                            <!-- Stream Controller (TreasLin N3) -->
-                            <Border x:Name="DevCardStreamController" Style="{StaticResource HwDeviceCard}">
-                                <DockPanel LastChildFill="True">
-                                    <Border DockPanel.Dock="Top" Style="{StaticResource HwDeviceStage}">
-                                        <Grid>
-                                            <Viewbox x:Name="ArtStreamController" Stretch="Uniform" Margin="18">
-                                                <Canvas Width="300" Height="170">
-                                                    <Rectangle Width="300" Height="170" RadiusX="22" RadiusY="22" Stroke="#33FFFFFF" StrokeThickness="1.5">
-                                                        <Rectangle.Fill>
-                                                            <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                                                                <GradientStop Color="#FF2A2D33" Offset="0" />
-                                                                <GradientStop Color="#FF15171B" Offset="1" />
-                                                            </LinearGradientBrush>
-                                                        </Rectangle.Fill>
-                                                    </Rectangle>
-                                                    <!-- 2x3 LCD keys -->
-                                                    <Rectangle Canvas.Left="20" Canvas.Top="18" Width="54" Height="54" RadiusX="9" RadiusY="9" Fill="{DynamicResource AccentBg30Brush}" Stroke="{DynamicResource AccentBorder55Brush}" StrokeThickness="1.5" />
-                                                    <Rectangle Canvas.Left="84" Canvas.Top="18" Width="54" Height="54" RadiusX="9" RadiusY="9" Fill="#FF1B2B3A" Stroke="#40FFFFFF" StrokeThickness="1" />
-                                                    <Rectangle Canvas.Left="148" Canvas.Top="18" Width="54" Height="54" RadiusX="9" RadiusY="9" Fill="#FF2E1F3A" Stroke="#40FFFFFF" StrokeThickness="1" />
-                                                    <Rectangle Canvas.Left="20" Canvas.Top="82" Width="54" Height="54" RadiusX="9" RadiusY="9" Fill="#FF3A2A1B" Stroke="#40FFFFFF" StrokeThickness="1" />
-                                                    <Rectangle Canvas.Left="84" Canvas.Top="82" Width="54" Height="54" RadiusX="9" RadiusY="9" Fill="{DynamicResource AccentBg30Brush}" Stroke="{DynamicResource AccentBorder55Brush}" StrokeThickness="1.5" />
-                                                    <Rectangle Canvas.Left="148" Canvas.Top="82" Width="54" Height="54" RadiusX="9" RadiusY="9" Fill="#FF1B3A2E" Stroke="#40FFFFFF" StrokeThickness="1" />
-                                                    <!-- 3 side buttons -->
-                                                    <Rectangle Canvas.Left="20" Canvas.Top="146" Width="54" Height="10" RadiusX="5" RadiusY="5" Fill="#FF2C3036" />
-                                                    <Rectangle Canvas.Left="84" Canvas.Top="146" Width="54" Height="10" RadiusX="5" RadiusY="5" Fill="#FF2C3036" />
-                                                    <Rectangle Canvas.Left="148" Canvas.Top="146" Width="54" Height="10" RadiusX="5" RadiusY="5" Fill="#FF2C3036" />
-                                                    <!-- 3 knobs -->
-                                                    <Ellipse Canvas.Left="228" Canvas.Top="16" Width="44" Height="44" Fill="#FF0E0F12" Stroke="{DynamicResource AccentBrush}" StrokeThickness="2" Opacity="0.9" />
-                                                    <Rectangle Canvas.Left="249" Canvas.Top="21" Width="2" Height="10" RadiusX="1" RadiusY="1" Fill="#DDFFFFFF" />
-                                                    <Ellipse Canvas.Left="228" Canvas.Top="66" Width="44" Height="44" Fill="#FF0E0F12" Stroke="{DynamicResource AccentBrush}" StrokeThickness="2" Opacity="0.9" />
-                                                    <Rectangle Canvas.Left="249" Canvas.Top="71" Width="2" Height="10" RadiusX="1" RadiusY="1" Fill="#DDFFFFFF" />
-                                                    <Ellipse Canvas.Left="228" Canvas.Top="116" Width="44" Height="44" Fill="#FF0E0F12" Stroke="{DynamicResource AccentBrush}" StrokeThickness="2" Opacity="0.9" />
-                                                    <Rectangle Canvas.Left="249" Canvas.Top="121" Width="2" Height="10" RadiusX="1" RadiusY="1" Fill="#DDFFFFFF" />
-                                                </Canvas>
-                                            </Viewbox>
-                                            <Image x:Name="ImgStreamController" Visibility="Collapsed" Stretch="Uniform" Margin="14"
-                                                   RenderOptions.BitmapScalingMode="HighQuality" />
-                                        </Grid>
-                                    </Border>
-                                <StackPanel Margin="18,14,18,10">
-                                        <Grid>
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="*" />
-                                                <ColumnDefinition Width="Auto" />
-                                            </Grid.ColumnDefinitions>
-                                            <StackPanel>
-                                                <TextBlock Text="Stream Controller" FontSize="17" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
-                                                <TextBlock Text="TreasLin N3 · 6 LCD keys · 3 knobs" Style="{StaticResource SSub}" />
-                                            </StackPanel>
-                                            <Border Grid.Column="1" Style="{StaticResource SPill}" Margin="8,0,0,0">
-                                                <StackPanel Orientation="Horizontal">
-                                                    <Ellipse x:Name="N3ConnectionDot" Style="{StaticResource SDot}" Fill="{DynamicResource DangerRedBrush}" />
-                                                    <TextBlock x:Name="TxtN3ConnectionStatus" Text="Not detected" Style="{StaticResource SStatusText}" />
-                                                </StackPanel>
-                                            </Border>
-                                        </Grid>
-
-                                        <TextBlock x:Name="TxtN3IdleSleepLabel" Text="Stream Controller Screen Sleep: 10m" Style="{StaticResource SField}" Margin="0,16,0,6"
-                                                   ToolTip="Blank the N3 LCD screens after this long with no keyboard/mouse activity. Drag to Never to keep them lit." />
-                                        <Grid>
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="*" MinWidth="140" />
-                                                <ColumnDefinition Width="Auto" />
-                                            </Grid.ColumnDefinitions>
-                                            <controls:StyledSlider x:Name="SldN3IdleSleep" Minimum="0" Maximum="11"
-                                                                   Step="1" ShowLabel="False" VerticalAlignment="Center" />
-                                            <ui:Button x:Name="BtnN3SleepNow" Grid.Column="1" Content="Sleep now"
-                                                       Appearance="Secondary" Height="32" Margin="12,0,0,0" VerticalAlignment="Center"
-                                                       ToolTip="Blank the N3 screens right now. Any keyboard/mouse input wakes them back up." />
-                                        </Grid>
-                                        <TextBlock Text="Connects automatically over USB HID — no port to pick." Style="{StaticResource SHint}" Margin="0,12,0,0" />
-                                        <ui:Button x:Name="BtnBuyN3" Content="Buy on Amazon" Style="{StaticResource SButton}" HorizontalAlignment="Left" Margin="0,12,0,0"
-                                                   ToolTip="Open the TreasLin N3 listing on Amazon">
-                                            <ui:Button.Icon><ui:SymbolIcon Symbol="Cart24" /></ui:Button.Icon>
-                                        </ui:Button>
+                                    <StackPanel x:Name="PortHead" Orientation="Horizontal" Margin="0,14,0,6">
+                                        <TextBlock Text="USB port" Style="{StaticResource SField}" Margin="0" />
                                     </StackPanel>
-                                </DockPanel>
-                            </Border>
-                        </UniformGrid>
-                    </StackPanel>
-                </Border>
-
-                <!-- === GENERAL === (hero + glass cards; the outer x:Name Borders are what SelectSettingsTab toggles) -->
-                <Border x:Name="GeneralCard">
-                    <StackPanel>
-                        <Border Style="{StaticResource SetCard}">
-                            <Border Style="{StaticResource SetCardGlass}">
-                                <StackPanel>
-                                <Grid Margin="0,0,0,18">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto" />
-                                        <ColumnDefinition Width="*" />
-                                    </Grid.ColumnDefinitions>
-                                    <Border Style="{StaticResource STile}">
-                                        <mi:MaterialIcon Kind="RocketLaunchOutline" Style="{StaticResource STileIcon}" />
-                                    </Border>
-                                    <StackPanel Style="{StaticResource SHeaderNames}">
-                                        <TextBlock Text="Startup" Style="{StaticResource SetCardTitle}" />
-                                        <TextBlock Text="How Amp Up starts and helps you set up." Style="{StaticResource SSub}" />
-                                    </StackPanel>
-                                </Grid>
-                                <Border Style="{StaticResource SetRow}">
-                                    <local:SettingsSwitch x:Name="ChkStartWithWindows" Text="Start with Windows"
-                                                          Description="Launch Amp Up automatically when you sign in."
-                                                          ToolTip="Launch Amp Up automatically when you log in" />
-                                </Border>
-                                <Border Style="{StaticResource SetRow}" Margin="0">
-                                    <local:SettingsSwitch x:Name="ChkAutoSuggestLayout" Text="Auto-suggest knob layout"
-                                                          Description="Show a banner in Mixer when known apps are detected and knobs are unassigned."
-                                                          ToolTip="Show a banner in Mixer when known apps are detected and knobs are unassigned" />
-                                </Border>
-                                </StackPanel>
-                            </Border>
-                        </Border>
-                    </StackPanel>
-                </Border>
-
-                <Border x:Name="AppearanceCard">
-                    <StackPanel>
-                        <Border Style="{StaticResource SetCard}">
-                            <Border Style="{StaticResource SetCardGlass}">
-                                <StackPanel>
-                                <Grid Margin="0,0,0,18">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto" />
-                                        <ColumnDefinition Width="*" />
-                                    </Grid.ColumnDefinitions>
-                                    <Border Style="{StaticResource STile}">
-                                        <mi:MaterialIcon Kind="PaletteOutline" Style="{StaticResource STileIcon}" />
-                                    </Border>
-                                    <StackPanel Style="{StaticResource SHeaderNames}">
-                                        <TextBlock Text="Appearance" Style="{StaticResource SetCardTitle}" />
-                                        <TextBlock Text="Accent colour and background theme for the whole app." Style="{StaticResource SSub}" />
-                                    </StackPanel>
-                                </Grid>
-                                <Border Style="{StaticResource SetRow}">
-                                    <StackPanel>
-                                        <TextBlock Text="Accent colour" Style="{StaticResource SetRowTitle}"
-                                                   ToolTip="App-wide theme color: affects headers, LEDs, and highlights" />
-                                        <TextBlock Text="Headers, LEDs and highlights across the app." Style="{StaticResource SSub}" Margin="0,2,0,12" />
-                                        <WrapPanel x:Name="AccentSwatches" Orientation="Horizontal" />
-                                    </StackPanel>
-                                </Border>
-                                <Border Style="{StaticResource SetRow}" Margin="0">
-                                    <StackPanel>
-                                        <TextBlock Text="Card theme" Style="{StaticResource SetRowTitle}"
-                                                   ToolTip="Background and card color tint: changes the overall mood of the app" />
-                                        <TextBlock Text="Background and card tint; sets the overall mood." Style="{StaticResource SSub}" Margin="0,2,0,12" />
-                                        <WrapPanel x:Name="CardThemeSwatches" Orientation="Horizontal" />
-                                    </StackPanel>
-                                </Border>
-                                </StackPanel>
-                            </Border>
-                        </Border>
-                    </StackPanel>
-                </Border>
-
-                <Border x:Name="AboutCard">
-                    <StackPanel>
-                        <Border Style="{StaticResource SetCard}">
-                            <Border Style="{StaticResource SetCardGlass}">
-                                <StackPanel>
-                                <Grid Margin="0,0,0,18">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto" />
-                                        <ColumnDefinition Width="*" />
-                                    </Grid.ColumnDefinitions>
-                                    <Border Style="{StaticResource STile}">
-                                        <mi:MaterialIcon Kind="InformationOutline" Style="{StaticResource STileIcon}" />
-                                    </Border>
-                                    <StackPanel Style="{StaticResource SHeaderNames}">
-                                        <TextBlock Text="About" Style="{StaticResource SetCardTitle}" />
-                                        <TextBlock Text="Version and updates." Style="{StaticResource SSub}" />
-                                    </StackPanel>
-                                </Grid>
-                                <Border Style="{StaticResource SetRow}" Padding="18,16" Margin="0">
-                                    <Grid>
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="Auto" />
-                                            <ColumnDefinition Width="*" />
-                                            <ColumnDefinition Width="Auto" />
-                                        </Grid.ColumnDefinitions>
-                                        <Border Style="{StaticResource SetHeroTile}" Padding="8">
-                                            <Image Source="pack://application:,,,/Assets/icon/ampup-48.png" Stretch="Uniform"
-                                                   RenderOptions.BitmapScalingMode="HighQuality" />
-                                        </Border>
-                                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="4,0,12,0">
-                                            <TextBlock Text="Amp Up" Style="{StaticResource SetCardTitle}" FontSize="17" />
-                                            <TextBlock x:Name="TxtVersion" Style="{StaticResource SSub}" FontSize="12" />
-                                            <TextBlock x:Name="TxtUpdateStatus" Style="{StaticResource SHint}" FontSize="12" Margin="0,6,0,0"
-                                                       Visibility="Collapsed" />
-                                        </StackPanel>
-                                        <ui:Button x:Name="BtnCheckUpdate" Grid.Column="2" Content="Check for updates"
-                                                   Style="{StaticResource SButton}" Appearance="Primary" Margin="0" VerticalAlignment="Center" />
-                                    </Grid>
-                                </Border>
-                                </StackPanel>
-                            </Border>
-                        </Border>
-                    </StackPanel>
-                </Border>
-
-                <Border x:Name="CommunityCard">
-                    <StackPanel>
-                        <Border Style="{StaticResource SetCard}">
-                            <Border Style="{StaticResource SetCardGlass}">
-                                <StackPanel>
-                                <Grid Margin="0,0,0,18">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto" />
-                                        <ColumnDefinition Width="*" />
-                                    </Grid.ColumnDefinitions>
-                                    <Border Style="{StaticResource STile}">
-                                        <mi:MaterialIcon Kind="HeartOutline" Style="{StaticResource STileIcon}" />
-                                    </Border>
-                                    <StackPanel Style="{StaticResource SHeaderNames}">
-                                        <TextBlock Text="Community &amp; support" Style="{StaticResource SetCardTitle}" />
-                                        <TextBlock Text="Get help, share setups and support development." Style="{StaticResource SSub}" />
-                                    </StackPanel>
-                                </Grid>
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="*" />
-                                    </Grid.ColumnDefinitions>
-                                    <Border x:Name="DiscordCommunityTile" CornerRadius="12" MinHeight="150" Cursor="Hand" ClipToBounds="True"
-                                            Margin="0,0,7,0" ToolTip="discord.gg/QqVT2T4WQq">
-                                        <Border.Background>
-                                            <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                                                <GradientStop Color="#6C77FF" Offset="0" />
-                                                <GradientStop Color="#5865F2" Offset="0.45" />
-                                                <GradientStop Color="#3A3FB8" Offset="1" />
-                                            </LinearGradientBrush>
-                                        </Border.Background>
-                                        <Border.RenderTransform>
-                                            <TranslateTransform />
-                                        </Border.RenderTransform>
-                                        <Grid>
-                                            <Path Data="{StaticResource DiscordLogoGeometry}" Fill="White" Opacity="0.16" Stretch="Uniform"
-                                                  Width="150" Height="116" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,-20,-24"
-                                                  IsHitTestVisible="False" RenderTransformOrigin="0.5,0.5">
-                                                <Path.RenderTransform>
-                                                    <RotateTransform Angle="-14" />
-                                                </Path.RenderTransform>
-                                            </Path>
-                                            <Rectangle x:Name="DiscordCommunityTileShine" Width="90" HorizontalAlignment="Left" IsHitTestVisible="False" Opacity="0">
-                                                <Rectangle.Fill>
-                                                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
-                                                        <GradientStop Color="#00FFFFFF" Offset="0" />
-                                                        <GradientStop Color="#40FFFFFF" Offset="0.5" />
-                                                        <GradientStop Color="#00FFFFFF" Offset="1" />
-                                                    </LinearGradientBrush>
-                                                </Rectangle.Fill>
-                                                <Rectangle.RenderTransform>
-                                                    <TransformGroup>
-                                                        <SkewTransform AngleX="-20" />
-                                                        <TranslateTransform X="-120" />
-                                                    </TransformGroup>
-                                                </Rectangle.RenderTransform>
-                                            </Rectangle>
-                                            <Border Background="#2EFFFFFF" CornerRadius="10" Padding="9,3" Margin="0,16,16,0"
-                                                    HorizontalAlignment="Right" VerticalAlignment="Top">
-                                                <TextBlock Text="#amp-up" FontSize="11" FontWeight="SemiBold" Foreground="White" />
-                                            </Border>
-                                            <StackPanel Margin="20,18,20,18">
-                                                <Path Data="{StaticResource DiscordLogoGeometry}" Fill="White" Stretch="Uniform"
-                                                      Width="30" Height="23" HorizontalAlignment="Left" Margin="0,0,0,10" />
-                                                <TextBlock Text="Join the WolfDen" FontSize="15" FontWeight="Bold" Foreground="White" />
-                                                <TextBlock Text="Get help, share setups, and request Discord tester access in #amp-up."
-                                                           FontSize="12" Foreground="#E3E6FF" TextWrapping="Wrap" Margin="0,4,0,12" />
-                                                <Border Background="White" CornerRadius="15" Padding="14,6" HorizontalAlignment="Left">
-                                                    <TextBlock Text="Join Discord  &#x2192;" FontSize="12" FontWeight="Bold" Foreground="#4752C4" />
-                                                </Border>
-                                            </StackPanel>
-                                        </Grid>
-                                    </Border>
-                                    <Border x:Name="CoffeeTile" Grid.Column="1" CornerRadius="12" MinHeight="150" Margin="7,0,0,0" Cursor="Hand" ClipToBounds="True"
-                                            ToolTip="buymeacoffee.com/audioslayer">
-                                        <Border.Background>
-                                            <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                                                <GradientStop Color="#FFE45C" Offset="0" />
-                                                <GradientStop Color="#FFC21A" Offset="0.45" />
-                                                <GradientStop Color="#FF7A3D" Offset="1" />
-                                            </LinearGradientBrush>
-                                        </Border.Background>
-                                        <Border.RenderTransform>
-                                            <TranslateTransform />
-                                        </Border.RenderTransform>
-                                        <Grid>
-                                            <Path Data="{StaticResource CoffeeLogoGeometry}" Fill="#1A1206" Opacity="0.10" Stretch="Uniform"
-                                                  Height="150" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,-6,-30"
-                                                  IsHitTestVisible="False" RenderTransformOrigin="0.5,0.5">
-                                                <Path.RenderTransform>
-                                                    <RotateTransform Angle="12" />
-                                                </Path.RenderTransform>
-                                            </Path>
-                                            <Rectangle x:Name="CoffeeTileShine" Width="90" HorizontalAlignment="Left" IsHitTestVisible="False" Opacity="0">
-                                                <Rectangle.Fill>
-                                                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
-                                                        <GradientStop Color="#00FFFFFF" Offset="0" />
-                                                        <GradientStop Color="#66FFFFFF" Offset="0.5" />
-                                                        <GradientStop Color="#00FFFFFF" Offset="1" />
-                                                    </LinearGradientBrush>
-                                                </Rectangle.Fill>
-                                                <Rectangle.RenderTransform>
-                                                    <TransformGroup>
-                                                        <SkewTransform AngleX="-20" />
-                                                        <TranslateTransform X="-120" />
-                                                    </TransformGroup>
-                                                </Rectangle.RenderTransform>
-                                            </Rectangle>
-                                            <Border Background="#261A1206" CornerRadius="10" Padding="9,3" Margin="0,16,16,0"
-                                                    HorizontalAlignment="Right" VerticalAlignment="Top">
-                                                <StackPanel Orientation="Horizontal">
-                                                    <mi:MaterialIcon Kind="Heart" Width="11" Height="11" Foreground="#E0245E" Margin="0,0,5,0" VerticalAlignment="Center" />
-                                                    <TextBlock Text="Support" FontSize="11" FontWeight="SemiBold" Foreground="#1A1206" />
-                                                </StackPanel>
-                                            </Border>
-                                            <StackPanel Margin="20,18,20,18">
-                                                <Path Data="{StaticResource CoffeeLogoGeometry}" Fill="#1A1206" Stretch="Uniform"
-                                                      Width="30" Height="23" HorizontalAlignment="Left" Margin="0,0,0,10" />
-                                                <TextBlock Text="Fuel the next update" FontSize="15" FontWeight="Bold" Foreground="#1A1206" />
-                                                <TextBlock Text="Amp Up is free and built by one dev. If it made your setup better, a coffee keeps the updates coming."
-                                                           FontSize="12" Foreground="#4A3510" TextWrapping="Wrap" Margin="0,4,0,12" />
-                                                <Border Background="#1A1206" CornerRadius="15" Padding="14,6" HorizontalAlignment="Left">
-                                                    <TextBlock Text="Buy me a coffee  &#x2192;" FontSize="12" FontWeight="Bold" Foreground="#FFDD00" />
-                                                </Border>
-                                            </StackPanel>
-                                        </Grid>
-                                    </Border>
-                                </Grid>
-                                </StackPanel>
-                            </Border>
-                        </Border>
-                    </StackPanel>
-                </Border>
-
-                <!-- === PROFILES === -->
-                <Border x:Name="ProfilesCard">
-                    <StackPanel>
-                        <Border Style="{StaticResource SetCard}">
-                            <Border Style="{StaticResource SetCardGlass}">
-                                <StackPanel>
-                                <Grid Margin="0,0,0,18">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto" />
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="Auto" />
-                                    </Grid.ColumnDefinitions>
-                                    <Border Style="{StaticResource STile}">
-                                        <mi:MaterialIcon Kind="AccountSwitchOutline" Style="{StaticResource STileIcon}" />
-                                    </Border>
-                                    <StackPanel Style="{StaticResource SHeaderNames}">
-                                        <TextBlock Text="Your profiles" Style="{StaticResource SetCardTitle}" />
-                                        <TextBlock Text="Each profile stores knobs, buttons, lights and settings." Style="{StaticResource SSub}" />
-                                    </StackPanel>
-                                    <ui:Button x:Name="BtnOverview" Grid.Column="2" Content="Overview" Style="{StaticResource SButton}" Margin="0"
-                                               VerticalAlignment="Center" ToolTip="View all knob and button assignments across profiles" />
-                                </Grid>
-                                <Border Style="{StaticResource SetRow}">
-                                    <StackPanel>
-                                        <Grid>
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="*" />
-                                                <ColumnDefinition Width="Auto" />
-                                            </Grid.ColumnDefinitions>
-                                            <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
-                                                <TextBlock Text="Active profile" Style="{StaticResource SetRowTitle}" ToolTip="The currently loaded profile" />
-                                                <TextBlock Text="Pick a profile to load or manage." Style="{StaticResource SSub}" />
-                                            </StackPanel>
-                                            <controls:ListPicker x:Name="CmbProfiles" Grid.Column="1" Width="260" VerticalAlignment="Center"
-                                                                 ToolTip="Select a profile to load or manage" />
-                                        </Grid>
-                                        <WrapPanel Orientation="Horizontal" Margin="0,14,0,-8">
-                                            <ui:Button x:Name="BtnSaveProfile" Content="Save" Style="{StaticResource SButton}" Appearance="Primary"
-                                                       ToolTip="Save current settings to this profile" />
-                                            <ui:Button x:Name="BtnLoadProfile" Content="Load" Style="{StaticResource SButton}"
-                                                       ToolTip="Load the selected profile" />
-                                            <ui:Button x:Name="BtnEditProfile" Content="Edit" Style="{StaticResource SButton}"
-                                                       ToolTip="Edit profile name, icon, and color" />
-                                            <ui:Button x:Name="BtnNewProfile" Content="New" Style="{StaticResource SButton}"
-                                                       ToolTip="Create a new profile from current settings" />
-                                            <ui:Button x:Name="BtnDeleteProfile" Content="Delete" Style="{StaticResource SButton}" Appearance="Danger"
-                                                       ToolTip="Delete the selected profile (cannot be undone)" />
-                                        </WrapPanel>
-                                    </StackPanel>
-                                </Border>
-                                <Border Style="{StaticResource SetRow}" Margin="0">
-                                    <StackPanel>
-                                        <TextBlock Text="Profile files" Style="{StaticResource SetRowTitle}" />
-                                        <TextBlock Text="Share a profile as a .json file or bring one in from Turn Up." Style="{StaticResource SSub}" Margin="0,2,0,12" />
-                                        <WrapPanel Orientation="Horizontal" Margin="0,0,0,-8">
-                                            <ui:Button x:Name="BtnExportProfile" Content="Export profile" Style="{StaticResource SButton}"
-                                                       ToolTip="Save the current profile as a .json file" />
-                                            <ui:Button x:Name="BtnImportProfile" Content="Import profile" Style="{StaticResource SButton}"
-                                                       ToolTip="Load a profile from a .json file" />
-                                            <ui:Button x:Name="BtnImportTurnUp" Content="Import from Turn Up" Style="{StaticResource SButton}"
-                                                       ToolTip="Import knob and button settings from the official Turn Up app" />
-                                        </WrapPanel>
-                                    </StackPanel>
-                                </Border>
-                                </StackPanel>
-                            </Border>
-                        </Border>
-                    </StackPanel>
-                </Border>
-
-                <Border x:Name="BackupCard">
-                    <StackPanel>
-                        <Border Style="{StaticResource SetCard}">
-                            <Border Style="{StaticResource SetCardGlass}">
-                                <StackPanel>
-                                <Grid Margin="0,0,0,18">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto" />
-                                        <ColumnDefinition Width="*" />
-                                    </Grid.ColumnDefinitions>
-                                    <Border Style="{StaticResource STile}">
-                                        <mi:MaterialIcon Kind="BackupRestore" Style="{StaticResource STileIcon}" />
-                                    </Border>
-                                    <StackPanel Style="{StaticResource SHeaderNames}">
-                                        <TextBlock Text="Backup &amp; restore" Style="{StaticResource SetCardTitle}" />
-                                        <TextBlock Text="Backups include tokens and API keys, so keep them private." Style="{StaticResource SSub}" />
-                                    </StackPanel>
-                                </Grid>
-                                <Border Style="{StaticResource SetRow}" Margin="0">
-                                    <Grid>
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="*" />
-                                            <ColumnDefinition Width="Auto" />
-                                        </Grid.ColumnDefinitions>
-                                        <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
-                                            <TextBlock Text="Full settings backup" Style="{StaticResource SetRowTitle}" />
-                                            <TextBlock Text="App settings and every profile in one file." Style="{StaticResource SSub}" />
-                                        </StackPanel>
-                                        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                                            <ui:Button x:Name="BtnBackupSettings" Content="Back up settings" Style="{StaticResource SButton}" Margin="0,0,8,0"
-                                                       ToolTip="Save a full Amp Up settings backup file" />
-                                            <ui:Button x:Name="BtnRestoreSettings" Content="Restore settings" Style="{StaticResource SButton}" Appearance="Danger" Margin="0"
-                                                       ToolTip="Restore app settings and profiles from a backup file" />
-                                        </StackPanel>
-                                    </Grid>
-                                </Border>
-                                </StackPanel>
-                            </Border>
-                        </Border>
-                    </StackPanel>
-                </Border>
-
-                <!-- â•â•â• INTEGRATIONS â•â•â• -->
-                <!-- Master-detail: the sidebar rows (built in SettingsView.Integrations.cs) choose which
-                     section Border below is visible. The sections themselves are unchanged. -->
-                <Grid x:Name="IntegrationsCard">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="230" />
-                        <ColumnDefinition Width="16" />
-                        <ColumnDefinition Width="*" />
-                    </Grid.ColumnDefinitions>
-                    <Border Style="{StaticResource SetCard}" VerticalAlignment="Top">
-                        <Border Style="{StaticResource SetCardGlass}" Padding="10,14,10,14">
-                            <StackPanel x:Name="IntegrationNavList" />
-                        </Border>
-                    </Border>
-
-                    <StackPanel Grid.Column="2">
-                    <Border Style="{StaticResource SetHero}">
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
-                            <Border x:Name="IntegrationDetailIconHost" Style="{StaticResource SetHeroTile}" />
-                            <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="4,0,12,0">
-                                <TextBlock x:Name="IntegrationDetailTitle" Text="" Style="{StaticResource SetHeroTitle}" />
-                                <TextBlock x:Name="IntegrationDetailDescription" Text="" Style="{StaticResource SSub}" FontSize="12" />
-                            </StackPanel>
-                            <Border Grid.Column="2" Style="{StaticResource SPill}">
-                                <StackPanel Orientation="Horizontal">
-                                    <Ellipse x:Name="IntegrationDetailStatusDot" Style="{StaticResource SDot}" />
-                                    <TextBlock x:Name="IntegrationDetailStatusText" Text="" Style="{StaticResource SStatusText}" />
-                                </StackPanel>
-                            </Border>
-                            <ui:Button x:Name="BtnIntegrationSetupGuide" Grid.Column="3" Content="Setup guide" Style="{StaticResource SButton}"
-                                       Appearance="Primary" Margin="0" VerticalAlignment="Center"
-                                       ToolTip="Step-by-step setup for this integration" />
-                        </Grid>
-                    </Border>
-
-                    <!-- Home Assistant -->
-                    <Border x:Name="HomeAssistantIntegration" Style="{StaticResource SCard}">
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-                            <Border Style="{StaticResource SBar}" />
-                            <StackPanel Style="{StaticResource SBody}">
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto" />
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="Auto" />
-                                        <ColumnDefinition Width="Auto" />
-                                    </Grid.ColumnDefinitions>
-                                    <Border x:Name="HomeAssistantIconHost" Style="{StaticResource STile}">
-                                        <mi:MaterialIcon Kind="HomeAssistant" Style="{StaticResource STileIcon}" />
-                                    </Border>
-                                    <StackPanel Style="{StaticResource SHeaderNames}">
-                                        <TextBlock Text="Home Assistant" Style="{StaticResource STitle}" />
-                                        <TextBlock Text="Connect your home controls and entities to Amp Up." Style="{StaticResource SSub}" />
-                                    </StackPanel>
-                                    <Border Grid.Column="2" Style="{StaticResource SPill}">
-                                        <StackPanel Orientation="Horizontal">
-                                            <Ellipse x:Name="HaStatusDotHeader" Style="{StaticResource SDot}" />
-                                            <TextBlock x:Name="TxtHaStatusHeader" Text="Disabled" Style="{StaticResource SStatusText}" />
-                                        </StackPanel>
-                                    </Border>
-                                    <local:SettingsSwitch x:Name="ChkHaEnabled" Grid.Column="3" VerticalAlignment="Center" ToolTip="Enable Home Assistant" />
-                                </Grid>
-                                <StackPanel x:Name="HaSettingsPanel" Style="{StaticResource SContent}">
-                                    <TextBlock Text="URL" Style="{StaticResource SField}" />
-                                    <ui:TextBox x:Name="TxtHaUrl" Style="{StaticResource SInput}" Margin="0,0,0,12"
-                                                PlaceholderText="http://homeassistant.local:8123" />
-                                    <TextBlock Text="Long-lived access token" Style="{StaticResource SField}" />
-                                    <PasswordBox x:Name="TxtHaToken" Style="{StaticResource SPassword}" Margin="0,0,0,14" />
-                                    <WrapPanel Orientation="Horizontal">
-                                        <ui:Button x:Name="BtnHaTest" Content="Test connection" Style="{StaticResource SButton}" />
-                                        <ui:Button x:Name="BtnHaRefresh" Content="Refresh entities" Style="{StaticResource SButton}" />
-                                        <StackPanel Orientation="Horizontal" Margin="4,0,0,8" VerticalAlignment="Center">
-                                            <Ellipse x:Name="HaStatusDot" Style="{StaticResource SDot}" />
-                                            <TextBlock x:Name="TxtHaStatus" Text="" Style="{StaticResource SStatusText}" />
-                                        </StackPanel>
+                                    <WrapPanel x:Name="PortChips" Margin="0,0,0,4" />
+                                    <WrapPanel Margin="0,4,0,-8">
+                                        <ui:Button x:Name="BtnAutoDetect" Content="Find it for me" Tag="Magnify" Style="{StaticResource SButton}"
+                                                   ToolTip="Look for the port your Turn Up is on" />
+                                        <ui:Button x:Name="BtnRefreshPorts" Content="Refresh list" Tag="Refresh" Style="{StaticResource SButton}"
+                                                   ToolTip="Look again for USB ports, after plugging something in" />
+                                        <ui:Button x:Name="BtnAdvanced" Content="Connection settings" Tag="TuneVariant" Style="{StaticResource SButton}"
+                                                   ToolTip="Type a port, or change the speed" />
                                     </WrapPanel>
-                                    <TextBlock Text="Tip: add Home Assistant lights to room effects in Room &gt; Devices."
-                                               Style="{StaticResource SSub}" TextWrapping="Wrap" Margin="0,4,0,0" />
+                                    <Grid x:Name="AdvancedSection" Visibility="Collapsed" Margin="0,12,0,0">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" MaxWidth="260" />
+                                            <ColumnDefinition Width="10" />
+                                            <ColumnDefinition Width="*" MaxWidth="260" />
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel>
+                                            <TextBlock Text="Port name" Style="{StaticResource SField}" />
+                                            <ui:TextBox x:Name="TxtSerialPort" Style="{StaticResource SInput}" PlaceholderText="COM3" />
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="2">
+                                            <TextBlock Text="Speed (baud)" Style="{StaticResource SField}" />
+                                            <ui:TextBox x:Name="TxtBaudRate" Style="{StaticResource SInput}" PlaceholderText="115200"
+                                                        ToolTip="Leave this at 115200" />
+                                        </StackPanel>
+                                    </Grid>
                                 </StackPanel>
                             </StackPanel>
-                        </Grid>
-                    </Border>
+                        </Border>
 
-                    <!-- OBS Studio -->
-                    <Border x:Name="ObsIntegration" Style="{StaticResource SCard}">
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-                            <Border Style="{StaticResource SBar}" />
-                            <StackPanel Style="{StaticResource SBody}">
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto" />
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="Auto" />
-                                        <ColumnDefinition Width="Auto" />
-                                    </Grid.ColumnDefinitions>
-                                    <Border x:Name="ObsIconHost" Style="{StaticResource STile}">
-                                        <mi:MaterialIcon Kind="Video" Style="{StaticResource STileIcon}" />
-                                    </Border>
-                                    <StackPanel Style="{StaticResource SHeaderNames}">
-                                        <TextBlock Text="OBS Studio" Style="{StaticResource STitle}" />
-                                        <TextBlock Text="Control source audio and switch scenes from your controller." Style="{StaticResource SSub}" />
-                                    </StackPanel>
-                                    <Border Grid.Column="2" Style="{StaticResource SPill}">
-                                        <StackPanel Orientation="Horizontal">
-                                            <Ellipse x:Name="ObsStatusDotHeader" Style="{StaticResource SDot}" />
-                                            <TextBlock x:Name="TxtObsStatusHeader" Text="Disabled" Style="{StaticResource SStatusText}" />
+                        <Border x:Name="DevCardStreamController" Style="{StaticResource SCard}" Padding="0,0,0,16" Margin="4,0,4,8">
+                            <StackPanel>
+                                <Grid x:Name="StageStreamController" Height="220" />
+                                <StackPanel Margin="18,0">
+                                    <DockPanel>
+                                        <Border DockPanel.Dock="Right" Style="{StaticResource SPill}" Margin="8,0,0,0">
+                                            <DockPanel>
+                                                <Ellipse x:Name="N3ConnectionDot" Style="{StaticResource SDot}" Fill="{DynamicResource DangerRedBrush}" />
+                                                <TextBlock x:Name="TxtN3ConnectionStatus" Text="Not connected" Style="{StaticResource SStatusText}" />
+                                            </DockPanel>
+                                        </Border>
+                                        <StackPanel>
+                                            <TextBlock Text="N3 stream controller" Style="{StaticResource STitle}" FontSize="16" />
+                                            <TextBlock Text="6 screen keys, 3 buttons, 3 knobs" Style="{StaticResource SSub}" />
                                         </StackPanel>
-                                    </Border>
-                                    <local:SettingsSwitch x:Name="ChkObsEnabled" Grid.Column="3" VerticalAlignment="Center" ToolTip="Enable OBS Studio" />
-                                </Grid>
-                                <StackPanel x:Name="ObsSettingsPanel" Style="{StaticResource SContent}">
-                                    <TextBlock Style="{StaticResource SHint}" Margin="0,0,0,12">
-                                        In OBS, open <Bold>Tools → WebSocket Server Settings</Bold>, tick <Bold>Enable WebSocket server</Bold>,
-                                        then click <Bold>Show Connect Info</Bold> for the port and password.
-                                        OBS on another PC? Use that PC's IP address as the host and allow the port through its firewall.
-                                    </TextBlock>
-                                    <!-- Host + Port on one row, Password below at the same width; left-aligned
-                                         (a MaxWidth'd stretch input centers itself in a wide card) -->
-                                    <Grid Margin="0,0,0,14">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="*" MaxWidth="440" />
-                                            <ColumnDefinition Width="12" />
-                                            <ColumnDefinition Width="110" />
-                                            <ColumnDefinition Width="*" />
-                                        </Grid.ColumnDefinitions>
-                                        <Grid.RowDefinitions>
-                                            <RowDefinition Height="Auto" />
-                                            <RowDefinition Height="Auto" />
-                                            <RowDefinition Height="Auto" />
-                                            <RowDefinition Height="Auto" />
-                                        </Grid.RowDefinitions>
-                                        <TextBlock Text="Host" Style="{StaticResource SField}" />
-                                        <TextBlock Grid.Column="2" Text="Port" Style="{StaticResource SField}" />
-                                        <ui:TextBox x:Name="TxtObsHost" Grid.Row="1" Style="{StaticResource SInput}" Margin="0,0,0,12"
-                                                    PlaceholderText="localhost or the OBS PC's IP" />
-                                        <ui:TextBox x:Name="TxtObsPort" Grid.Row="1" Grid.Column="2" Style="{StaticResource SInput}"
-                                                    Margin="0,0,0,12" PlaceholderText="4455" />
-                                        <TextBlock Grid.Row="2" Text="Password" Style="{StaticResource SField}" />
-                                        <PasswordBox x:Name="TxtObsPassword" Grid.Row="3" Grid.ColumnSpan="3"
-                                                     Style="{StaticResource SPassword}" MaxWidth="10000" />
-                                    </Grid>
-                                    <local:SettingsSwitch x:Name="ChkObsReplayFlash" Text="Flash lights on replay save"
-                                                          Description="Flash the knob lights when OBS saves a replay clip."
-                                                          Margin="0,0,0,14" ToolTip="Flash the knob lights when OBS saves a replay" />
-                                    <WrapPanel Orientation="Horizontal">
-                                        <ui:Button x:Name="BtnObsTest" Content="Test connection" Style="{StaticResource SButton}" />
-                                        <StackPanel Orientation="Horizontal" Margin="4,0,0,8" VerticalAlignment="Center">
-                                            <Ellipse x:Name="ObsStatusDot" Style="{StaticResource SDot}" />
-                                            <TextBlock x:Name="TxtObsStatus" Text="" Style="{StaticResource SStatusText}" />
+                                    </DockPanel>
+
+                                    <DockPanel Margin="0,14,0,2">
+                                        <TextBlock x:Name="TxtN3IdleSleepLabel" DockPanel.Dock="Right" Text="10m" Style="{StaticResource SField}" Margin="8,0,0,0"
+                                                   Foreground="{DynamicResource AccentBrush}" />
+                                        <StackPanel x:Name="SleepHead" Orientation="Horizontal">
+                                            <TextBlock Text="Turn screens off when you're away" Style="{StaticResource SField}" Margin="0" />
                                         </StackPanel>
+                                    </DockPanel>
+                                    <controls:StyledSlider x:Name="SldN3IdleSleep" Minimum="0" Maximum="11" Step="1" ShowLabel="False"
+                                                           Margin="-8,0" Height="30" />
+                                    <WrapPanel Margin="0,4,0,-8">
+                                        <ui:Button x:Name="BtnN3SleepNow" Content="Turn screens off now" Tag="WeatherNight" Style="{StaticResource SButton}"
+                                                   ToolTip="They come back when you use the keyboard or mouse" />
+                                        <ui:Button x:Name="BtnBuyN3" Content="Get an N3" Tag="OpenInNew" Style="{StaticResource SButton}"
+                                                   ToolTip="Open the TreasLin N3 on Amazon" />
                                     </WrapPanel>
                                 </StackPanel>
                             </StackPanel>
-                        </Grid>
-                    </Border>
+                        </Border>
+                    </UniformGrid>
+                </StackPanel>
 
-                    <!-- Govee -->
-                    <Border x:Name="GoveeIntegration" Style="{StaticResource SCard}">
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-                            <Border Style="{StaticResource SBar}" />
-                            <StackPanel Style="{StaticResource SBody}">
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto" />
-                                        <ColumnDefinition Width="*" />
-                                    </Grid.ColumnDefinitions>
-                                    <Border x:Name="GoveeIconHost" Style="{StaticResource STile}">
-                                        <mi:MaterialIcon Kind="LightbulbOutline" Style="{StaticResource STileIcon}" />
-                                    </Border>
-                                    <StackPanel Style="{StaticResource SHeaderNames}">
-                                        <TextBlock Text="Govee" Style="{StaticResource STitle}" />
-                                        <TextBlock Text="Connect room lighting through LAN sync or the Cloud API." Style="{StaticResource SSub}" />
-                                    </StackPanel>
-                                </Grid>
-
-                                <StackPanel Style="{StaticResource SContent}">
-                                    <!-- LAN -->
-                                    <Grid>
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="*" />
-                                            <ColumnDefinition Width="Auto" />
-                                            <ColumnDefinition Width="Auto" />
-                                        </Grid.ColumnDefinitions>
-                                        <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
-                                            <TextBlock Text="LAN sync" FontSize="13" Foreground="{DynamicResource TextPrimaryBrush}" />
-                                            <TextBlock Text="Fast local control for devices with LAN Control turned on in Govee Home." Style="{StaticResource SSub}" />
-                                        </StackPanel>
-                                        <Border Grid.Column="1" Style="{StaticResource SPill}">
-                                            <StackPanel Orientation="Horizontal">
-                                                <Ellipse x:Name="GoveeStatusDot" Style="{StaticResource SDot}" />
-                                                <TextBlock x:Name="TxtGoveeStatus" Text="Disabled" Style="{StaticResource SStatusText}" />
-                                            </StackPanel>
-                                        </Border>
-                                        <local:SettingsSwitch x:Name="ChkGoveeEnabled" Grid.Column="2" VerticalAlignment="Center" ToolTip="Enable Govee LAN sync" />
-                                    </Grid>
-                                    <StackPanel x:Name="GoveeLanSection" Visibility="Collapsed" Margin="0,14,0,0">
-                                        <WrapPanel Orientation="Horizontal">
-                                            <ui:Button x:Name="BtnGoveeScan" Content="Scan network" Style="{StaticResource SButton}" />
-                                            <ui:Button x:Name="BtnGoveeLanHelp" Style="{StaticResource SButton}" Width="32" Padding="0"
-                                                       ToolTip="Not finding devices? Click for help">
-                                                <mi:MaterialIcon Kind="HelpCircleOutline" Width="16" Height="16" Foreground="{DynamicResource TextSecBrush}" />
-                                            </ui:Button>
-                                            <ui:Button x:Name="BtnGoveeRestoreRemoved" Content="Restore removed" Style="{StaticResource SButton}"
-                                                       Visibility="Collapsed"
-                                                       ToolTip="Allow removed Govee devices to appear on scans again" />
-                                            <TextBlock x:Name="TxtGoveeScanStatus" Text="" Style="{StaticResource SStatusText}" Margin="4,0,0,8" />
-                                        </WrapPanel>
-                                        <StackPanel x:Name="GoveeDeviceList" Margin="0,4,0,0" />
-                                    </StackPanel>
-
-                                    <Border Style="{StaticResource SDivider}" />
-
-                                    <!-- Cloud -->
-                                    <Grid>
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="*" />
-                                            <ColumnDefinition Width="Auto" />
-                                            <ColumnDefinition Width="Auto" />
-                                        </Grid.ColumnDefinitions>
-                                        <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
-                                            <TextBlock Text="Cloud API" FontSize="13" Foreground="{DynamicResource TextPrimaryBrush}" />
-                                            <TextBlock Text="Scenes, music mode and devices without LAN support. Needs an API key." Style="{StaticResource SSub}" />
-                                        </StackPanel>
-                                        <Border Grid.Column="1" Style="{StaticResource SPill}">
-                                            <StackPanel Orientation="Horizontal">
-                                                <Ellipse x:Name="GoveeCloudStatusDot" Style="{StaticResource SDot}" />
-                                                <TextBlock x:Name="TxtGoveeCloudStatus" Text="Disabled" Style="{StaticResource SStatusText}" />
-                                            </StackPanel>
-                                        </Border>
-                                        <local:SettingsSwitch x:Name="ChkGoveeCloudEnabled" Grid.Column="2" VerticalAlignment="Center" ToolTip="Enable Govee Cloud API" />
-                                    </Grid>
-                                    <StackPanel x:Name="GoveeCloudSection" Visibility="Collapsed" Margin="0,14,0,0">
-                                        <TextBlock Text="API key" Style="{StaticResource SField}" ToolTip="Enables scenes and music mode control" />
-                                        <PasswordBox x:Name="TxtGoveeApiKey" Style="{StaticResource SPassword}" Margin="0,0,0,12" />
-                                        <WrapPanel Orientation="Horizontal">
-                                            <ui:Button x:Name="BtnGoveeSetupGuide" Content="Setup guide" Style="{StaticResource SButton}" />
-                                            <TextBlock x:Name="TxtGoveeApiStatus" Text="" Style="{StaticResource SStatusText}" Margin="4,0,0,8" />
-                                        </WrapPanel>
-                                    </StackPanel>
-
-                                    <TextBlock x:Name="TxtGoveeAmbienceHint" Text="" Style="{StaticResource SHint}" Margin="0,14,0,0" />
-                                </StackPanel>
-                            </StackPanel>
-                        </Grid>
-                    </Border>
-
-                    <!-- VoiceMeeter -->
-                    <Border x:Name="VoiceMeeterIntegration" Style="{StaticResource SCard}">
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-                            <Border Style="{StaticResource SBar}" />
-                            <StackPanel Style="{StaticResource SBody}">
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto" />
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="Auto" />
-                                        <ColumnDefinition Width="Auto" />
-                                    </Grid.ColumnDefinitions>
-                                    <Border x:Name="VoiceMeeterIconHost" Style="{StaticResource STile}">
-                                        <mi:MaterialIcon Kind="TuneVertical" Style="{StaticResource STileIcon}" />
-                                    </Border>
-                                    <StackPanel Style="{StaticResource SHeaderNames}">
-                                        <TextBlock Text="VoiceMeeter" Style="{StaticResource STitle}" />
-                                        <TextBlock Text="Adjust strip and bus volume, and toggle mute." Style="{StaticResource SSub}" />
-                                    </StackPanel>
-                                    <Border Grid.Column="2" Style="{StaticResource SPill}">
-                                        <StackPanel Orientation="Horizontal">
-                                            <Ellipse x:Name="VmStatusDotHeader" Style="{StaticResource SDot}" />
-                                            <TextBlock x:Name="TxtVmStatusHeader" Text="Disabled" Style="{StaticResource SStatusText}" />
-                                        </StackPanel>
-                                    </Border>
-                                    <local:SettingsSwitch x:Name="ChkVmEnabled" Grid.Column="3" VerticalAlignment="Center" ToolTip="Enable VoiceMeeter" />
-                                </Grid>
-                                <StackPanel x:Name="VmSettingsPanel" Style="{StaticResource SContent}">
-                                    <TextBlock Text="Install folder" Style="{StaticResource SField}" />
-                                    <ui:TextBox x:Name="TxtVmInstallFolder" Style="{StaticResource SInput}" IsReadOnly="True" Margin="0,0,0,10"
-                                                PlaceholderText="Automatic detection"
-                                                ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" />
-                                    <WrapPanel Orientation="Horizontal">
-                                        <ui:Button x:Name="BtnVmBrowse" Content="Browse" Style="{StaticResource SButton}" />
-                                        <ui:Button x:Name="BtnVmAutomatic" Content="Use automatic" Style="{StaticResource SButton}" />
-                                    </WrapPanel>
-                                    <TextBlock x:Name="TxtVmInstallHint" Text="Amp Up finds VoiceMeeter automatically. Choose its install folder if detection fails."
-                                               Style="{StaticResource SHint}" Margin="0" />
-                                </StackPanel>
-                            </StackPanel>
-                        </Grid>
-                    </Border>
-
-                    <!-- Corsair iCUE -->
-                    <Border x:Name="CorsairIntegration" Style="{StaticResource SCard}">
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-                            <Border Style="{StaticResource SBar}" />
-                            <StackPanel Style="{StaticResource SBody}">
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto" />
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="Auto" />
-                                        <ColumnDefinition Width="Auto" />
-                                    </Grid.ColumnDefinitions>
-                                    <Border x:Name="CorsairIconHost" Style="{StaticResource STile}">
-                                        <mi:MaterialIcon Kind="Chip" Style="{StaticResource STileIcon}" />
-                                    </Border>
-                                    <StackPanel Style="{StaticResource SHeaderNames}">
-                                        <TextBlock Text="Corsair iCUE" Style="{StaticResource STitle}" />
-                                        <TextBlock Text="Bring Corsair devices into your room lighting setup." Style="{StaticResource SSub}" />
-                                    </StackPanel>
-                                    <Border Grid.Column="2" Style="{StaticResource SPill}">
-                                        <StackPanel Orientation="Horizontal">
-                                            <Ellipse x:Name="CorsairStatusDot" Style="{StaticResource SDot}" />
-                                            <TextBlock x:Name="TxtCorsairStatus" Text="Disabled" Style="{StaticResource SStatusText}" />
-                                        </StackPanel>
-                                    </Border>
-                                    <local:SettingsSwitch x:Name="ChkCorsairEnabled" Grid.Column="3" VerticalAlignment="Center" ToolTip="Enable Corsair iCUE" />
-                                </Grid>
-                                <StackPanel x:Name="CorsairDeviceList" Margin="0,14,0,0" />
-                            </StackPanel>
-                        </Grid>
-                    </Border>
-
-                    <!-- SignalRGB -->
-                    <Border x:Name="SignalRgbIntegration" Style="{StaticResource SCard}">
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-                            <Border Style="{StaticResource SBar}" />
-                            <StackPanel Style="{StaticResource SBody}">
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto" />
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="Auto" />
-                                        <ColumnDefinition Width="Auto" />
-                                    </Grid.ColumnDefinitions>
-                                    <Border x:Name="SignalRgbIconHost" Style="{StaticResource STile}">
-                                        <mi:MaterialIcon Kind="PaletteSwatchOutline" Style="{StaticResource STileIcon}" />
-                                    </Border>
-                                    <StackPanel Style="{StaticResource SHeaderNames}">
-                                        <TextBlock Text="SignalRGB" Style="{StaticResource STitle}" />
-                                        <TextBlock Text="Sync Turn Up lighting and link effects to your Amp Up profiles." Style="{StaticResource SSub}" />
-                                    </StackPanel>
-                                    <Border Grid.Column="2" Style="{StaticResource SPill}">
-                                        <StackPanel Orientation="Horizontal">
-                                            <Ellipse x:Name="SignalRgbStatusDot" Style="{StaticResource SDot}" />
-                                            <TextBlock x:Name="TxtSignalRgbStatus" Text="Disabled" Style="{StaticResource SStatusText}" />
-                                        </StackPanel>
-                                    </Border>
-                                    <local:SettingsSwitch x:Name="ChkSignalRgbEnabled" Grid.Column="3" VerticalAlignment="Center" ToolTip="Enable SignalRGB" />
-                                </Grid>
-                                <StackPanel x:Name="SignalRgbSettingsPanel" Style="{StaticResource SContent}">
-                                    <StackPanel Visibility="Collapsed">
-                                        <TextBlock Text="Bridge port" Style="{StaticResource SField}" />
-                                        <ui:TextBox x:Name="TxtSignalRgbPort" Style="{StaticResource SInput}" Width="120" HorizontalAlignment="Left" PlaceholderText="45333" />
-                                    </StackPanel>
-                                    <TextBlock Text="Layout" Style="{StaticResource SField}" />
-                                    <controls:ListPicker x:Name="CmbSignalRgbCanvasShape" Width="220" HorizontalAlignment="Left" Margin="0,0,0,12" />
-                                    <TextBlock Text="Plugin" Style="{StaticResource SField}" />
-                                    <WrapPanel Orientation="Horizontal">
-                                        <ui:Button x:Name="BtnSignalRgbInstallPlugin" Content="Update plugin" Style="{StaticResource SButton}" />
-                                        <ui:Button x:Name="BtnSignalRgbOpenPluginFolder" Content="Open folder" Style="{StaticResource SButton}" />
-                                    </WrapPanel>
-                                    <TextBlock x:Name="TxtSignalRgbPluginStatus" Text="" Style="{StaticResource SHint}" Margin="0,0,0,4" />
-
-                                    <TextBlock Text="Ignored lights" Style="{StaticResource SField}" Margin="0,10,0,8" />
-                                    <WrapPanel>
-                                        <local:SettingsSwitch x:Name="ChkSignalRgbIgnoreKnob1" Text="Light 1" Compact="True" Margin="0,0,20,6" />
-                                        <local:SettingsSwitch x:Name="ChkSignalRgbIgnoreKnob2" Text="Light 2" Compact="True" Margin="0,0,20,6" />
-                                        <local:SettingsSwitch x:Name="ChkSignalRgbIgnoreKnob3" Text="Light 3" Compact="True" Margin="0,0,20,6" />
-                                        <local:SettingsSwitch x:Name="ChkSignalRgbIgnoreKnob4" Text="Light 4" Compact="True" Margin="0,0,20,6" />
-                                        <local:SettingsSwitch x:Name="ChkSignalRgbIgnoreKnob5" Text="Light 5" Compact="True" Margin="0,0,0,6" />
-                                    </WrapPanel>
-
-                                    <Border Style="{StaticResource SDivider}" />
-                                    <local:SettingsSwitch x:Name="ChkSignalRgbProfileSync" Text="Sync Amp Up profiles to SignalRGB"
-                                                          Description="Switch SignalRGB effects when you change Amp Up profiles." />
-                                    <StackPanel x:Name="SignalRgbProfileSyncPanel" Margin="0,14,0,0">
-                                        <TextBlock Text="Profile" Style="{StaticResource SField}" />
-                                        <controls:ListPicker x:Name="CmbSignalRgbProfile" Width="220" HorizontalAlignment="Left" Margin="0,0,0,12" />
-                                        <TextBlock Text="Effect" Style="{StaticResource SField}" />
-                                        <ui:TextBox x:Name="TxtSignalRgbProfileEffect" Style="{StaticResource SInput}" Margin="0,0,0,12"
-                                                    PlaceholderText="SignalRGB effect name" />
-                                        <TextBlock Text="Layout" Style="{StaticResource SField}" />
-                                        <ui:TextBox x:Name="TxtSignalRgbProfileLayout" Style="{StaticResource SInput}" Margin="0,0,0,12"
-                                                    PlaceholderText="Optional layout name" />
-                                        <WrapPanel Orientation="Horizontal">
-                                            <ui:Button x:Name="BtnSignalRgbApplyProfileSync" Content="Apply now" Style="{StaticResource SButton}" />
-                                            <TextBlock x:Name="TxtSignalRgbProfileSyncHint" Text="" Style="{StaticResource SStatusText}" Margin="4,0,0,8" />
-                                        </WrapPanel>
-                                    </StackPanel>
-                                </StackPanel>
-                            </StackPanel>
-                        </Grid>
-                    </Border>
-
-                    <!-- Discord: status card with Connect / Disconnect, then the tester-preview callout -->
-                    <Border x:Name="DiscordIntegration">
+                <!-- General: how the app looks on the left, everything else on the right -->
+                <Grid x:Name="GeneralPage">
+                    <Border x:Name="AppearanceCard" Style="{StaticResource SCard}">
                         <StackPanel>
-                            <Border Style="{StaticResource SetCard}">
-                                <Border Style="{StaticResource SetCardGlass}">
-                                    <Grid>
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="Auto" />
-                                            <ColumnDefinition Width="*" />
-                                            <ColumnDefinition Width="Auto" />
-                                        </Grid.ColumnDefinitions>
-                                        <Border x:Name="DiscordIconHost" Style="{StaticResource STile}">
-                                            <mi:MaterialIcon Kind="Headset" Style="{StaticResource STileIcon}" />
-                                        </Border>
-                                        <StackPanel Style="{StaticResource SHeaderNames}">
-                                            <TextBlock Text="Connection" Style="{StaticResource SetCardTitle}" />
-                                            <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
-                                                <Ellipse x:Name="DiscordStatusDot" Style="{StaticResource SDot}" />
-                                                <TextBlock x:Name="TxtDiscordStatus" Text="Unavailable" Style="{StaticResource SStatusText}" FontSize="12" />
-                                            </StackPanel>
-                                        </StackPanel>
-                                        <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                                            <ui:Button x:Name="BtnDiscordDisconnect" Content="Disconnect" Style="{StaticResource SButton}" IsEnabled="False" Margin="0,0,8,0" />
-                                            <ui:Button x:Name="BtnDiscordConnect" Content="Connect" Style="{StaticResource SButton}" Appearance="Primary" Margin="0" />
-                                        </StackPanel>
-                                    </Grid>
-                                </Border>
-                            </Border>
-                            <Border Style="{StaticResource SetCard}">
-                                <Border Style="{StaticResource SetCardGlass}">
-                                    <StackPanel>
-                                        <Grid Margin="0,0,0,14">
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="Auto" />
-                                                <ColumnDefinition Width="*" />
-                                            </Grid.ColumnDefinitions>
-                                            <Border Style="{StaticResource STile}">
-                                                <mi:MaterialIcon Kind="InformationOutline" Style="{StaticResource STileIcon}" />
-                                            </Border>
-                                            <StackPanel Style="{StaticResource SHeaderNames}">
-                                                <TextBlock Text="Tester preview" Style="{StaticResource SetCardTitle}" />
-                                                <TextBlock Text="Discord only allows approved testers to connect for now." Style="{StaticResource SSub}" />
-                                            </StackPanel>
-                                        </Grid>
-                                        <Border Style="{StaticResource SetRow}">
-                                            <Grid>
-                                                <Grid.ColumnDefinitions>
-                                                    <ColumnDefinition Width="*" />
-                                                    <ColumnDefinition Width="Auto" />
-                                                </Grid.ColumnDefinitions>
-                                                <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
-                                                    <TextBlock Text="Get tester access" Style="{StaticResource SetRowTitle}" />
-                                                    <TextBlock Text="Send a friend request to aud10sayer on Discord asking for Amp Up tester access, then click Connect. The Setup guide walks you through it."
-                                                               Style="{StaticResource SSub}" />
-                                                </StackPanel>
-                                                <ui:Button x:Name="BtnDiscordSetupGuide" Grid.Column="1" Content="Setup guide" Style="{StaticResource SButton}"
-                                                           Appearance="Primary" Margin="0" VerticalAlignment="Center" />
-                                            </Grid>
-                                        </Border>
-                                        <Border Style="{StaticResource SetRow}" Margin="0">
-                                            <Grid>
-                                                <Grid.ColumnDefinitions>
-                                                    <ColumnDefinition Width="*" />
-                                                    <ColumnDefinition Width="Auto" />
-                                                </Grid.ColumnDefinitions>
-                                                <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
-                                                    <TextBlock Text="WolfDen community" Style="{StaticResource SetRowTitle}" />
-                                                    <TextBlock Text="Get help, share feedback and hear about new builds first." Style="{StaticResource SSub}" />
-                                                </StackPanel>
-                                                <ui:Button x:Name="BtnDiscordJoinCommunity" Grid.Column="1" Content="Join WolfDen Discord" Style="{StaticResource SButton}"
-                                                           Margin="0" VerticalAlignment="Center" />
-                                            </Grid>
-                                        </Border>
+                            <Grid x:Name="AccentArea">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel x:Name="LookPreviewHost" Margin="0,4,22,0" />
+                                <StackPanel Grid.Column="1">
+                                    <StackPanel x:Name="AccentHead" Style="{StaticResource SHead}">
+                                        <TextBlock Text="Accent color" Style="{StaticResource STitle}" />
                                     </StackPanel>
-                                </Border>
-                            </Border>
+                                    <WrapPanel x:Name="AccentSwatches" />
+                                </StackPanel>
+                            </Grid>
+                            <StackPanel Style="{StaticResource SHead}" Margin="0,12,0,6">
+                                <TextBlock Text="Theme" Style="{StaticResource STitle}" />
+                            </StackPanel>
+                            <UniformGrid x:Name="CardThemeSwatches" Margin="-4,0" />
                         </StackPanel>
                     </Border>
 
-                    <!-- Spotify: status card with Connect / Disconnect, then setup + collapsible Client ID card -->
-                    <Border x:Name="SpotifyIntegration">
-                        <StackPanel>
-                            <Border Style="{StaticResource SetCard}">
-                                <Border Style="{StaticResource SetCardGlass}">
-                                    <Grid>
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="Auto" />
-                                            <ColumnDefinition Width="*" />
-                                            <ColumnDefinition Width="Auto" />
-                                        </Grid.ColumnDefinitions>
-                                        <Border x:Name="SpotifyIconHost" Style="{StaticResource STile}">
-                                            <mi:MaterialIcon Kind="Spotify" Style="{StaticResource STileIcon}" />
-                                        </Border>
-                                        <StackPanel Style="{StaticResource SHeaderNames}">
-                                            <TextBlock Text="Connection" Style="{StaticResource SetCardTitle}" />
-                                            <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
-                                                <Ellipse x:Name="SpotifyStatusDot" Style="{StaticResource SDot}" />
-                                                <TextBlock x:Name="TxtSpotifyStatus" Text="Not connected" Style="{StaticResource SStatusText}" FontSize="12" />
-                                            </StackPanel>
-                                        </StackPanel>
-                                        <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                                            <ui:Button x:Name="BtnSpotifyDisconnect" Content="Disconnect" Style="{StaticResource SButton}" IsEnabled="False" Margin="0,0,8,0" />
-                                            <ui:Button x:Name="BtnSpotifyConnect" Content="Connect" Style="{StaticResource SButton}" Appearance="Primary" Margin="0" />
-                                        </StackPanel>
-                                    </Grid>
+                    <StackPanel x:Name="GeneralSide">
+                        <Border x:Name="GeneralCard" Style="{StaticResource SCard}">
+                            <StackPanel>
+                                <StackPanel Style="{StaticResource SHead}">
+                                    <TextBlock Text="Startup" Style="{StaticResource STitle}" />
+                                </StackPanel>
+                                <Border Style="{StaticResource SRow}">
+                                    <local:SettingsSwitch x:Name="ChkStartWithWindows" Text="Start with Windows" Icon="MicrosoftWindows"
+                                                          Description="Open Amp Up when you sign in" />
                                 </Border>
-                            </Border>
-                            <Border Style="{StaticResource SetCard}">
-                                <Border Style="{StaticResource SetCardGlass}">
-                                    <StackPanel>
-                                        <Border Style="{StaticResource SetRow}">
-                                            <Grid>
-                                                <Grid.ColumnDefinitions>
-                                                    <ColumnDefinition Width="*" />
-                                                    <ColumnDefinition Width="Auto" />
-                                                </Grid.ColumnDefinitions>
-                                                <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
-                                                    <TextBlock Text="First-time setup" Style="{StaticResource SetRowTitle}" />
-                                                    <TextBlock Text="Create a free Spotify app, paste its Client ID, and connect in one go."
-                                                               Style="{StaticResource SSub}" />
-                                                </StackPanel>
-                                                <ui:Button x:Name="BtnSpotifySetupGuide" Grid.Column="1" Content="Setup guide" Style="{StaticResource SButton}"
-                                                           Appearance="Primary" Margin="0" VerticalAlignment="Center" />
-                                            </Grid>
-                                        </Border>
-                                        <Border Style="{StaticResource SetRow}" Margin="0">
-                                            <Expander Foreground="{DynamicResource TextSecBrush}" FontSize="12">
-                                                <Expander.Header>
-                                                    <StackPanel Margin="4,0,0,0">
-                                                        <TextBlock Text="Advanced: Client ID" Style="{StaticResource SetRowTitle}" />
-                                                        <TextBlock Text="Already have a Spotify app? Paste its Client ID directly." Style="{StaticResource SSub}" />
-                                                    </StackPanel>
-                                                </Expander.Header>
-                                                <StackPanel Margin="0,12,0,0">
-                                                    <TextBlock Text="Client ID" Style="{StaticResource SField}" />
-                                                    <ui:TextBox x:Name="TxtSpotifyClientId" Style="{StaticResource SInput}" PlaceholderText="Spotify app Client ID" />
-                                                </StackPanel>
-                                            </Expander>
-                                        </Border>
-                                    </StackPanel>
+                                <Border Style="{StaticResource SRow}" Margin="0">
+                                    <local:SettingsSwitch x:Name="ChkAutoSuggestLayout" Text="Suggest a knob layout" Icon="LightbulbOnOutline"
+                                                          Description="Mixer offers one when knobs are empty and it knows your apps" />
                                 </Border>
+                            </StackPanel>
+                        </Border>
+
+                        <Border x:Name="AboutCard" Style="{StaticResource SCard}">
+                            <DockPanel>
+                                <Border Width="42" Height="42" CornerRadius="11" Padding="7" Margin="0,0,12,0" VerticalAlignment="Center"
+                                        Background="{DynamicResource AccentHover1ABrush}" BorderBrush="{DynamicResource AccentBorder55Brush}" BorderThickness="1">
+                                    <Image Source="pack://application:,,,/Assets/icon/ampup-48.png" Stretch="Uniform"
+                                           RenderOptions.BitmapScalingMode="HighQuality" />
+                                </Border>
+                                <ui:Button x:Name="BtnCheckUpdate" DockPanel.Dock="Right" Content="Check for updates" Tag="Update"
+                                           Style="{StaticResource SButton}" Margin="12,0,0,0" VerticalAlignment="Center" />
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock x:Name="TxtVersion" Style="{StaticResource STitle}" />
+                                    <TextBlock x:Name="TxtUpdateStatus" Style="{StaticResource SSub}" Margin="0,2,0,0" Visibility="Collapsed" />
+                                </StackPanel>
+                            </DockPanel>
+                        </Border>
+
+                        <Grid x:Name="CommunityCard" Margin="0,0,0,12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Border x:Name="DiscordCommunityTile" Grid.Column="0" CornerRadius="12" Cursor="Hand" ClipToBounds="True" Margin="0,0,5,0" ToolTip="discord.gg/QqVT2T4WQq">
+                                <Border.Background>
+                                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                        <GradientStop Color="#6C77FF" Offset="0" />
+                                        <GradientStop Color="#5865F2" Offset="0.45" />
+                                        <GradientStop Color="#3A3FB8" Offset="1" />
+                                    </LinearGradientBrush>
+                                </Border.Background>
+                                <Border.RenderTransform>
+                                    <TranslateTransform />
+                                </Border.RenderTransform>
+                                <Grid>
+                                    <Rectangle x:Name="DiscordCommunityTileShine" Width="90" HorizontalAlignment="Left" IsHitTestVisible="False" Opacity="0">
+                                        <Rectangle.Fill>
+                                            <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                                                <GradientStop Color="#00FFFFFF" Offset="0" />
+                                                <GradientStop Color="#40FFFFFF" Offset="0.5" />
+                                                <GradientStop Color="#00FFFFFF" Offset="1" />
+                                            </LinearGradientBrush>
+                                        </Rectangle.Fill>
+                                        <Rectangle.RenderTransform>
+                                            <TransformGroup>
+                                                <SkewTransform AngleX="-20" />
+                                                <TranslateTransform X="-120" />
+                                            </TransformGroup>
+                                        </Rectangle.RenderTransform>
+                                    </Rectangle>
+                                    <DockPanel Margin="14,12">
+                                        <Path Data="{StaticResource DiscordLogoGeometry}" Fill="White" Stretch="Uniform" Width="28" Height="24"
+                                              VerticalAlignment="Center" Margin="0,0,12,0" />
+                                        <StackPanel VerticalAlignment="Center">
+                                            <TextBlock Text="Join our Discord" FontSize="13.5" FontWeight="Bold" Foreground="White" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Text="Help, setups and tester access in the WolfDen, #amp-up" FontSize="11.5" Foreground="#E3E6FF" TextWrapping="Wrap" Margin="0,2,0,0" />
+                                        </StackPanel>
+                                    </DockPanel>
+                                </Grid>
                             </Border>
-                        </StackPanel>
-                    </Border>
+                            <Border x:Name="CoffeeTile" Grid.Column="1" CornerRadius="12" Cursor="Hand" ClipToBounds="True" Margin="5,0,0,0" ToolTip="buymeacoffee.com/audioslayer">
+                                <Border.Background>
+                                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                        <GradientStop Color="#FFE45C" Offset="0" />
+                                        <GradientStop Color="#FFC21A" Offset="0.45" />
+                                        <GradientStop Color="#FF7A3D" Offset="1" />
+                                    </LinearGradientBrush>
+                                </Border.Background>
+                                <Border.RenderTransform>
+                                    <TranslateTransform />
+                                </Border.RenderTransform>
+                                <Grid>
+                                    <Rectangle x:Name="CoffeeTileShine" Width="90" HorizontalAlignment="Left" IsHitTestVisible="False" Opacity="0">
+                                        <Rectangle.Fill>
+                                            <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                                                <GradientStop Color="#00FFFFFF" Offset="0" />
+                                                <GradientStop Color="#66FFFFFF" Offset="0.5" />
+                                                <GradientStop Color="#00FFFFFF" Offset="1" />
+                                            </LinearGradientBrush>
+                                        </Rectangle.Fill>
+                                        <Rectangle.RenderTransform>
+                                            <TransformGroup>
+                                                <SkewTransform AngleX="-20" />
+                                                <TranslateTransform X="-120" />
+                                            </TransformGroup>
+                                        </Rectangle.RenderTransform>
+                                    </Rectangle>
+                                    <DockPanel Margin="14,12">
+                                        <Path Data="{StaticResource CoffeeLogoGeometry}" Fill="#1A1206" Stretch="Uniform" Width="28" Height="24"
+                                              VerticalAlignment="Center" Margin="0,0,12,0" />
+                                        <StackPanel VerticalAlignment="Center">
+                                            <TextBlock Text="Buy me a coffee" FontSize="13.5" FontWeight="Bold" Foreground="#1A1206" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Text="Amp Up is free and made by one person. A coffee helps." FontSize="11.5" Foreground="#4A3510" TextWrapping="Wrap" Margin="0,2,0,0" />
+                                        </StackPanel>
+                                    </DockPanel>
+                                </Grid>
+                            </Border>
+                        </Grid>
                     </StackPanel>
                 </Grid>
 
-            </StackPanel>
+                <!-- Profiles: a tile each, actions for the one in use, files and backups beside them -->
+                <Grid x:Name="ProfilesPage">
+                    <Border x:Name="ProfilesCard" Style="{StaticResource SCard}">
+                        <StackPanel>
+                            <DockPanel Margin="0,0,0,8">
+                                <ui:Button x:Name="BtnOverview" DockPanel.Dock="Right" Content="Compare in Overview" Tag="ViewDashboardOutline"
+                                           Style="{StaticResource SButton}" Margin="12,0,0,0" VerticalAlignment="Center"
+                                           ToolTip="See what every knob and button does in each profile" />
+                                <StackPanel x:Name="ProfilesHead" Style="{StaticResource SHead}" Margin="0">
+                                    <TextBlock Text="Your profiles" Style="{StaticResource STitle}" />
+                                </StackPanel>
+                            </DockPanel>
+                            <UniformGrid x:Name="ProfileTiles" Margin="-4,0" />
+                            <StackPanel Style="{StaticResource SHead}" Margin="0,12,0,4">
+                                <TextBlock x:Name="TxtProfileActions" Style="{StaticResource SField}" Margin="0" />
+                            </StackPanel>
+                            <WrapPanel Margin="0,0,0,-8">
+                                <ui:Button x:Name="BtnEditProfile" Content="Rename or change icon" Tag="PencilOutline" Style="{StaticResource SButton}" />
+                                <ui:Button x:Name="BtnExportProfile" Content="Share as a file" Tag="Export" Style="{StaticResource SButton}"
+                                           ToolTip="Export this profile as a .json file" />
+                                <ui:Button x:Name="BtnSaveProfile" Content="Save now" Tag="ContentSaveOutline" Style="{StaticResource SButton}"
+                                           ToolTip="Changes save by themselves. This saves them right away." />
+                                <ui:Button x:Name="BtnLoadProfile" Content="Reload" Tag="Reload" Style="{StaticResource SButton}"
+                                           ToolTip="Load this profile again from its saved file" />
+                                <ui:Button x:Name="BtnDeleteProfile" Content="Delete" Tag="DeleteOutline" Style="{StaticResource SButton}" Appearance="Danger"
+                                           ToolTip="Delete this profile. This can't be undone." />
+                            </WrapPanel>
+                        </StackPanel>
+                    </Border>
+                    <StackPanel x:Name="ProfilesSide">
+                        <Border x:Name="ImportCard" Style="{StaticResource SCard}">
+                            <StackPanel>
+                                <StackPanel Style="{StaticResource SHead}" Margin="0,0,0,6">
+                                    <TextBlock Text="Bring in a profile" Style="{StaticResource STitle}" />
+                                </StackPanel>
+                                <UniformGrid x:Name="ImportTiles" Columns="1" Margin="-2,0" />
+                            </StackPanel>
+                        </Border>
+                        <Border x:Name="BackupCard" Style="{StaticResource SCard}">
+                            <StackPanel>
+                                <StackPanel x:Name="BackupHead" Style="{StaticResource SHead}" Margin="0,0,0,6">
+                                    <TextBlock Text="Backup of everything" Style="{StaticResource STitle}" />
+                                </StackPanel>
+                                <UniformGrid x:Name="BackupTiles" Columns="1" Margin="-2,0" />
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </Grid>
+
+                <!-- Integrations: a tile per service on the left (built in SettingsView.Integrations.cs), the
+                     selected one on the right: header, its settings, and what you can do with it. -->
+                <Grid x:Name="IntegrationsCard">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="216" />
+                        <ColumnDefinition Width="12" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel x:Name="IntegrationNavList" />
+
+                    <StackPanel Grid.Column="2">
+                        <Border Style="{StaticResource SCard}">
+                            <DockPanel>
+                                <Border x:Name="IntegrationDetailIconHost" Width="50" Height="50" CornerRadius="13" Margin="0,0,14,0" VerticalAlignment="Center" />
+                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0">
+                                    <ui:Button x:Name="BtnIntegrationSetupGuide" Content="Setup guide" Tag="BookOpenPageVariantOutline" Style="{StaticResource SButton}"
+                                               Margin="0" VerticalAlignment="Center" ToolTip="Set this up step by step" />
+                                    <local:SettingsSwitch x:Name="ChkCorsairEnabled" Margin="14,0,0,0" VerticalAlignment="Center" ToolTip="Turn Corsair iCUE on or off" />
+                                    <local:SettingsSwitch x:Name="ChkSignalRgbEnabled" Margin="14,0,0,0" VerticalAlignment="Center" ToolTip="Turn SignalRGB on or off" />
+                                    <local:SettingsSwitch x:Name="ChkHaEnabled" Margin="14,0,0,0" VerticalAlignment="Center" ToolTip="Turn Home Assistant on or off" />
+                                    <local:SettingsSwitch x:Name="ChkObsEnabled" Margin="14,0,0,0" VerticalAlignment="Center" ToolTip="Turn OBS Studio on or off" />
+                                    <local:SettingsSwitch x:Name="ChkVmEnabled" Margin="14,0,0,0" VerticalAlignment="Center" ToolTip="Turn VoiceMeeter on or off" />
+                                </StackPanel>
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock x:Name="IntegrationDetailTitle" Style="{StaticResource STitle}" FontSize="18" />
+                                    <DockPanel Margin="0,3,0,0">
+                                        <Ellipse x:Name="IntegrationDetailStatusDot" Style="{StaticResource SDot}" />
+                                        <TextBlock x:Name="IntegrationDetailStatusText" Style="{StaticResource SStatusText}" />
+                                    </DockPanel>
+                                </StackPanel>
+                            </DockPanel>
+                        </Border>
+
+                        <!-- Settings and "what you can do", side by side when there's room -->
+                        <Grid x:Name="IntegrationBody">
+                            <Grid x:Name="IntegrationSettings">
+
+                                <StackPanel x:Name="GoveeIntegration">
+                                    <Border Style="{StaticResource SCard}">
+                                        <StackPanel>
+                                            <DockPanel>
+                                                <local:SettingsSwitch x:Name="ChkGoveeEnabled" DockPanel.Dock="Right" Margin="12,0,0,0" VerticalAlignment="Center" ToolTip="Turn control over your network on or off" />
+                                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="12,0,0,0">
+                                                    <Ellipse x:Name="GoveeStatusDot" Style="{StaticResource SDot}" />
+                                                    <TextBlock x:Name="TxtGoveeStatus" Style="{StaticResource SStatusText}" />
+                                                </StackPanel>
+                                                <StackPanel x:Name="GoveeLanHead" Style="{StaticResource SHead}" Margin="0">
+                                                    <TextBlock Text="On your network" Style="{StaticResource STitle}" />
+                                                </StackPanel>
+                                            </DockPanel>
+                                            <StackPanel x:Name="GoveeLanSection" Visibility="Collapsed" Margin="0,10,0,0">
+                                                <UniformGrid x:Name="GoveeDeviceList" Margin="-3,0,-3,6" />
+                                                <WrapPanel Margin="0,0,0,-8">
+                                                    <ui:Button x:Name="BtnGoveeScan" Content="Find lights" Tag="Magnify" Style="{StaticResource SButton}"
+                                                               ToolTip="Look for Govee lights on your network" />
+                                                    <ui:Button x:Name="BtnGoveeLanHelp" Content="Light missing?" Tag="HelpCircleOutline" Style="{StaticResource SButton}"
+                                                               ToolTip="How to turn on LAN Control in the Govee Home app" />
+                                                    <ui:Button x:Name="BtnGoveeRestoreRemoved" Content="Bring back removed" Tag="Restore" Style="{StaticResource SButton}"
+                                                               Visibility="Collapsed" ToolTip="Lights you removed can be found again" />
+                                                    <TextBlock x:Name="TxtGoveeScanStatus" Style="{StaticResource SStatusText}" TextWrapping="Wrap" Margin="4,0,0,8" />
+                                                </WrapPanel>
+                                            </StackPanel>
+                                        </StackPanel>
+                                    </Border>
+                                    <Border Style="{StaticResource SCard}">
+                                        <StackPanel>
+                                            <DockPanel>
+                                                <local:SettingsSwitch x:Name="ChkGoveeCloudEnabled" DockPanel.Dock="Right" Margin="12,0,0,0" VerticalAlignment="Center" ToolTip="Turn the Govee Cloud API on or off" />
+                                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="12,0,0,0">
+                                                    <Ellipse x:Name="GoveeCloudStatusDot" Style="{StaticResource SDot}" />
+                                                    <TextBlock x:Name="TxtGoveeCloudStatus" Style="{StaticResource SStatusText}" />
+                                                </StackPanel>
+                                                <StackPanel x:Name="GoveeCloudHead" Style="{StaticResource SHead}" Margin="0">
+                                                    <TextBlock Text="Over the internet" Style="{StaticResource STitle}" />
+                                                </StackPanel>
+                                            </DockPanel>
+                                            <StackPanel x:Name="GoveeCloudSection" Visibility="Collapsed" Margin="0,10,0,0">
+                                                <TextBlock Text="Govee API key" Style="{StaticResource SField}" />
+                                                <PasswordBox x:Name="TxtGoveeApiKey" Style="{StaticResource SPassword}" />
+                                            </StackPanel>
+                                        </StackPanel>
+                                    </Border>
+                                </StackPanel>
+
+                                <Border x:Name="CorsairIntegration" Style="{StaticResource SCard}">
+                                    <StackPanel>
+                                        <StackPanel Style="{StaticResource SHead}">
+                                            <TextBlock Text="Corsair devices" Style="{StaticResource STitle}" />
+                                        </StackPanel>
+                                        <UniformGrid x:Name="CorsairDeviceList" Margin="-3,0" />
+                                        <TextBlock x:Name="TxtCorsairDevices" Style="{StaticResource SSub}" />
+                                    </StackPanel>
+                                </Border>
+
+                                <StackPanel x:Name="SignalRgbIntegration">
+                                    <Border Style="{StaticResource SCard}">
+                                        <StackPanel>
+                                            <StackPanel x:Name="SignalLayoutHead" Style="{StaticResource SHead}" Margin="0,0,0,6">
+                                                <TextBlock Text="Shape of your Turn Up in SignalRGB" Style="{StaticResource STitle}" />
+                                            </StackPanel>
+                                            <UniformGrid x:Name="SignalShapeTiles" Margin="-3,0" />
+                                            <StackPanel x:Name="SignalKnobsHead" Orientation="Horizontal" Margin="0,12,0,6">
+                                                <TextBlock Text="Knobs that follow SignalRGB" Style="{StaticResource SField}" Margin="0" />
+                                            </StackPanel>
+                                            <WrapPanel x:Name="SignalKnobs" />
+                                        </StackPanel>
+                                    </Border>
+                                    <Border Style="{StaticResource SCard}">
+                                        <DockPanel>
+                                            <WrapPanel DockPanel.Dock="Right" Margin="12,0,-8,-8">
+                                                <ui:Button x:Name="BtnSignalRgbInstallPlugin" Content="Install or update" Tag="Download" Style="{StaticResource SButton}"
+                                                           ToolTip="Copy the Amp Up plugin into SignalRGB" />
+                                                <ui:Button x:Name="BtnSignalRgbOpenPluginFolder" Content="Open folder" Tag="FolderOpenOutline" Style="{StaticResource SButton}" />
+                                            </WrapPanel>
+                                            <StackPanel VerticalAlignment="Center">
+                                                <TextBlock Text="Plugin" Style="{StaticResource STitle}" />
+                                                <TextBlock x:Name="TxtSignalRgbPluginStatus" Style="{StaticResource SSub}" />
+                                            </StackPanel>
+                                        </DockPanel>
+                                    </Border>
+                                    <Border Style="{StaticResource SCard}">
+                                        <StackPanel>
+                                            <local:SettingsSwitch x:Name="ChkSignalRgbProfileSync" Text="Change effect with your profile"
+                                                                  Description="SignalRGB switches when you switch profiles in Amp Up" />
+                                            <StackPanel x:Name="SignalRgbProfileSyncPanel" Margin="0,12,0,0">
+                                                <WrapPanel x:Name="SignalProfileChips" Margin="0,0,0,8" />
+                                                <Grid Margin="0,0,0,10">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="*" />
+                                                        <ColumnDefinition Width="10" />
+                                                        <ColumnDefinition Width="*" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <StackPanel>
+                                                        <TextBlock Text="Effect" Style="{StaticResource SField}" />
+                                                        <ui:TextBox x:Name="TxtSignalRgbProfileEffect" Style="{StaticResource SInput}" PlaceholderText="Name of an effect" />
+                                                    </StackPanel>
+                                                    <StackPanel Grid.Column="2">
+                                                        <TextBlock Text="Layout (optional)" Style="{StaticResource SField}" />
+                                                        <ui:TextBox x:Name="TxtSignalRgbProfileLayout" Style="{StaticResource SInput}" PlaceholderText="Name of a layout" />
+                                                    </StackPanel>
+                                                </Grid>
+                                                <WrapPanel Margin="0,0,0,-8">
+                                                    <ui:Button x:Name="BtnSignalRgbPickEffect" Content="Pick an effect" Tag="PaletteOutline" Style="{StaticResource SButton}"
+                                                               ToolTip="Choose from the effects installed in SignalRGB" />
+                                                    <ui:Button x:Name="BtnSignalRgbApplyProfileSync" Content="Try it now" Tag="PlayOutline" Style="{StaticResource SButton}" />
+                                                    <TextBlock x:Name="TxtSignalRgbProfileSyncHint" Style="{StaticResource SStatusText}" Margin="4,0,0,8" />
+                                                </WrapPanel>
+                                                <ScrollViewer x:Name="SignalEffectScroll" MaxHeight="260" Margin="-3,10,-3,0" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+                                                    <UniformGrid x:Name="SignalEffectTiles" VerticalAlignment="Top" />
+                                                </ScrollViewer>
+                                            </StackPanel>
+                                        </StackPanel>
+                                    </Border>
+                                </StackPanel>
+
+                                <Border x:Name="HomeAssistantIntegration" Style="{StaticResource SCard}">
+                                    <StackPanel>
+                                        <StackPanel Style="{StaticResource SHead}">
+                                            <TextBlock Text="Connection" Style="{StaticResource STitle}" />
+                                        </StackPanel>
+                                        <TextBlock Text="Address" Style="{StaticResource SField}" />
+                                        <ui:TextBox x:Name="TxtHaUrl" Style="{StaticResource SInput}" Margin="0,0,0,12"
+                                                    PlaceholderText="http://homeassistant.local:8123" />
+                                        <StackPanel x:Name="HaTokenHead" Orientation="Horizontal" Margin="0,0,0,6">
+                                            <TextBlock Text="Long-lived access token" Style="{StaticResource SField}" Margin="0" />
+                                        </StackPanel>
+                                        <PasswordBox x:Name="TxtHaToken" Style="{StaticResource SPassword}" Margin="0,0,0,14" />
+                                        <WrapPanel Margin="0,0,0,-8">
+                                            <ui:Button x:Name="BtnHaTest" Content="Test connection" Tag="LanConnect" Style="{StaticResource SButton}" />
+                                            <ui:Button x:Name="BtnHaRefresh" Content="Refresh devices" Tag="Refresh" Style="{StaticResource SButton}"
+                                                       ToolTip="Read your Home Assistant entities again" />
+                                            <TextBlock x:Name="TxtHaStatus" Style="{StaticResource SStatusText}" Margin="4,0,0,8" />
+                                        </WrapPanel>
+                                    </StackPanel>
+                                </Border>
+
+                                <Border x:Name="ObsIntegration" Style="{StaticResource SCard}">
+                                    <StackPanel>
+                                        <StackPanel x:Name="ObsHead" Style="{StaticResource SHead}">
+                                            <TextBlock Text="Connection" Style="{StaticResource STitle}" />
+                                        </StackPanel>
+                                        <Grid Margin="0,0,0,12">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="10" />
+                                                <ColumnDefinition Width="100" />
+                                            </Grid.ColumnDefinitions>
+                                            <StackPanel>
+                                                <TextBlock Text="Computer" Style="{StaticResource SField}" />
+                                                <ui:TextBox x:Name="TxtObsHost" Style="{StaticResource SInput}" PlaceholderText="localhost, or the OBS PC's IP" />
+                                            </StackPanel>
+                                            <StackPanel Grid.Column="2">
+                                                <TextBlock Text="Port" Style="{StaticResource SField}" />
+                                                <ui:TextBox x:Name="TxtObsPort" Style="{StaticResource SInput}" PlaceholderText="4455" />
+                                            </StackPanel>
+                                        </Grid>
+                                        <TextBlock Text="Password" Style="{StaticResource SField}" />
+                                        <PasswordBox x:Name="TxtObsPassword" Style="{StaticResource SPassword}" Margin="0,0,0,14" />
+                                        <WrapPanel Margin="0,0,0,4">
+                                            <ui:Button x:Name="BtnObsTest" Content="Test connection" Tag="LanConnect" Style="{StaticResource SButton}" />
+                                            <TextBlock x:Name="TxtObsStatus" Style="{StaticResource SStatusText}" TextWrapping="Wrap" Margin="4,0,0,8" />
+                                        </WrapPanel>
+                                        <Border Style="{StaticResource SRow}" Margin="0">
+                                            <local:SettingsSwitch x:Name="ChkObsReplayFlash" Text="Flash the lights when a replay is saved" Icon="FlashOutline"
+                                                                  Description="All knob lights flash once" />
+                                        </Border>
+                                    </StackPanel>
+                                </Border>
+
+                                <Border x:Name="VoiceMeeterIntegration" Style="{StaticResource SCard}">
+                                    <StackPanel>
+                                        <StackPanel Style="{StaticResource SHead}">
+                                            <TextBlock Text="Where VoiceMeeter is installed" Style="{StaticResource STitle}" />
+                                        </StackPanel>
+                                        <ui:TextBox x:Name="TxtVmInstallFolder" Style="{StaticResource SInput}" IsReadOnly="True" Margin="0,0,0,8"
+                                                    PlaceholderText="Found automatically"
+                                                    ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" />
+                                        <WrapPanel>
+                                            <ui:Button x:Name="BtnVmBrowse" Content="Choose folder" Tag="FolderOpenOutline" Style="{StaticResource SButton}" />
+                                            <ui:Button x:Name="BtnVmAutomatic" Content="Find automatically" Tag="AutoFix" Style="{StaticResource SButton}" />
+                                        </WrapPanel>
+                                        <TextBlock x:Name="TxtVmInstallHint" Text="Choose the folder yourself if Amp Up can't find it." Style="{StaticResource SSub}" />
+                                    </StackPanel>
+                                </Border>
+
+                                <StackPanel x:Name="DiscordIntegration">
+                                    <Border Style="{StaticResource SCard}">
+                                        <StackPanel>
+                                            <StackPanel x:Name="DiscordHead" Style="{StaticResource SHead}">
+                                                <TextBlock Text="Connection" Style="{StaticResource STitle}" />
+                                            </StackPanel>
+                                            <WrapPanel Margin="0,0,0,-8">
+                                                <ui:Button x:Name="BtnDiscordConnect" Content="Connect" Tag="LinkVariant" Style="{StaticResource SButton}" Appearance="Primary" />
+                                                <ui:Button x:Name="BtnDiscordDisconnect" Content="Disconnect" Tag="LinkVariantOff" Style="{StaticResource SButton}" IsEnabled="False" />
+                                            </WrapPanel>
+                                        </StackPanel>
+                                    </Border>
+                                    <Border Style="{StaticResource SCard}">
+                                        <StackPanel>
+                                            <StackPanel Style="{StaticResource SHead}" Margin="0,0,0,4">
+                                                <TextBlock Text="You need tester access" Style="{StaticResource STitle}" />
+                                            </StackPanel>
+                                            <TextBlock Style="{StaticResource SSub}" Margin="0,0,0,12"
+                                                       Text="Discord only lets approved testers connect for now. Send aud10sayer a friend request on Discord and ask for Amp Up tester access, then click Connect." />
+                                            <WrapPanel Margin="0,0,0,-8">
+                                                <ui:Button x:Name="BtnDiscordJoinCommunity" Content="Join the WolfDen Discord" Tag="AccountGroupOutline" Style="{StaticResource SButton}"
+                                                           ToolTip="Get help, share feedback and hear about new versions first" />
+                                            </WrapPanel>
+                                        </StackPanel>
+                                    </Border>
+                                </StackPanel>
+
+                                <Border x:Name="SpotifyIntegration" Style="{StaticResource SCard}">
+                                    <StackPanel>
+                                        <StackPanel Style="{StaticResource SHead}">
+                                            <TextBlock Text="Connection" Style="{StaticResource STitle}" />
+                                        </StackPanel>
+                                        <StackPanel x:Name="SpotifyIdHead" Orientation="Horizontal" Margin="0,0,0,6">
+                                            <TextBlock Text="Client ID" Style="{StaticResource SField}" Margin="0" />
+                                        </StackPanel>
+                                        <ui:TextBox x:Name="TxtSpotifyClientId" Style="{StaticResource SInput}" Margin="0,0,0,14" PlaceholderText="From your Spotify app" />
+                                        <WrapPanel Margin="0,0,0,-8">
+                                            <ui:Button x:Name="BtnSpotifyConnect" Content="Connect" Tag="LinkVariant" Style="{StaticResource SButton}" Appearance="Primary" />
+                                            <ui:Button x:Name="BtnSpotifyDisconnect" Content="Disconnect" Tag="LinkVariantOff" Style="{StaticResource SButton}" IsEnabled="False" />
+                                        </WrapPanel>
+                                    </StackPanel>
+                                </Border>
+                            </Grid>
+
+                            <Border x:Name="IntegrationFeatures" Style="{StaticResource SCard}">
+                                <StackPanel>
+                                    <StackPanel Style="{StaticResource SHead}" Margin="0,0,0,6">
+                                        <TextBlock Text="What you can do with it" Style="{StaticResource STitle}" />
+                                    </StackPanel>
+                                    <UniformGrid x:Name="IntegrationFeatureList" />
+                                </StackPanel>
+                            </Border>
+                        </Grid>
+                    </StackPanel>
+                </Grid>
+            </Grid>
         </ScrollViewer>
     </Grid>
 </UserControl>
