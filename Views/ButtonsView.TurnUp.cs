@@ -77,15 +77,13 @@ public partial class ButtonsView
         _tuHost.Children.Add(new Viewbox { Child = _tuDevice, Stretch = Stretch.Uniform });
         for (int i = 0; i < 5; i++)
         {
-            // The whole strip selects the button.
             int button = i;
-            foreach (var hit in new[] { _tuDevice.Columns[i].KnobHit, _tuDevice.Columns[i].KeyHit })
-            {
-                hit.MouseEnter += (_, _) => SetTuHover(button, true);
-                hit.MouseLeave += (_, _) => SetTuHover(button, false);
-                hit.MouseLeftButtonUp += (_, e) => { e.Handled = true; SelectTuButton(button, button == _tuButton ? _tuGesture : V2Gesture.Tap); };
-            }
+            var hit = _tuDevice.Columns[i].KeyHit;
+            hit.MouseEnter += (_, _) => SetTuHover(button, true);
+            hit.MouseLeave += (_, _) => SetTuHover(button, false);
+            hit.MouseLeftButtonUp += (_, e) => { e.Handled = true; SelectTuButton(button, button == _tuButton ? _tuGesture : V2Gesture.Tap); };
         }
+        _tuDevice.HookKnobs(knob => OnEditKnob?.Invoke(knob));
         _tuCardGrid = new Grid();
         for (int i = 0; i < 5; i++)
         {
@@ -297,6 +295,9 @@ public partial class ButtonsView
 
     // ── Selection ─────────────────────────────────────────────────────
 
+    /// <summary>A knob on the Turn Up drawing was clicked.</summary>
+    public Action<int>? OnEditKnob { get; set; }
+
     /// <summary>Open the settings of a Turn Up button; used by other pages.</summary>
     public void ShowTurnUpButton(int i)
     {
@@ -416,6 +417,7 @@ public partial class ButtonsView
         RefreshTuPanel();
         RefreshTuBar();
         _tuDevice.Config = _config;
+        _tuDevice.ShowKnobTips(_config);
         _tuDevice.PaintLive();
     }
 

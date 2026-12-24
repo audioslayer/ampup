@@ -173,11 +173,16 @@ public sealed class TurnUpDeviceDrawing : Canvas
     /// <summary>Mark a knob as selected, hovered or neither, with its wire to the card below.</summary>
     public void PaintKnob(int i, bool selected, bool hover)
     {
+        PaintCap(i, selected, hover);
+        Columns[i].Wire.Fill = selected || hover ? Columns[i].Cap.Stroke : Brushes.Transparent;
+    }
+
+    private void PaintCap(int i, bool selected, bool hover)
+    {
         var ui = Columns[i];
         var lit = new SolidColorBrush(selected ? ThemeManager.Accent : ThemeManager.WithAlpha(ThemeManager.Accent, 0x99));
         ui.Cap.Stroke = selected || hover ? lit : CapEdge;
         ui.Cap.StrokeThickness = selected || hover ? 3 : 1.6;
-        ui.Wire.Fill = selected || hover ? lit : Brushes.Transparent;
     }
 
     /// <summary>Start the wires at the knobs instead of the buttons; they run behind the buttons.</summary>
@@ -188,6 +193,54 @@ public sealed class TurnUpDeviceDrawing : Canvas
         {
             SetTop(ui.Wire, top);
             ui.Wire.Height = DrawingHeight - top;
+        }
+    }
+
+    /// <summary>Make the buttons light up on hover and call <paramref name="onEdit"/> on click.</summary>
+    public void HookButtons(Action<int> onEdit)
+    {
+        for (int i = 0; i < 5; i++)
+        {
+            int button = i;
+            var hit = Columns[i].KeyHit;
+            hit.MouseEnter += (_, _) => PaintKey(button, false, true);
+            hit.MouseLeave += (_, _) => PaintKey(button, false, false);
+            hit.MouseLeftButtonUp += (_, e) => { e.Handled = true; onEdit(button); };
+        }
+    }
+
+    /// <summary>Make the knobs light up on hover and call <paramref name="onEdit"/> on click.</summary>
+    public void HookKnobs(Action<int> onEdit)
+    {
+        for (int i = 0; i < 5; i++)
+        {
+            int knob = i;
+            var hit = Columns[i].KnobHit;
+            hit.MouseEnter += (_, _) => PaintCap(knob, false, true);
+            hit.MouseLeave += (_, _) => PaintCap(knob, false, false);
+            hit.MouseLeftButtonUp += (_, e) => { e.Handled = true; onEdit(knob); };
+        }
+    }
+
+    /// <summary>Tell what each knob controls, on pages where a click opens it in Mixer.</summary>
+    public void ShowKnobTips(AppConfig? config)
+    {
+        for (int i = 0; i < 5; i++)
+        {
+            var knob = config?.Knobs.FirstOrDefault(k => k.Idx == i);
+            string label = string.IsNullOrEmpty(knob?.Label) || knob.Label == "None" ? $"Knob {i + 1}" : knob.Label;
+            Columns[i].KnobHit.ToolTip = $"{label}: {(knob == null ? "not set" : AmpUp.Views.BindingsView.FormatTarget(knob))}\nClick to edit in Mixer";
+        }
+    }
+
+    /// <summary>What each button does, as on the Buttons page.</summary>
+    public void ShowButtons(AppConfig? config)
+    {
+        for (int i = 0; i < 5; i++)
+        {
+            var button = config?.Buttons.FirstOrDefault(b => b.Idx == i);
+            SetKeyIcon(i, AmpUp.Views.ButtonsView.BlueprintActionIcon(button?.Action));
+            Columns[i].KeyHit.ToolTip = AmpUp.Views.BindingsView.ButtonTip(button);
         }
     }
 

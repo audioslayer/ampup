@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using System.Windows.Threading;
 using AmpUp.Controls;
 using AmpUp.Core.Models;
 
@@ -30,33 +31,25 @@ public partial class MixerView
             Grid.SetColumn(_tuKnobs[i].Card, i);
             _tuCards.Children.Add(_tuKnobs[i].Card);
 
-            var column = _tuDevice.Columns[i];
-            _tuStage.Hook(i, column.KnobHit);
-            int button = i;
-            column.KeyHit.MouseEnter += (_, _) => _tuDevice.PaintKey(button, false, true);
-            column.KeyHit.MouseLeave += (_, _) => _tuDevice.PaintKey(button, false, false);
-            column.KeyHit.MouseLeftButtonUp += (_, e) => { e.Handled = true; OnEditButton?.Invoke(button); };
+            _tuStage.Hook(i, _tuDevice.Columns[i].KnobHit);
         }
+        _tuDevice.HookButtons(button => OnEditButton?.Invoke(button));
         _tuDevice.WireFromKnobs();
         host.Children.Add(new Viewbox { Child = _tuDevice, Stretch = Stretch.Uniform });
         host.Children.Add(_tuCards);
         ShowKnobStage(_tuStage, _tuKnobs, host);
-        IsVisibleChanged += (_, _) => { if (IsVisible) RefreshTuButtons(); }; // may have changed on the Buttons page
+        IsVisibleChanged += (_, _) => { if (IsVisible) _tuDevice.ShowButtons(_config); }; // may have changed on the Buttons page
+    }
+
+    /// <summary>Open the settings of a Turn Up knob; used by other pages.</summary>
+    public void ShowTurnUpKnob(int i)
+    {
+        // Once the page has its size
+        Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () => _tuStage.Select(i));
     }
 
     /// <summary>A button on the Turn Up drawing was clicked.</summary>
     public Action<int>? OnEditButton { get; set; }
-
-    /// <summary>What each button does, as on the Buttons page.</summary>
-    private void RefreshTuButtons()
-    {
-        for (int i = 0; i < 5; i++)
-        {
-            var button = _config?.Buttons.FirstOrDefault(b => b.Idx == i);
-            _tuDevice.SetKeyIcon(i, ButtonsView.BlueprintActionIcon(button?.Action));
-            _tuDevice.Columns[i].KeyHit.ToolTip = BindingsView.ButtonTip(button);
-        }
-    }
 
     /// <summary>The knob's fields: the target picker for its card, the rest for the panel.</summary>
     private void BuildTuSettings(int idx, KnobUi ui)
@@ -116,7 +109,7 @@ public partial class MixerView
     private void RefreshTurnUpKnobs()
     {
         _tuDevice.Config = _config;
-        RefreshTuButtons();
+        _tuDevice.ShowButtons(_config);
         _tuStage.PanelTag.Text = $"Knob {_tuStage.Selected + 1}";
         for (int i = 0; i < 5; i++)
         {

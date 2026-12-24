@@ -347,6 +347,7 @@ public partial class LightsView : UserControl
         }
 
         LoadAllKnobsBrightness();
+        _device.ShowButtons(config);
         RefreshStage();
         LayoutStage(animate: false);
 

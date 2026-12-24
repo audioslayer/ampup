@@ -88,11 +88,17 @@ public partial class MainWindow : FluentWindow
                 app.PreviewProfileOsd(profileName, iconCfg, profileConfig);
             });
 
-        _mixerView.OnEditButton = _bindingsView.OnEditButton = button =>
+        _mixerView.OnEditButton = _lightsView.OnEditButton = _bindingsView.OnEditButton = button =>
         {
             SwitchDevice(DeviceSurface.TurnUp);
             NavigateTo(_buttonsView, NavButtons);
             _buttonsView.ShowTurnUpButton(button);
+        };
+        _buttonsView.OnEditKnob = _bindingsView.OnEditKnob = knob =>
+        {
+            SwitchDevice(DeviceSurface.TurnUp);
+            NavigateTo(_mixerView, NavMixer);
+            _mixerView.ShowTurnUpKnob(knob);
         };
         _mixerView.OnEditN3Button = button =>
         {

@@ -55,11 +55,10 @@ public partial class LightsView
             var card = BuildKnobCard(i);
             Grid.SetColumn(card, i);
             _knobCards.Children.Add(card);
-            _device.Columns[i].KeyIcon.Visibility = Visibility.Collapsed; // buttons have their own page
             _stage.Hook(i, _device.Columns[i].KnobHit);
-            _stage.Hook(i, _device.Columns[i].KeyHit);
             _stage.PanelBody.Children.Add(_knobSettings[i]);
         }
+        _device.HookButtons(button => OnEditButton?.Invoke(button));
         _device.WireFromKnobs();
         _stage.PanelBody.Children.Add(_globalSettings);
         _stageHost.Children.Add(new Viewbox { Child = _device, Stretch = Stretch.Uniform });
@@ -68,8 +67,15 @@ public partial class LightsView
         KnobStage.HookPage(this, (ScrollViewer)Content, new[] { _stage });
         UpdateGlobalVisibility();
         _previewEnd.Tick += (_, _) => EndPreview();
-        IsVisibleChanged += (_, _) => { if (!IsVisible) EndPreview(); };
+        IsVisibleChanged += (_, _) =>
+        {
+            if (IsVisible) _device.ShowButtons(_config); // may have changed on the Buttons page
+            else EndPreview();
+        };
     }
+
+    /// <summary>A button on the Turn Up drawing was clicked.</summary>
+    public Action<int>? OnEditButton { get; set; }
 
     private Border BuildKnobCard(int idx)
     {

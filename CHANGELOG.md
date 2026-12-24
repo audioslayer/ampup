@@ -30,7 +30,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   - Type text now has a field for the text. It also works on Double press and Hold, on both the Turn Up and the N3; before, those typed nothing.
 - Overview shows the same Turn Up drawing as the Buttons page, with live lights and what each button does, and uses the same action and app names.
 - **Turn Up Mixer redesigned** to match: your Turn Up at the top, and a card under each knob to pick what it controls, with its live volume. Click a card for its name, apps, curve and volume range.
-  - Each button shows its icon. Click one, here or on Overview, to open that button's settings on the Buttons page.
+  - Each button shows its icon. Click one, here or on Lights or Overview, to open that button's settings on the Buttons page.
+  - Click a knob on the Buttons page or Overview to open its settings here.
 - **N3 Mixer redesigned** the same way: your N3 with its live knobs and Home keys, and a card wired to each knob. Click one for its name, apps, sensitivity and volume range.
   - Click a key or round button to open its settings on the Buttons page. Round buttons show the icon of what they do.
 - **Turn Up / N3 tabs** at the top of Mixer and Buttons when you use both controllers. AmpUp remembers which one you were on, and Overview shows both. This replaces "Show in Mixer, Buttons & Lights" in Settings.

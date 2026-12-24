@@ -72,25 +72,16 @@ public class BindingsView : UserControl
 
     /// <summary>A button on the Turn Up drawing was clicked.</summary>
     public Action<int>? OnEditButton { get; set; }
+    /// <summary>A knob on the Turn Up drawing was clicked.</summary>
+    public Action<int>? OnEditKnob { get; set; }
 
     public BindingsView()
     {
         _root = new StackPanel { Margin = new Thickness(0, 0, 0, 24) };
 
         _deviceBox = new Viewbox { Child = _device, MaxWidth = 900 };
-        for (int i = 0; i < 5; i++)
-        {
-            int button = i;
-            var column = _device.Columns[i];
-            column.KnobHit.MouseLeftButtonUp += (_, _) =>
-            {
-                OnShowDevice?.Invoke(DeviceSurface.TurnUp);
-                _onNavigateToMixer?.Invoke(_config?.ActiveProfile ?? "Default");
-            };
-            column.KeyHit.MouseLeftButtonUp += (_, _) => OnEditButton?.Invoke(button);
-            column.KeyHit.MouseEnter += (_, _) => _device.PaintKey(button, false, true);
-            column.KeyHit.MouseLeave += (_, _) => _device.PaintKey(button, false, false);
-        }
+        _device.HookKnobs(knob => OnEditKnob?.Invoke(knob));
+        _device.HookButtons(button => OnEditButton?.Invoke(button));
 
         _scroll = new ScrollViewer
         {
@@ -579,17 +570,15 @@ public class BindingsView : UserControl
     private UIElement BuildTurnUpDeviceCard()
     {
         _device.Config = _config;
+        _device.ShowButtons(_config);
+        _device.ShowKnobTips(_config);
         // Each knob's name under it, in line with the drawing.
         var names = new Grid { MaxWidth = 900 };
         for (int i = 0; i < 5; i++)
         {
             var knob = _config!.Knobs.FirstOrDefault(k => k.Idx == i);
-            var button = _config.Buttons.FirstOrDefault(b => b.Idx == i);
             string label = string.IsNullOrEmpty(knob?.Label) || knob.Label == "None" ? $"Knob {i + 1}" : knob.Label;
-            _device.SetKeyIcon(i, ButtonsView.BlueprintActionIcon(button?.Action));
             _device.PaintKey(i, false, false);
-            _device.Columns[i].KnobHit.ToolTip = $"{label}: {(knob == null ? "not set" : FormatTarget(knob))}\nClick to edit in Mixer";
-            _device.Columns[i].KeyHit.ToolTip = ButtonTip(button);
 
             names.ColumnDefinitions.Add(new ColumnDefinition());
             var name = new TextBlock
@@ -1609,7 +1598,7 @@ public class BindingsView : UserControl
         };
     }
 
-    private static string FormatTarget(KnobConfig knob)
+    internal static string FormatTarget(KnobConfig knob)
     {
         var t = knob.Target ?? "none";
         return t switch
