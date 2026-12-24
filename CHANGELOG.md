@@ -38,6 +38,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - **What a knob controls is picked from tiles** below the device in Mixer, like the effects on Lights, with categories and search. Click a knob, then a tile. Speakers, monitors and smart lights open their own list in the same place.
   - **App group** opens a list of your apps to tick: playing now, open and not running, or type a name. AmpUp makes and names the group for you, and saved groups are one click away. A knob on a single app keeps it as the first one.
 - **Overview** redesigned: both controllers drawn as they are on your desk, with what every knob, button and key does next to them. Point at one to light up the other, click to edit it. The N3 shows its real keys and knobs instead of a photo and counters. Profiles are tiles at the top; preview, duplicate and move are in their "…" menu.
+- **Room redesigned.** Your lights are drawn at the top, playing the effect live. Hover an effect to preview it there, and click to play it. On Devices, every light has its own card with live colors, power, brightness and sync. Screen Sync shows your monitor in its real shape, and you pick the part each light follows from small screen pictures.
 - **Settings redesigned.** Devices shows your Turn Up and N3 as they look now, with your own lights and keys. Themes and accent colors show a preview before you pick them, and profiles show their light colors. Every integration has the same layout, with its status and what you can do with it.
 - **Groups redesigned.** Tick apps and devices from icon tiles with search, and see which knobs and buttons use each group. Click one to open it.
 - **Mixer: Smart mix and Audio sessions redesigned.** Voice ducking shows who gets quieter and by how much, and auto profile rules are app and profile tiles.
@@ -52,7 +53,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Music Reactive, VU Fill and audio-reactive effects follow the sound with less delay.
 - The Room Speed slider is saved when you move it, and no longer changes an effect's automatic colors.
 - The room layout preview shows Music Reactive and VU Fill, not just the effect underneath.
-- **Pulse Knobs to Music** (Room > Devices > Hardware LEDs): your knobs keep their own effects, like Fill, and pulse to the beat while Music Reactive or VU Fill is on.
+- **Pulse Knobs to Music** (Room > Devices > Turn Up): your knobs keep their own effects, like Fill, and pulse to the beat while Music Reactive or VU Fill is on.
 - **Lights page redesigned** to match. Your Turn Up shows its real lights, with a card under each knob for its effect and brightness, and the effects fill the space below. Click a knob for its colors, brightness, speed and other settings; click an empty spot to close them.
   - Global works the same way: one effect for all knobs, with an On / Off switch on each knob's card.
   - Hover an effect to see it play on the Turn Up and on the drawing, before you pick it. The drawing plays effects even with no Turn Up connected.
