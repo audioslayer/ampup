@@ -618,7 +618,7 @@ public partial class ButtonsView
 
             // Compose a hash from fields the tile actually renders — skip
             // CreateHardwarePreview + tile.Refresh() when nothing changed.
-            string hash = $"{key.Title}|{key.ImagePath}|{key.PresetIconKind}|{key.TextPosition}|{key.TextSize}|{key.TextColor}|{key.IconColor}|{key.FontFamily}|{key.Brightness}|{key.BackgroundColor}|{key.AccentColor}|{key.DisplayType}|{key.ClockFormat}|{key.DynamicStateSource}|{key.DynamicStateActiveIcon}|{key.DynamicStateActiveTitle}|{key.DynamicStateInactiveBrightness}|{key.DynamicStateDimWhenActive}|{key.DynamicStateGlowColor}|{key.SpotifyAlbumArtLayout}|{key.HardwareMetricSource}|{key.HardwareMetricLabel}|{key.HardwareMetricLabelSize}|{key.HardwareMetricLabelColor}|{key.HardwareMetricLayout}|{spotifyStateHash}|{hardwareStateHash}|{dynamicActive}|{button?.Action}|{spaceTarget}|{isSelected}";
+            string hash = $"{key.Title}|{key.ImagePath}|{key.PresetIconKind}|{key.TextPosition}|{key.TextSize}|{key.TextColor}|{key.IconColor}|{key.ImageColor}|{key.FontFamily}|{key.Brightness}|{key.BackgroundColor}|{key.AccentColor}|{key.DisplayType}|{key.ClockFormat}|{key.DynamicStateSource}|{key.DynamicStateActiveIcon}|{key.DynamicStateActiveTitle}|{key.DynamicStateInactiveBrightness}|{key.DynamicStateDimWhenActive}|{key.DynamicStateGlowColor}|{key.SpotifyAlbumArtLayout}|{key.HardwareMetricSource}|{key.HardwareMetricLabel}|{key.HardwareMetricLabelSize}|{key.HardwareMetricLabelColor}|{key.HardwareMetricLayout}|{spotifyStateHash}|{hardwareStateHash}|{dynamicActive}|{button?.Action}|{spaceTarget}|{isSelected}";
             if (_v2KeyTileStateHash.TryGetValue(i, out var lastHash) && lastHash == hash)
                 continue;
 

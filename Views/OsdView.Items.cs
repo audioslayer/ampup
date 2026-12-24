@@ -310,12 +310,12 @@ public partial class OsdView
 
     private void PickItemIcon(string id)
     {
-        var dialog = new StreamControllerIconPickerDialog { Owner = Window.GetWindow(this) };
+        var dialog = new StreamControllerIconPickerDialog(bakeColor: true) { Owner = Window.GetWindow(this) };
         if (dialog.ShowDialog() != true) return;
-        string color = OwnIcon(id).color;
+        string color = dialog.SelectedColor.Length > 0 ? dialog.SelectedColor : OwnIcon(id).color;
         if (!string.IsNullOrWhiteSpace(dialog.SelectedDownloadedImagePath)) SetItemIcon(id, dialog.SelectedDownloadedImagePath!, color);
         else if (!string.IsNullOrWhiteSpace(dialog.SelectedIconKind))
-            SetItemIcon(id, dialog.SelectedIconKind!, dialog.SelectedAccent is Color a ? $"#{a.R:X2}{a.G:X2}{a.B:X2}" : color);
+            SetItemIcon(id, dialog.SelectedIconKind!, dialog.SelectedColor.Length == 0 && dialog.SelectedAccent is Color a ? $"#{a.R:X2}{a.G:X2}{a.B:X2}" : color);
     }
 
     private void ShowItemIconMenu(int slice, FrameworkElement anchor) => ShowItemIconMenu(_content.Items[slice].Id, _content.Items[slice].Label, anchor);

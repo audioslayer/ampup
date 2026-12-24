@@ -473,8 +473,10 @@ public class StreamControllerDisplayKeyConfig
     public DisplayTextPosition TextPosition { get; set; } = DisplayTextPosition.Bottom;
     public int TextSize { get; set; } = 14;
     public string TextColor { get; set; } = "#FFFFFF";
-    /// <summary>Tint applied to preset vector icons. Ignored for user-supplied bitmap ImagePath.</summary>
+    /// <summary>Tint applied to preset vector icons. Pictures use ImageColor.</summary>
     public string IconColor { get; set; } = "#F7F7F7";
+    /// <summary>Color given to a picture icon (ImagePath or an icon pack). Empty = its own colors.</summary>
+    public string ImageColor { get; set; } = "";
     /// <summary>Font family name used for the key's title overlay. Falls back to Segoe UI if unavailable.</summary>
     public string FontFamily { get; set; } = "Segoe UI";
     /// <summary>Per-key brightness 0-100. Applied as a final multiply on the composed bitmap (100 = unchanged, 0 = black).</summary>
@@ -488,6 +490,7 @@ public class StreamControllerDisplayKeyConfig
     /// <summary>For DynamicState — what to watch. Known sources: "mute_master", "mute_mic", "obs_recording", "obs_streaming", "spotify_playing", "discord_mic". Empty = inactive.</summary>
     public string DynamicStateSource { get; set; } = "";
     /// <summary>Icon/title override to render when the dynamic state is in its ACTIVE state (muted/recording/playing).</summary>
+    /// <summary>Icon while active: an icon name or the path of an image. Empty = the same icon.</summary>
     public string DynamicStateActiveIcon { get; set; } = "";
     public string DynamicStateActiveTitle { get; set; } = "";
     /// <summary>Brightness (0-100) to apply when the dynamic key is in

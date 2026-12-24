@@ -2761,7 +2761,7 @@ public partial class ButtonsView
                 _scClockFormatBox.Text = string.IsNullOrWhiteSpace(key.ClockFormat) ? "HH:mm" : key.ClockFormat;
             UpdateDynamicSourceLabel(key.DynamicStateSource ?? "");
             if (_scDynamicActiveIconBox != null)
-                _scDynamicActiveIconBox.Text = string.IsNullOrWhiteSpace(key.DynamicStateActiveIcon) ? "Same icon" : key.DynamicStateActiveIcon;
+                _scDynamicActiveIconBox.Text = ActiveIconName(key.DynamicStateActiveIcon);
             if (_scDynamicActiveTitleBox != null)
                 _scDynamicActiveTitleBox.Text = key.DynamicStateActiveTitle;
             if (_scDynamicDimWhenPicker != null)
@@ -3578,7 +3578,7 @@ public partial class ButtonsView
         "Comic Sans MS",
     };
 
-    private static readonly (string Name, string Hex)[] TextColorPresets =
+    internal static readonly (string Name, string Hex)[] TextColorPresets =
     {
         ("White",   "#FFFFFF"),
         ("Light",   "#E0E0E0"),
@@ -3811,7 +3811,7 @@ public partial class ButtonsView
     /// <summary>
     /// Build the ICON COLOR swatch row — mirrors the TEXT COLOR palette
     /// but writes to <c>StreamControllerDisplayKeyConfig.IconColor</c>
-    /// so preset vector icons tint live. Inactive for user bitmap icons.
+    /// (or ImageColor for a picture) so the icon changes live.
     /// </summary>
     private void BuildIconColorSwatches()
     {
@@ -3819,7 +3819,25 @@ public partial class ButtonsView
         _scIconColorSwatchPanel.Children.Clear();
 
         var display = GetSelectedDisplayKeyConfig();
-        string currentHex = display?.IconColor ?? "#F7F7F7";
+        bool picture = display != null && StreamControllerDisplayRenderer.HasImage(display); // it has colors of its own
+        string currentHex = (picture ? display!.ImageColor : display?.IconColor) ?? "#F7F7F7";
+        void SetColor(string hex)
+        {
+            if (picture) display!.ImageColor = hex;
+            else display!.IconColor = hex;
+        }
+        if (picture)
+        {
+            var original = StreamControllerIconPickerDialog.BuildOriginalSwatch(currentHex.Length == 0);
+            original.MouseLeftButtonDown += (_, _) =>
+            {
+                SetColor("");
+                BuildIconColorSwatches();
+                UpdateEditorPreviewOnly();
+                QueueSave();
+            };
+            _scIconColorSwatchPanel.Children.Add(original);
+        }
 
         foreach (var (name, hex) in TextColorPresets)
         {
@@ -3840,7 +3858,7 @@ public partial class ButtonsView
             swatch.MouseLeftButtonDown += (_, _) =>
             {
                 if (display == null) return;
-                display.IconColor = capturedHex;
+                SetColor(capturedHex);
                 BuildIconColorSwatches();
                 UpdateEditorPreviewOnly();
                 QueueSave();
@@ -3848,8 +3866,8 @@ public partial class ButtonsView
             _scIconColorSwatchPanel.Children.Add(swatch);
         }
 
-        bool isCustom = display?.IconColor != null
-            && !TextColorPresets.Any(p => p.Hex.Equals(display.IconColor, StringComparison.OrdinalIgnoreCase));
+        bool isCustom = currentHex.Length > 0
+            && !TextColorPresets.Any(p => p.Hex.Equals(currentHex, StringComparison.OrdinalIgnoreCase));
         var customSwatch = new Border
         {
             Width = 26, Height = 26,
@@ -3877,16 +3895,16 @@ public partial class ButtonsView
         {
             if (display == null) return;
             Color initial;
-            try { initial = (Color)ColorConverter.ConvertFromString(display.IconColor ?? "#F7F7F7"); }
+            try { initial = (Color)ColorConverter.ConvertFromString(currentHex); }
             catch { initial = Colors.White; }
             var dialog = new ColorPickerDialog(initial) { Owner = Window.GetWindow(this) };
             dialog.ColorChanged += c =>
             {
-                display.IconColor = $"#{c.R:X2}{c.G:X2}{c.B:X2}";
+                SetColor($"#{c.R:X2}{c.G:X2}{c.B:X2}");
                 UpdateEditorPreviewOnly();
             };
             dialog.ShowDialog();
-            display.IconColor = $"#{dialog.SelectedColor.R:X2}{dialog.SelectedColor.G:X2}{dialog.SelectedColor.B:X2}";
+            SetColor($"#{dialog.SelectedColor.R:X2}{dialog.SelectedColor.G:X2}{dialog.SelectedColor.B:X2}");
             BuildIconColorSwatches();
             QueueSave();
         };
@@ -4093,7 +4111,7 @@ public partial class ButtonsView
             Title = srcKey.Title,
             BackgroundColor = srcKey.BackgroundColor, AccentColor = srcKey.AccentColor,
             TextPosition = srcKey.TextPosition, TextSize = srcKey.TextSize, TextColor = srcKey.TextColor,
-            IconColor = srcKey.IconColor, FontFamily = srcKey.FontFamily, Brightness = srcKey.Brightness,
+            IconColor = srcKey.IconColor, ImageColor = srcKey.ImageColor, FontFamily = srcKey.FontFamily, Brightness = srcKey.Brightness,
             DisplayType = srcKey.DisplayType, ClockFormat = srcKey.ClockFormat,
             DynamicStateSource = srcKey.DynamicStateSource,
             DynamicStateActiveIcon = srcKey.DynamicStateActiveIcon,
@@ -4132,6 +4150,7 @@ public partial class ButtonsView
             target.TextSize = _scClipboardKey.TextSize;
             target.TextColor = _scClipboardKey.TextColor;
             target.IconColor = _scClipboardKey.IconColor;
+            target.ImageColor = _scClipboardKey.ImageColor;
             target.FontFamily = _scClipboardKey.FontFamily;
             target.Brightness = _scClipboardKey.Brightness;
             target.DisplayType = _scClipboardKey.DisplayType;
@@ -4178,6 +4197,7 @@ public partial class ButtonsView
         {
             key.ImagePath = "";
             key.PresetIconKind = "";
+            key.ImageColor = "";
             key.Title = "";
             key.BackgroundColor = "#1C1C1C";
             key.AccentColor = "#00E676";
@@ -4267,20 +4287,18 @@ public partial class ButtonsView
         var display = GetSelectedDisplayKeyConfig();
         if (display == null) return;
 
-        var dialog = new StreamControllerIconPickerDialog { Owner = Window.GetWindow(this) };
-        if (dialog.ShowDialog() == true)
-        {
-            // Dynamic active icon is a MaterialIconKind name only — ignore downloaded images.
-            if (!string.IsNullOrWhiteSpace(dialog.SelectedIconKind))
-            {
-                display.DynamicStateActiveIcon = dialog.SelectedIconKind!;
-                if (_scDynamicActiveIconBox != null)
-                    _scDynamicActiveIconBox.Text = dialog.SelectedIconKind!;
-                UpdateEditorPreviewOnly();
-                QueueSave();
-            }
-        }
+        var dialog = new StreamControllerIconPickerDialog(bakeColor: true) { Owner = Window.GetWindow(this) };
+        if (dialog.ShowDialog() != true) return;
+        string icon = dialog.SelectedDownloadedImagePath ?? dialog.SelectedIconKind ?? "";
+        if (icon.Length == 0) return;
+        display.DynamicStateActiveIcon = icon;
+        if (_scDynamicActiveIconBox != null) _scDynamicActiveIconBox.Text = ActiveIconName(icon);
+        UpdateEditorPreviewOnly();
+        QueueSave();
     }
+
+    private static string ActiveIconName(string? icon) =>
+        string.IsNullOrWhiteSpace(icon) ? "Same icon" : System.IO.Path.IsPathRooted(icon) ? System.IO.Path.GetFileNameWithoutExtension(icon) : icon;
 
     // ── Image / Icon pickers ────────────────────────────────────────────
 
@@ -4290,13 +4308,14 @@ public partial class ButtonsView
         var display = GetSelectedDisplayKeyConfig();
         if (display == null) return;
 
-        var dialog = new StreamControllerIconPickerDialog { Owner = Window.GetWindow(this) };
+        var dialog = new StreamControllerIconPickerDialog(StreamControllerDisplayRenderer.HasImage(display) ? display.ImageColor : "") { Owner = Window.GetWindow(this) };
         if (dialog.ShowDialog() == true)
         {
             if (!string.IsNullOrWhiteSpace(dialog.SelectedDownloadedImagePath))
             {
                 display.ImagePath = dialog.SelectedDownloadedImagePath!;
                 display.PresetIconKind = "";
+                display.ImageColor = dialog.SelectedColor;
                 LoadStreamControllerSelection();
                 QueueSave();
             }
@@ -4304,6 +4323,8 @@ public partial class ButtonsView
             {
                 display.PresetIconKind = dialog.SelectedIconKind!;
                 display.ImagePath = "";
+                display.ImageColor = "";
+                if (dialog.SelectedColor.Length > 0) display.IconColor = dialog.SelectedColor;
                 // Carry the picker's per-icon accent forward as the glow
                 // colour so the key preview matches what the user saw in
                 // the picker instead of defaulting to green.
@@ -4324,6 +4345,7 @@ public partial class ButtonsView
         key.PresetIconKind = "";
         key.AccentColor = "";
         key.IconColor = "#F7F7F7";
+        key.ImageColor = "";
         key.DynamicStateGlowColor = "";
 
         if (key.DisplayType == DisplayKeyType.Solid)

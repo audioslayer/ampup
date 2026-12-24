@@ -1269,6 +1269,7 @@ public partial class ButtonsView
         key.Title = look.Title;
         if (look.Icon.Length == 0) return;
         key.IconColor = key.AccentColor = look.Color;
+        key.ImageColor = "";
         key.TextSize = look.Title.Length > 11 ? 10 : 12;
     }
 }

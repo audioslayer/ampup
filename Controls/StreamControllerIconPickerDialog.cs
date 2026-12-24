@@ -18,39 +18,21 @@ using Svg.Skia;
 namespace AmpUp.Controls;
 
 /// <summary>
-/// Picks an icon for an N3 key: the built-in icons and packs as tiles by category, plus free online
-/// sets (api.iconify.design) while searching, or an image file of your own.
+/// Picks an icon for an N3 key: the built-in icons and packs as tiles by category, plus icons from every free
+/// online set (api.iconify.design) for a search or category, or an image file of your own. Any of them can be
+/// given another color.
 /// </summary>
 public class StreamControllerIconPickerDialog : DialogFrame
 {
     private const int Columns = 6;
 
     private static readonly HttpClient _http = CreateHttpClient();
-    private static readonly OnlinePackDefinition[] OnlinePacks =
+    // Sets whose icons go first; the rest keep the order the search gives them
+    private static readonly string[] BestSets =
     {
-        new("streamline-color", "Streamline", "general colorful UI", "https://icon-sets.iconify.design/streamline-color/", 0),
-        new("fluent-color", "Fluent Color", "Windows-style apps and system glyphs", "https://icon-sets.iconify.design/fluent-color/", 1),
-        new("logos", "Logos", "brand marks and app logos", "https://icon-sets.iconify.design/logos/", 2),
-        new("skill-icons", "Skill Icons", "developer tools and services", "https://icon-sets.iconify.design/skill-icons/", 3),
-        new("devicon", "Devicon", "languages, frameworks, IDEs", "https://icon-sets.iconify.design/devicon/", 4),
-        new("vscode-icons", "VS Code Icons", "files, folders, editors", "https://icon-sets.iconify.design/vscode-icons/", 5),
-        new("catppuccin", "Catppuccin", "soft pastel app icons", "https://icon-sets.iconify.design/catppuccin/", 6),
-        new("simple-icons", "Simple Icons", "huge open brand catalog", "https://icon-sets.iconify.design/simple-icons/", 7),
-        new("twemoji", "Twemoji", "friendly emoji set", "https://icon-sets.iconify.design/twemoji/", 8),
-        new("fluent-emoji-flat", "Fluent Emoji", "flat emoji and symbols", "https://icon-sets.iconify.design/fluent-emoji-flat/", 9),
-        new("streamline-plump-color", "Streamline Plump", "chunky playful controls", "https://icon-sets.iconify.design/streamline-plump-color/", 10),
-        new("streamline-cyber-color", "Streamline Cyber", "futuristic colorful controls", "https://icon-sets.iconify.design/streamline-cyber-color/", 11),
-        new("streamline-flex-color", "Streamline Flex", "rounded modern essentials", "https://icon-sets.iconify.design/streamline-flex-color/", 12),
-        new("streamline-freehand-color", "Streamline Freehand", "hand-drawn colorful icons", "https://icon-sets.iconify.design/streamline-freehand-color/", 13),
-        new("streamline-kameleon-color", "Streamline Kameleon", "bold gradient illustrations", "https://icon-sets.iconify.design/streamline-kameleon-color/", 14),
-        new("streamline-sharp-color", "Streamline Sharp", "angular colorful icons", "https://icon-sets.iconify.design/streamline-sharp-color/", 15),
-        new("streamline-stickies-color", "Streamline Stickies", "sticker-like accents", "https://icon-sets.iconify.design/streamline-stickies-color/", 16),
-        new("streamline-ultimate-color", "Streamline Ultimate", "large mixed colorful library", "https://icon-sets.iconify.design/streamline-ultimate-color/", 17),
-        new("cryptocurrency-color", "Crypto Color", "coin and token marks", "https://icon-sets.iconify.design/cryptocurrency-color/", 18),
-        new("token-branded", "Token Branded", "web3 token logos", "https://icon-sets.iconify.design/token-branded/", 19)
+        "logos", "thesvg-color", "selfhst", "skill-icons", "devicon", "streamline-color", "fluent-color", "fluent-emoji-flat", "twemoji",
+        "simple-icons", "material-symbols", "mdi", "ph", "tabler", "lucide",
     };
-    private static readonly string[] OnlinePrefixes = OnlinePacks.Select(pack => pack.Prefix).ToArray();
-    private static readonly Dictionary<string, OnlinePackDefinition> OnlinePackMap = OnlinePacks.ToDictionary(pack => pack.Prefix, StringComparer.OrdinalIgnoreCase);
     private static readonly Dictionary<string, string> CustomIconAliases = new(StringComparer.OrdinalIgnoreCase)
     {
         ["neon_play"] = "play_button_neon.jpg",
@@ -65,15 +47,16 @@ public class StreamControllerIconPickerDialog : DialogFrame
         ["neon_geometric"] = "light_geometric_cyan_purple.jpg"
     };
 
-    private static readonly (string Name, string Tag, MaterialIconKind Icon)[] Categories =
+    // Online: what to look up when a category is opened without a search
+    private static readonly (string Name, string Tag, MaterialIconKind Icon, string[] Online)[] Categories =
     {
-        ("All icons", "All", MaterialIconKind.ViewGridOutline),
-        ("Media", "Media", MaterialIconKind.PlayCircleOutline),
-        ("Audio", "Audio", MaterialIconKind.VolumeHigh),
-        ("Apps", "Apps", MaterialIconKind.Apps),
-        ("System", "System", MaterialIconKind.CogOutline),
-        ("Creative", "Creative", MaterialIconKind.PaletteOutline),
-        ("Streaming", "Streaming", MaterialIconKind.Broadcast),
+        ("All icons", "All", MaterialIconKind.ViewGridOutline, Array.Empty<string>()),
+        ("Media", "Media", MaterialIconKind.PlayCircleOutline, new[] { "play", "music", "podcast" }),
+        ("Audio", "Audio", MaterialIconKind.VolumeHigh, new[] { "volume", "microphone", "headphones" }),
+        ("Apps", "Apps", MaterialIconKind.Apps, new[] { "browser", "chat", "game" }),
+        ("System", "System", MaterialIconKind.CogOutline, new[] { "settings", "power", "computer" }),
+        ("Creative", "Creative", MaterialIconKind.PaletteOutline, new[] { "palette", "light bulb", "camera" }),
+        ("Streaming", "Streaming", MaterialIconKind.Broadcast, new[] { "live", "record", "webcam" }),
     };
 
     // What the kinds of a pack start with; built-in is everything else
@@ -92,6 +75,7 @@ public class StreamControllerIconPickerDialog : DialogFrame
 
     private readonly DialogField _search = new("Search icons, apps and logos", MaterialIconKind.Magnify);
     private readonly StackPanel _rail = new() { Width = 168, Margin = new Thickness(-8, 0, 14, 0) };
+    private readonly WrapPanel _colors = new() { Margin = new Thickness(5, 8, 0, 0) };
     private readonly WrapPanel _packChips = new() { Margin = new Thickness(0, 8, 0, 2) };
     private readonly StackPanel _local = new();
     private readonly StackPanel _online = new(); // on its own, so changing the category keeps the results
@@ -104,10 +88,15 @@ public class StreamControllerIconPickerDialog : DialogFrame
     private int _localCount;
     private Action? _enter; // picks the first match
     private bool _saving;
+    private readonly bool _bakeColor;
+    private readonly Dictionary<Image, BitmapSource> _pictures = new(); // tiles that show a picture, and how it looks without a color
     private CancellationTokenSource? _searchCts;
 
     public string? SelectedIconKind { get; private set; }
     public string? SelectedDownloadedImagePath { get; private set; }
+
+    /// <summary>The color to give the icon as #RRGGBB, or empty for its own colors.</summary>
+    public string SelectedColor { get; private set; } = "";
 
     /// <summary>
     /// The picked icon's color, for the key's glow, so it matches what was shown here.
@@ -115,12 +104,16 @@ public class StreamControllerIconPickerDialog : DialogFrame
     public Color? SelectedAccent { get; private set; }
 
     private sealed record IconPresetEntry(string Label, string Kind, string Category, Color Accent);
-    private sealed record OnlinePackDefinition(string Prefix, string Name, string Description, string Url, int Priority);
     private sealed record OnlineIconEntry(string IconId, string Prefix, string Name, string Label, bool Palette, FrameworkElement Card, Image Preview);
+    private sealed record IconSet(string Name, bool Palette, string License);
 
-    public StreamControllerIconPickerDialog()
-        : base("Choose an icon", "Built-in packs, or search free online sets and logos", MaterialIconKind.ImageMultipleOutline, 880, 660)
+    /// <param name="color">The color to start with, empty for the icons' own.</param>
+    /// <param name="bakeColor">Save pictures in the chosen color, for places that can't color them on their own.</param>
+    public StreamControllerIconPickerDialog(string? color = "", bool bakeColor = false)
+        : base("Choose an icon", "Built-in packs and thousands of free icons and logos online, in any color", MaterialIconKind.ImageMultipleOutline, 880, 660)
     {
+        SelectedColor = color ?? "";
+        _bakeColor = bakeColor;
         _scroll = new ScrollViewer
         {
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
@@ -132,8 +125,10 @@ public class StreamControllerIconPickerDialog : DialogFrame
         DockPanel.SetDock(_rail, Dock.Left);
         DockPanel.SetDock(_search, Dock.Top);
         DockPanel.SetDock(_packChips, Dock.Top);
+        DockPanel.SetDock(_colors, Dock.Top);
         layout.Children.Add(_rail);
         layout.Children.Add(_search);
+        layout.Children.Add(_colors);
         layout.Children.Add(_packChips);
         layout.Children.Add(_scroll);
         SetBody(layout, scroll: false);
@@ -147,17 +142,20 @@ public class StreamControllerIconPickerDialog : DialogFrame
         _searchDebounce.Tick += (_, _) =>
         {
             _searchDebounce.Stop();
-            _ = SearchOnlineAsync(Query);
+            _ = SearchOnlineAsync(OnlineQueries);
         };
         Closed += (_, _) =>
         {
             _searchDebounce.Stop();
             _searchCts?.Cancel();
         };
+        ShowColors();
         ShowLocal();
     }
 
     private string Query => _search.Value.Trim();
+
+    private string[] OnlineQueries => Query.Length > 0 ? new[] { Query } : Categories.First(c => c.Tag == _category).Online;
 
     protected override void Accept() => _enter?.Invoke();
 
@@ -171,7 +169,7 @@ public class StreamControllerIconPickerDialog : DialogFrame
         _searchCts?.Cancel();
         _online.Children.Clear();
         ShowLocal();
-        if (Query.Length > 0) _searchDebounce.Start();
+        if (OnlineQueries.Length > 0) _searchDebounce.Start();
     }
 
     private static bool InPack(IconPresetEntry entry, string tag) => tag switch
@@ -202,14 +200,14 @@ public class StreamControllerIconPickerDialog : DialogFrame
 
         found = found.Where(e => InPack(e, _pack)).ToList();
         _rail.Children.Clear();
-        foreach (var (name, tag, icon) in Categories)
+        foreach (var (name, tag, icon, _) in Categories)
             _rail.Children.Add(BuildCategory(name, tag, icon, found.Count(e => tag == "All" || e.Category == tag)));
 
         var shown = found.Where(e => _category == "All" || e.Category == _category).ToList();
         _localCount = shown.Count;
         _enter = query.Length > 0 && shown.Count > 0 ? () => PickLocal(shown[0]) : null;
         _local.Children.Clear();
-        foreach (var (name, tag, _) in Categories)
+        foreach (var (name, tag, _, _) in Categories)
         {
             var group = shown.Where(e => e.Category == tag).ToList();
             if (group.Count == 0) continue;
@@ -224,10 +222,18 @@ public class StreamControllerIconPickerDialog : DialogFrame
         ShowStatus();
     }
 
+    private string? _onlineStatus;
+
     private void ShowStatus(string? online = null)
     {
+        _onlineStatus = online;
+        if (_localCount == 0 && online != null && Query.Length > 0)
+        {
+            _status.Text = online;
+            return;
+        }
         string icons = _localCount == 1 ? "1 icon" : $"{_localCount} icons";
-        _status.Text = Query.Length == 0 ? $"{icons}. Search to add online results." : $"{icons}. {online ?? "Searching online\u2026"}";
+        _status.Text = OnlineQueries.Length == 0 ? $"{icons} here. Search for thousands more online." : $"{icons}. {online ?? "Searching online\u2026"}";
     }
 
     private static FrameworkElement Heading(string text, int count, bool first)
@@ -260,10 +266,90 @@ public class StreamControllerIconPickerDialog : DialogFrame
         row.MouseLeftButtonUp += (_, e) =>
         {
             e.Handled = true;
+            if (_category == tag) return;
             _category = tag;
-            ShowLocal();
+            if (Query.Length == 0) OnSearchChanged(); // each category has its own online icons
+            else ShowLocal();
         };
         return row;
+    }
+
+    // ── Color ────────────────────────────────────────────────────────
+
+    /// <summary>The swatch for "leave the icon's colors alone".</summary>
+    internal static Border BuildOriginalSwatch(bool selected)
+    {
+        var icon = UiKit.Icon(MaterialIconKind.WaterOffOutline, 14, "TextSecBrush");
+        icon.HorizontalAlignment = HorizontalAlignment.Center;
+        icon.VerticalAlignment = VerticalAlignment.Center;
+        var swatch = BuildSwatch(Brushes.Transparent, selected, "Original colors", icon);
+        swatch.SetResourceReference(Border.BackgroundProperty, "InputBgBrush");
+        return swatch;
+    }
+
+    private static Border BuildSwatch(Brush fill, bool selected, string name, UIElement? child = null) => new()
+    {
+        Width = 26, Height = 26, CornerRadius = new CornerRadius(13), Background = fill, BorderThickness = new Thickness(2),
+        BorderBrush = selected ? Brushes.White : Brushes.Transparent, Margin = new Thickness(0, 0, 6, 0), Cursor = Cursors.Hand, ToolTip = name, Child = child,
+    };
+
+    private void ShowColors()
+    {
+        _colors.Children.Clear();
+        var label = Text("Color", 12, "TextSecBrush");
+        label.VerticalAlignment = VerticalAlignment.Center;
+        label.Margin = new Thickness(0, 0, 10, 0);
+        _colors.Children.Add(label);
+        void Add(Border swatch, Action pick)
+        {
+            swatch.MouseLeftButtonUp += (_, e) => { e.Handled = true; pick(); };
+            _colors.Children.Add(swatch);
+        }
+        Add(BuildOriginalSwatch(SelectedColor.Length == 0), () => SetColor(""));
+        bool known = SelectedColor.Length == 0;
+        foreach (var (name, hex) in Views.ButtonsView.TextColorPresets)
+        {
+            bool on = hex.Equals(SelectedColor, StringComparison.OrdinalIgnoreCase);
+            known |= on;
+            Add(BuildSwatch(new SolidColorBrush((Color)ColorConverter.ConvertFromString(hex)), on, name), () => SetColor(hex));
+        }
+        var rainbow = new LinearGradientBrush(new GradientStopCollection
+        {
+            new(Colors.Red, 0), new(Colors.Yellow, 0.17), new(Colors.Lime, 0.33), new(Colors.Cyan, 0.5), new(Colors.Blue, 0.67), new(Colors.Magenta, 0.83), new(Colors.Red, 1),
+        }, new Point(0, 0), new Point(1, 1));
+        Add(BuildSwatch(rainbow, !known, "Any color\u2026"), () =>
+        {
+            var dialog = new AmpUp.Views.ColorPickerDialog(ChosenColor ?? Colors.Red) { Owner = this };
+            dialog.ShowDialog();
+            SetColor($"#{dialog.SelectedColor.R:X2}{dialog.SelectedColor.G:X2}{dialog.SelectedColor.B:X2}");
+        });
+    }
+
+    private Color? ChosenColor
+    {
+        get
+        {
+            if (SelectedColor.Length == 0) return null;
+            try { return (Color)ColorConverter.ConvertFromString(SelectedColor); }
+            catch (FormatException) { return null; }
+        }
+    }
+
+    private void SetColor(string hex)
+    {
+        SelectedColor = hex;
+        ShowColors();
+        string? status = _onlineStatus;
+        double at = _scroll.VerticalOffset;
+        ShowLocal();
+        ShowStatus(status);
+        _scroll.ScrollToVerticalOffset(at);
+        foreach (var image in _online.Children.OfType<UniformGrid>().SelectMany(g => g.Children.OfType<Border>()).Select(c => c.Tag).OfType<Image>()) PaintPicture(image);
+    }
+
+    private void PaintPicture(Image image)
+    {
+        if (_pictures.TryGetValue(image, out var picture)) image.Source = ChosenColor is { } color ? Services.IconTint.Apply(picture, color) : picture;
     }
 
     // ── Tiles ────────────────────────────────────────────────────────
@@ -271,11 +357,11 @@ public class StreamControllerIconPickerDialog : DialogFrame
     private FrameworkElement BuildLocalTile(IconPresetEntry entry, bool enterPicks)
     {
         FrameworkElement picture;
-        if (Enum.TryParse<MaterialIconKind>(entry.Kind, out var kind)) picture = UiKit.IconTile(entry.Accent, kind, 48);
+        if (Enum.TryParse<MaterialIconKind>(entry.Kind, out var kind)) picture = UiKit.IconTile(ChosenColor ?? entry.Accent, kind, 48);
         else if (LoadPackImage(entry.Kind) is { } image)
-            picture = new Border { Width = 48, Height = 48, CornerRadius = new CornerRadius(12), Background = new ImageBrush(image) { Stretch = Stretch.Uniform } };
+            picture = new Border { Width = 48, Height = 48, CornerRadius = new CornerRadius(12), Background = new ImageBrush(ChosenColor is { } color && image is BitmapSource plain ? Services.IconTint.Apply(plain, color) : image) { Stretch = Stretch.Uniform } };
         else picture = UiKit.IconTile(entry.Accent, MaterialIconKind.ImageOffOutline, 48);
-        return BuildTile(picture, entry.Label, null, entry.Accent, enterPicks, () => PickLocal(entry));
+        return BuildTile(picture, entry.Label, null, ChosenColor ?? entry.Accent, enterPicks, () => PickLocal(entry));
     }
 
     /// <summary>Picture over name, and where it's from for online icons.</summary>
@@ -325,10 +411,36 @@ public class StreamControllerIconPickerDialog : DialogFrame
 
     private void PickLocal(IconPresetEntry entry)
     {
-        SelectedDownloadedImagePath = ResolveCustomIconPath(entry.Kind);
+        SelectedDownloadedImagePath = Colored(ResolveCustomIconPath(entry.Kind));
         SelectedIconKind = SelectedDownloadedImagePath == null ? entry.Kind : null;
-        SelectedAccent = entry.Accent;
+        SelectedAccent = ChosenColor ?? entry.Accent;
         CloseWith(true);
+    }
+
+    /// <summary>The picture to use: itself, or a copy in the chosen color when the caller can't color it.</summary>
+    private string? Colored(string? path)
+    {
+        if (path == null || !_bakeColor || ChosenColor is not { } color) return path;
+        try
+        {
+            var image = new BitmapImage();
+            image.BeginInit();
+            image.UriSource = new Uri(path, UriKind.Absolute);
+            image.CacheOption = BitmapCacheOption.OnLoad;
+            image.DecodePixelWidth = 512;
+            image.EndInit();
+            var png = new PngBitmapEncoder();
+            png.Frames.Add(BitmapFrame.Create(Services.IconTint.Apply(image, color)));
+            Directory.CreateDirectory(CacheFolder);
+            string copy = Path.Combine(CacheFolder, $"{Path.GetFileNameWithoutExtension(path)}_{color.R:X2}{color.G:X2}{color.B:X2}.png");
+            using (var file = File.Create(copy)) png.Save(file);
+            return copy;
+        }
+        catch (Exception ex)
+        {
+            Logger.Log($"Icon could not be colored: {ex.Message}");
+            return path;
+        }
     }
 
     private void UploadCustomImage()
@@ -339,7 +451,7 @@ public class StreamControllerIconPickerDialog : DialogFrame
             Title = "Choose an image",
         };
         if (dialog.ShowDialog(this) != true) return;
-        SelectedDownloadedImagePath = dialog.FileName;
+        SelectedDownloadedImagePath = Colored(dialog.FileName);
         SelectedIconKind = null;
         CloseWith(true);
     }
@@ -368,7 +480,7 @@ public class StreamControllerIconPickerDialog : DialogFrame
 
     // ── Online search ────────────────────────────────────────────────
 
-    private async Task SearchOnlineAsync(string query)
+    private async Task SearchOnlineAsync(string[] queries)
     {
         _searchCts?.Cancel();
         var cts = new CancellationTokenSource();
@@ -377,25 +489,27 @@ public class StreamControllerIconPickerDialog : DialogFrame
 
         try
         {
-            string prefixes = string.Join(",", OnlinePrefixes);
-            string url = $"https://api.iconify.design/search?query={Uri.EscapeDataString(query)}&limit=120&prefixes={Uri.EscapeDataString(prefixes)}";
-            using var response = await _http.GetAsync(url, token);
-            response.EnsureSuccessStatusCode();
-
-            var json = JObject.Parse(await response.Content.ReadAsStringAsync(token));
-            var icons = json["icons"]?.Values<string?>().Where(s => !string.IsNullOrWhiteSpace(s)).Select(s => s!).ToList() ?? new List<string>();
-            var paletteMap = BuildPaletteMap(json["collections"] as JObject);
+            // One answer has 128 icons at most, so ask for the colorful and the one-color ones apart
+            var answers = await Task.WhenAll(queries.SelectMany(q => new[] { $"{q} palette:true", $"{q} palette:false" })
+                .Select(q => SearchOnceAsync(q, queries.Length > 1 ? 48 : 128, token)));
             if (token.IsCancellationRequested) return;
 
-            var entries = icons
-                .Select(iconId => BuildOnlineEntry(iconId, paletteMap))
+            var sets = new Dictionary<string, IconSet>(StringComparer.OrdinalIgnoreCase);
+            foreach (var property in answers.Select(a => a["collections"]).OfType<JObject>().SelectMany(c => c.Properties()))
+                sets[property.Name] = new IconSet((string?)property.Value["name"] ?? property.Name, (bool?)property.Value["palette"] ?? false,
+                    (string?)property.Value["license"]?["title"] ?? "");
+
+            string wanted = Plain(Query);
+            var entries = answers.SelectMany(a => a["icons"]?.Values<string?>() ?? Enumerable.Empty<string?>())
+                .OfType<string>().Distinct()
+                .Select(id => BuildOnlineEntry(id, sets))
                 .OfType<OnlineIconEntry>()
-                .OrderByDescending(e => e.Palette)
-                .ThenBy(e => GetPrefixPriority(e.Prefix))
-                .ThenBy(e => e.Label, StringComparer.OrdinalIgnoreCase)
+                .OrderByDescending(e => Plain(e.Name) == wanted)
+                .ThenBy(e => Array.IndexOf(BestSets, e.Prefix) is var place && place >= 0 ? place : BestSets.Length)
                 .ToList();
             ShowOnline(entries);
-            await LoadOnlinePreviewMarkupAsync(entries, token);
+            await LoadPreviewsAsync(entries, token);
+            if (!token.IsCancellationRequested) ShowOnlineCount(entries);
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }
         catch (Exception ex)
@@ -406,22 +520,39 @@ public class StreamControllerIconPickerDialog : DialogFrame
         }
     }
 
+    private static string Plain(string text) => new(text.Where(char.IsLetterOrDigit).Select(char.ToLowerInvariant).ToArray());
+
+    private static async Task<JObject> SearchOnceAsync(string query, int limit, CancellationToken token)
+    {
+        using var response = await _http.GetAsync($"https://api.iconify.design/search?query={Uri.EscapeDataString(query)}&limit={limit}", token);
+        response.EnsureSuccessStatusCode();
+        return JObject.Parse(await response.Content.ReadAsStringAsync(token));
+    }
+
     private void ShowOnline(List<OnlineIconEntry> entries)
     {
         _online.Children.Clear();
-        if (entries.Count > 0)
+        _pictures.Clear();
+        foreach (var (name, group) in new[] { ("Online, full color", entries.Where(e => e.Palette)), ("Online, one color", entries.Where(e => !e.Palette)) })
         {
-            _online.Children.Add(Heading("Online", entries.Count, _localCount == 0));
             var grid = new UniformGrid { Columns = Columns };
-            foreach (var entry in entries) grid.Children.Add(entry.Card);
+            foreach (var entry in group) grid.Children.Add(entry.Card);
+            if (grid.Children.Count == 0) continue;
+            _online.Children.Add(Heading(name, grid.Children.Count, _localCount == 0 && _online.Children.Count == 0));
             _online.Children.Add(grid);
         }
-        else if (_localCount == 0)
+        if (entries.Count == 0 && _localCount == 0)
             _online.Children.Add(UiKit.EmptyState(MaterialIconKind.Magnify, "No icons found", "Try a broader word, like play, camera, game or browser."));
-        ShowStatus(entries.Count == 0 ? "Nothing more online." : $"{entries.Count} more online.");
+        ShowOnlineCount(entries);
     }
 
-    private OnlineIconEntry? BuildOnlineEntry(string iconId, IReadOnlyDictionary<string, bool> paletteMap)
+    private void ShowOnlineCount(List<OnlineIconEntry> entries)
+    {
+        int shown = entries.Count(e => e.Card.Visibility == Visibility.Visible);
+        ShowStatus(shown == 0 ? "Nothing more online." : _localCount == 0 ? $"{shown} icons online." : $"{shown} more online.");
+    }
+
+    private OnlineIconEntry? BuildOnlineEntry(string iconId, IReadOnlyDictionary<string, IconSet> sets)
     {
         var parts = iconId.Split(':');
         if (parts.Length != 2) return null;
@@ -431,62 +562,56 @@ public class StreamControllerIconPickerDialog : DialogFrame
         var picture = new Border { Width = 48, Height = 48, CornerRadius = new CornerRadius(13), BorderThickness = new Thickness(1), Child = preview };
         picture.SetResourceReference(Border.BackgroundProperty, "CardBgBrush");
         picture.SetResourceReference(Border.BorderBrushProperty, "CardBorderBrush");
-        OnlinePackMap.TryGetValue(parts[0], out var pack);
+        var set = sets.TryGetValue(parts[0], out var known) ? known : new IconSet(parts[0], false, "");
         string label = ToLabel(parts[1]);
-        var card = BuildTile(picture, label, pack?.Name ?? parts[0], ThemeManager.Accent, enterPicks: false, () => _ = SelectOnlineIconAsync(iconId));
-        if (pack != null) card.ToolTip = $"{label}\n{pack.Name}: {pack.Description}\n{pack.Url}";
-        return new OnlineIconEntry(iconId, parts[0], parts[1], label, paletteMap.TryGetValue(parts[0], out var palette) && palette, card, preview);
+        var card = BuildTile(picture, label, set.Name, ThemeManager.Accent, enterPicks: false, () => _ = SelectOnlineIconAsync(iconId));
+        card.ToolTip = $"{label}\n{set.Name}" + (set.License.Length > 0 ? $" ({set.License})" : "");
+        card.Tag = preview;
+        return new OnlineIconEntry(iconId, parts[0], parts[1], label, set.Palette, card, preview);
     }
 
-    private async Task LoadOnlinePreviewMarkupAsync(List<OnlineIconEntry> entries, CancellationToken token)
+    private async Task LoadPreviewsAsync(List<OnlineIconEntry> entries, CancellationToken token)
     {
-        foreach (var group in entries.GroupBy(e => e.Prefix))
+        // In the order they're shown, a few sets at a time
+        using var turns = new SemaphoreSlim(6);
+        await Task.WhenAll(entries.OrderByDescending(e => e.Palette).GroupBy(e => e.Prefix).Select(async group =>
         {
-            if (token.IsCancellationRequested)
-                return;
+            await turns.WaitAsync(token);
+            try { await LoadSetPreviewsAsync(group.Key, group.ToList(), token); }
+            catch (Exception ex) when (!token.IsCancellationRequested) { Logger.Log($"Icon previews of {group.Key} failed: {ex.Message}"); }
+            finally { turns.Release(); }
+        }));
+    }
 
-            try
+    private async Task LoadSetPreviewsAsync(string prefix, List<OnlineIconEntry> entries, CancellationToken token)
+    {
+        string url = $"https://api.iconify.design/{Uri.EscapeDataString(prefix)}.json?icons={Uri.EscapeDataString(string.Join(",", entries.Select(e => e.Name)))}";
+        using var response = await _http.GetAsync(url, token);
+        response.EnsureSuccessStatusCode();
+        var json = JObject.Parse(await response.Content.ReadAsStringAsync(token));
+        foreach (var entry in entries)
+        {
+            string svg = BuildSvgMarkup(json, entry.Name);
+            var picture = svg.Length == 0 ? null : await Task.Run(() => RenderSvgToBitmapSource(svg, 72), token);
+            token.ThrowIfCancellationRequested();
+            if (picture == null || IsBlank(picture))
             {
-                string names = string.Join(",", group.Select(e => e.Name));
-                string url = $"https://api.iconify.design/{Uri.EscapeDataString(group.Key)}.json?icons={Uri.EscapeDataString(names)}";
-                using var response = await _http.GetAsync(url, token);
-                response.EnsureSuccessStatusCode();
-
-                var json = JObject.Parse(await response.Content.ReadAsStringAsync(token));
-                var iconsObject = json["icons"] as JObject;
-                if (iconsObject == null)
-                    continue;
-
-                int defaultWidth = (int?)json["width"] ?? 24;
-                int defaultHeight = (int?)json["height"] ?? 24;
-
-                foreach (var entry in group)
-                {
-                    if (token.IsCancellationRequested)
-                        return;
-
-                    if (iconsObject[entry.Name] is not JObject iconData)
-                        continue;
-
-                    string svgMarkup = BuildSvgMarkup(iconData, defaultWidth, defaultHeight, entry.Palette);
-                    _onlineSvgCache[entry.IconId] = svgMarkup;
-
-                    var source = await Task.Run(() => RenderSvgToBitmapSource(svgMarkup, 72), token);
-                    if (source == null || token.IsCancellationRequested)
-                        continue;
-
-                    await Dispatcher.InvokeAsync(() => entry.Preview.Source = source, DispatcherPriority.Background, token);
-                }
+                entry.Card.Visibility = Visibility.Collapsed; // animated from nothing, or not drawable here
+                continue;
             }
-            catch (OperationCanceledException)
-            {
-                return;
-            }
-            catch (Exception ex)
-            {
-                Logger.Log($"Icon previews of {group.Key} failed: {ex.Message}");
-            }
+            _onlineSvgCache[entry.IconId] = svg;
+            _pictures[entry.Preview] = picture;
+            PaintPicture(entry.Preview);
         }
+    }
+
+    private static bool IsBlank(BitmapSource image)
+    {
+        var pixels = new byte[image.PixelWidth * 4 * image.PixelHeight];
+        new FormatConvertedBitmap(image, PixelFormats.Bgra32, null, 0).CopyPixels(pixels, image.PixelWidth * 4, 0);
+        for (int i = 3; i < pixels.Length; i += 4)
+            if (pixels[i] > 40) return false;
+        return true;
     }
 
     private async Task SelectOnlineIconAsync(string iconId)
@@ -506,7 +631,7 @@ public class StreamControllerIconPickerDialog : DialogFrame
                 }
                 _onlineSvgCache[iconId] = svgMarkup;
             }
-            SelectedDownloadedImagePath = await Task.Run(() => CacheSelectedIcon(iconId, svgMarkup));
+            SelectedDownloadedImagePath = Colored(await Task.Run(() => CacheSelectedIcon(iconId, svgMarkup)));
             SelectedIconKind = null;
             CloseWith(true);
         }
@@ -518,32 +643,32 @@ public class StreamControllerIconPickerDialog : DialogFrame
         finally { _saving = false; }
     }
 
+    private static string CacheFolder => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "AmpUp", "IconCache");
+
     private static string CacheSelectedIcon(string iconId, string svgMarkup)
     {
-        string folder = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-            "AmpUp",
-            "IconCache");
-        Directory.CreateDirectory(folder);
+        Directory.CreateDirectory(CacheFolder);
 
         string fileName = SanitizeFileName(iconId.Replace(':', '_')) + ".png";
-        string filePath = Path.Combine(folder, fileName);
+        string filePath = Path.Combine(CacheFolder, fileName);
         byte[] pngBytes = RenderSvgToPngBytes(svgMarkup, 512);
         File.WriteAllBytes(filePath, pngBytes);
         return filePath;
     }
 
-    private static string BuildSvgMarkup(JObject iconData, int defaultWidth, int defaultHeight, bool preservePalette)
+    /// <summary>One icon of a set's answer as an SVG, or empty when it isn't in there. One-color icons come out white.</summary>
+    private static string BuildSvgMarkup(JObject set, string name)
     {
+        if (set["icons"]?[name] is not JObject iconData) return "";
         int left = (int?)iconData["left"] ?? 0;
         int top = (int?)iconData["top"] ?? 0;
-        int width = (int?)iconData["width"] ?? defaultWidth;
-        int height = (int?)iconData["height"] ?? defaultHeight;
-        string body = (string?)iconData["body"] ?? "";
-        string colorAttribute = preservePalette ? "" : " color=\"#F5F5F5\"";
+        int width = (int?)iconData["width"] ?? (int?)set["width"] ?? 16;
+        int height = (int?)iconData["height"] ?? (int?)set["height"] ?? 16;
+        // Filled in here: the SVG library never returns from a color="currentColor"
+        string body = ((string?)iconData["body"] ?? "").Replace("currentColor", "#F5F5F5", StringComparison.OrdinalIgnoreCase);
 
         return $"""
-            <svg xmlns="http://www.w3.org/2000/svg" viewBox="{left} {top} {width} {height}"{colorAttribute}>
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="{left} {top} {width} {height}">
             {body}
             </svg>
             """;
@@ -559,15 +684,7 @@ public class StreamControllerIconPickerDialog : DialogFrame
         using var response = await _http.GetAsync(url, token);
         response.EnsureSuccessStatusCode();
 
-        var json = JObject.Parse(await response.Content.ReadAsStringAsync(token));
-        var iconData = json["icons"]?[parts[1]] as JObject;
-        if (iconData == null)
-            return "";
-
-        int defaultWidth = (int?)json["width"] ?? 24;
-        int defaultHeight = (int?)json["height"] ?? 24;
-        bool preservePalette = IsLikelyPalettePrefix(parts[0]);
-        return BuildSvgMarkup(iconData, defaultWidth, defaultHeight, preservePalette);
+        return BuildSvgMarkup(JObject.Parse(await response.Content.ReadAsStringAsync(token)), parts[1]);
     }
 
     private static BitmapSource? RenderSvgToBitmapSource(string svgMarkup, int size)
@@ -620,7 +737,7 @@ public class StreamControllerIconPickerDialog : DialogFrame
         {
             Timeout = TimeSpan.FromSeconds(12)
         };
-        client.DefaultRequestHeaders.UserAgent.ParseAdd("AmpUp/0.9.9-alpha");
+        client.DefaultRequestHeaders.UserAgent.ParseAdd("AmpUp");
         return client;
     }
 
@@ -640,23 +757,6 @@ public class StreamControllerIconPickerDialog : DialogFrame
         foreach (char ch in name)
             builder.Append(invalid.Contains(ch) ? '_' : ch);
         return builder.ToString();
-    }
-
-    private static Dictionary<string, bool> BuildPaletteMap(JObject? collections)
-    {
-        var map = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
-        if (collections == null)
-            return map;
-
-        foreach (var property in collections.Properties())
-            map[property.Name] = property.Value["palette"]?.Value<bool>() ?? false;
-
-        return map;
-    }
-
-    private static int GetPrefixPriority(string prefix)
-    {
-        return OnlinePackMap.TryGetValue(prefix, out var pack) ? pack.Priority : 20;
     }
 
     private static string? ResolveCustomIconPath(string kind)
@@ -680,37 +780,6 @@ public class StreamControllerIconPickerDialog : DialogFrame
         }
 
         return null;
-    }
-
-    private static bool IsLikelyPalettePrefix(string prefix)
-    {
-        return prefix switch
-        {
-            "logos" => true,
-            "simple-icons" => true,
-            "skill-icons" => true,
-            "devicon" => true,
-            "vscode-icons" => true,
-            "catppuccin" => true,
-            "streamline-color" => true,
-            "streamline-plump-color" => true,
-            "streamline-cyber-color" => true,
-            "streamline-flex-color" => true,
-            "streamline-freehand-color" => true,
-            "streamline-kameleon-color" => true,
-            "streamline-sharp-color" => true,
-            "streamline-stickies-color" => true,
-            "streamline-ultimate-color" => true,
-            "fluent-color" => true,
-            "fluent-emoji-flat" => true,
-            "twemoji" => true,
-            "emojione" => true,
-            "noto" => true,
-            "cryptocurrency-color" => true,
-            "token-branded" => true,
-            "unjs" => true,
-            _ => false
-        };
     }
 
     private static List<IconPresetEntry> BuildEntries()

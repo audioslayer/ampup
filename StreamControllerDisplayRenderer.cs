@@ -138,7 +138,7 @@ internal static class StreamControllerDisplayRenderer
         {
             source.SelectActiveFrame(dimension, i);
             using var frameBitmap = new DrawingBitmap(source);
-            using var canvas = RenderSourceToCanvasCover(frameBitmap, size);
+            using var canvas = RenderKeyImage(frameBitmap, effectiveKey, size, size);
             FinalizeComposedBitmap(canvas, effectiveKey, size, title);
             frames[i] = ToBitmapSource(canvas);
         }
@@ -263,7 +263,7 @@ internal static class StreamControllerDisplayRenderer
         {
             source.SelectActiveFrame(dimension, i);
             using var frameBitmap = new DrawingBitmap(source);
-            using var canvas = RenderSourceToCanvasCover(frameBitmap, RenderCanvasSize);
+            using var canvas = RenderKeyImage(frameBitmap, effectiveKey, RenderCanvasSize, RenderCanvasSize);
             FinalizeComposedBitmap(canvas, effectiveKey, RenderCanvasSize, title);
             frames[i] = EncodeForDevice(canvas);
         }
@@ -315,6 +315,7 @@ internal static class StreamControllerDisplayRenderer
             TextSize = key.TextSize,
             TextColor = key.TextColor,
             IconColor = key.IconColor,
+            ImageColor = key.ImageColor,
             FontFamily = key.FontFamily,
             Brightness = key.Brightness,
             DisplayType = key.DisplayType,
@@ -352,6 +353,7 @@ internal static class StreamControllerDisplayRenderer
             // app can inject the currently-playing track + artist.
             clone.PresetIconKind = "";
             clone.ImagePath = SpotifyNowPlayingImagePath ?? "";
+            clone.ImageColor = ""; // that color is for the key's own icon
             if (SpotifyNowPlayingTitleProvider != null)
             {
                 var info = SpotifyNowPlayingTitleProvider();
@@ -421,8 +423,13 @@ internal static class StreamControllerDisplayRenderer
             {
                 if (!string.IsNullOrWhiteSpace(key.DynamicStateActiveIcon))
                 {
-                    clone.PresetIconKind = key.DynamicStateActiveIcon;
-                    clone.ImagePath = "";
+                    bool picture = Path.IsPathRooted(key.DynamicStateActiveIcon);
+                    if (!picture || File.Exists(key.DynamicStateActiveIcon))
+                    {
+                        clone.PresetIconKind = picture ? "" : key.DynamicStateActiveIcon;
+                        clone.ImagePath = picture ? key.DynamicStateActiveIcon : "";
+                        clone.ImageColor = "";
+                    }
                 }
                 if (!string.IsNullOrWhiteSpace(key.DynamicStateActiveTitle))
                     clone.Title = key.DynamicStateActiveTitle;
@@ -563,12 +570,12 @@ internal static class StreamControllerDisplayRenderer
         if (!string.IsNullOrWhiteSpace(key.ImagePath) && File.Exists(key.ImagePath))
         {
             using var source = DrawingImage.FromFile(key.ImagePath);
-            bitmap = RenderSourceToCanvasCover(source, canvas);
+            bitmap = RenderKeyImage(source, key, canvas, canvas);
         }
         else if (TryResolveCustomPackImagePath(key.PresetIconKind, out var customPackImagePath))
         {
             using var source = DrawingImage.FromFile(customPackImagePath);
-            bitmap = RenderSourceToCanvasCover(source, canvas);
+            bitmap = RenderKeyImage(source, key, canvas, canvas);
         }
         else if (TryParseMaterialIconKind(key.PresetIconKind, out var presetKind))
         {
@@ -710,6 +717,7 @@ internal static class StreamControllerDisplayRenderer
         TextSize = key.TextSize,
         TextColor = key.TextColor ?? "",
         IconColor = key.IconColor ?? "",
+        ImageColor = key.ImageColor ?? "",
         FontFamily = key.FontFamily ?? "",
         Brightness = key.Brightness,
         DisplayType = key.DisplayType,
@@ -792,12 +800,12 @@ internal static class StreamControllerDisplayRenderer
         if (!string.IsNullOrWhiteSpace(effectiveKey.ImagePath) && File.Exists(effectiveKey.ImagePath))
         {
             using var source = DrawingImage.FromFile(effectiveKey.ImagePath);
-            bitmap = RenderSourceToCanvasCover(source, width, height);
+            bitmap = RenderKeyImage(source, effectiveKey, width, height);
         }
         else if (TryResolveCustomPackImagePath(effectiveKey.PresetIconKind, out var customPackImagePath))
         {
             using var source = DrawingImage.FromFile(customPackImagePath);
-            bitmap = RenderSourceToCanvasCover(source, width, height);
+            bitmap = RenderKeyImage(source, effectiveKey, width, height);
         }
         else
         {
@@ -1042,6 +1050,27 @@ internal static class StreamControllerDisplayRenderer
             System.Runtime.InteropServices.Marshal.Copy(buffer, 0, data.Scan0, bytes);
         }
         finally { bitmap.UnlockBits(data); }
+    }
+
+    /// <summary>The key's icon is a picture, not a built-in shape.</summary>
+    internal static bool HasImage(StreamControllerDisplayKeyConfig key)
+        => !string.IsNullOrWhiteSpace(key.ImagePath) ? File.Exists(key.ImagePath) : TryResolveCustomPackImagePath(key.PresetIconKind, out _);
+
+    /// <summary>Fills the canvas with the key's picture, in the color it was given.</summary>
+    private static DrawingBitmap RenderKeyImage(DrawingImage source, StreamControllerDisplayKeyConfig key, int width, int height)
+    {
+        if (string.IsNullOrWhiteSpace(key.ImageColor)) return RenderSourceToCanvasCover(source, width, height);
+        var color = TryParseMediaColor(key.ImageColor, System.Windows.Media.Colors.White);
+        // Colored before it goes on black, while the see-through parts are still see-through
+        float scale = Math.Min(1, Math.Max(width / (float)source.Width, height / (float)source.Height));
+        using var tinted = new DrawingBitmap(Math.Max(1, (int)Math.Round(source.Width * scale)), Math.Max(1, (int)Math.Round(source.Height * scale)));
+        using (var graphics = DrawingGraphics.FromImage(tinted))
+        {
+            ConfigureGraphics(graphics);
+            graphics.DrawImage(source, 0, 0, tinted.Width, tinted.Height);
+        }
+        Services.IconTint.Apply(tinted, color);
+        return RenderSourceToCanvasCover(tinted, width, height);
     }
 
     private static DrawingBitmap RenderSourceToCanvas(DrawingImage source, int size)

@@ -396,9 +396,7 @@ public partial class ButtonsView
         _scTextColorSwatchPanel.Visibility = Visibility.Visible;
         designContent.Children.Add(_scTextColorSwatchPanel);
 
-        // ICON COLOR swatches — only meaningful when a preset vector icon
-        // is in use. Hidden at build time; RefreshV2RightPanel shows it
-        // when the selected key has a PresetIconKind (not a user bitmap).
+        // Icon color swatches: RefreshV2RightPanel shows them when the key has an icon or picture.
         var iconColorLabel = MakeEditorLabel("Icon color");
         iconColorLabel.Margin = new Thickness(0, 10, 0, 4);
         designContent.Children.Add(iconColorLabel);
@@ -454,10 +452,10 @@ public partial class ButtonsView
         _v2DesignContent = textBody;
         _v2TextSectionBody = textBody;
 
-        _v2CommonFieldsPanel.Children.Add(BuildV2Section("display", "Display", displayBody, out _v2DisplaySummary));
-        _v2CommonFieldsPanel.Children.Add(BuildV2Section("text", "Text", textBody, out _v2TextSummary));
         _v2IconSection = BuildV2Section("icon", "Icon", iconBody, out _v2IconSummary);
         _v2CommonFieldsPanel.Children.Add(_v2IconSection);
+        _v2CommonFieldsPanel.Children.Add(BuildV2Section("display", "Display", displayBody, out _v2DisplaySummary));
+        _v2CommonFieldsPanel.Children.Add(BuildV2Section("text", "Text", textBody, out _v2TextSummary));
 
         if (_v2SpotifyTabContent != null)
         {
@@ -710,7 +708,8 @@ public partial class ButtonsView
             _v2TextSummary.Text = key.TextPosition == DisplayTextPosition.Hidden ? $"{title} · hidden" : $"{title} · {key.TextPosition}";
         }
         if (_v2IconSummary != null)
-            _v2IconSummary.Text = !string.IsNullOrWhiteSpace(key.PresetIconKind) && string.IsNullOrWhiteSpace(key.ImagePath)
+            _v2IconSummary.Text = StreamControllerDisplayRenderer.HasImage(key) ? (string.IsNullOrEmpty(key.ImageColor) ? "Original colors" : "Your color")
+                : !string.IsNullOrWhiteSpace(key.PresetIconKind) && string.IsNullOrWhiteSpace(key.ImagePath)
                 ? "Colors" : key.DisplayType == DisplayKeyType.Solid ? "Fill color" : "Background";
     }
 
@@ -1199,14 +1198,16 @@ public partial class ButtonsView
             // also doubles as the fill picker for Solid display type so users
             // keep one familiar color control instead of a separate concept.
             bool hasPresetIcon = !string.IsNullOrWhiteSpace(key.PresetIconKind)
-                                 && string.IsNullOrWhiteSpace(key.ImagePath);
+                                 && string.IsNullOrWhiteSpace(key.ImagePath)
+                                 && !StreamControllerDisplayRenderer.HasImage(key);
+            bool hasImage = key.DisplayType is DisplayKeyType.Normal or DisplayKeyType.DynamicState && StreamControllerDisplayRenderer.HasImage(key);
             bool usesBackgroundFill = key.DisplayType == DisplayKeyType.Solid
                                       || key.DisplayType == DisplayKeyType.HardwareMonitor;
             bool showGlowRow = hasPresetIcon || usesBackgroundFill;
             if (_v2IconColorLabel != null)
-                _v2IconColorLabel.Visibility = hasPresetIcon ? Visibility.Visible : Visibility.Collapsed;
+                _v2IconColorLabel.Visibility = hasPresetIcon || hasImage ? Visibility.Visible : Visibility.Collapsed;
             if (_scIconColorSwatchPanel != null)
-                _scIconColorSwatchPanel.Visibility = hasPresetIcon ? Visibility.Visible : Visibility.Collapsed;
+                _scIconColorSwatchPanel.Visibility = hasPresetIcon || hasImage ? Visibility.Visible : Visibility.Collapsed;
             if (_v2GlowColorLabel != null)
             {
                 _v2GlowColorLabel.Text = key.DisplayType switch
@@ -1219,12 +1220,12 @@ public partial class ButtonsView
             }
             if (_scGlowColorSwatchPanel != null)
                 _scGlowColorSwatchPanel.Visibility = showGlowRow ? Visibility.Visible : Visibility.Collapsed;
-            if (hasPresetIcon)
+            if (hasPresetIcon || hasImage)
                 BuildIconColorSwatches();
             if (showGlowRow)
                 BuildGlowColorSwatches();
             if (_v2IconSection != null)
-                _v2IconSection.Visibility = showGlowRow ? Visibility.Visible : Visibility.Collapsed;
+                _v2IconSection.Visibility = showGlowRow || hasImage ? Visibility.Visible : Visibility.Collapsed;
             UpdateV2SectionSummaries();
         }
         else
