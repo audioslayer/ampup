@@ -4,24 +4,11 @@
              xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml">
 
     <Grid>
-        <Grid.RowDefinitions>
-            <!-- Main content area -->
-            <RowDefinition Height="*" />
-            <!-- Footer: settings link + status -->
-            <RowDefinition Height="Auto" />
-        </Grid.RowDefinitions>
-
-        <!-- Main content area -->
-        <ScrollViewer Grid.Row="0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <ScrollViewer x:Name="RoomScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
             <StackPanel>
                 <ContentControl x:Name="RoomHeaderHost" Focusable="False" />
-                <StackPanel x:Name="DevicePanel" Margin="0,0,0,24" />
+                <StackPanel x:Name="DevicePanel" />
             </StackPanel>
         </ScrollViewer>
-
-        <!-- Footer bar -->
-        <Border Grid.Row="1" Style="{StaticResource CardPanel}" Margin="0,8,0,0">
-            <StackPanel x:Name="TopBar" />
-        </Border>
     </Grid>
 </UserControl>
