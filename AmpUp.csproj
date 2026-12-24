@@ -15,9 +15,9 @@
     <RootNamespace>AmpUp</RootNamespace>
     <ApplicationManifest>Assets\app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets\ampup.ico</ApplicationIcon>
-    <Version>2.0.0</Version>
-    <AssemblyVersion>2.0.0.0</AssemblyVersion>
-    <FileVersion>2.0.0.0</FileVersion>
+    <Version>2.0.1</Version>
+    <AssemblyVersion>2.0.1.0</AssemblyVersion>
+    <FileVersion>2.0.1.0</FileVersion>
     <!-- The UI and installer are English-only; omit unused framework satellite assemblies. -->
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
     <!-- Tray app: workstation GC keeps heaps small; concurrent GC off avoids the

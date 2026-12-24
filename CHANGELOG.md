@@ -6,6 +6,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ---
 
+## [Unreleased] - 2.0.1
+
 ## [2.0.0] - 2026-12-23
 
 The biggest update yet: every page is redesigned around your actual hardware. Your Turn Up and N3 are drawn on screen with their real lights, keys and knob positions, and you click them to change things.
