@@ -357,7 +357,8 @@ public partial class MainWindow : FluentWindow
             NavGroups_Click(NavGroups, new RoutedEventArgs());
             _groupsView.FocusAppGroup(sc, idx);
         };
-        _groupsView.OnOpenInMixer = (_, _) => NavigateTo(_mixerView, NavMixer);
+        _groupsView.OnOpenInMixer = (n3, knob) => (n3 ? _bindingsView.OnEditN3Knob : _bindingsView.OnEditKnob)?.Invoke(knob);
+        _groupsView.OnOpenButton = (n3, button) => (n3 ? _bindingsView.OnEditN3Button : _bindingsView.OnEditButton)?.Invoke(button);
         _groupsView.LoadConfig(_config, saveHandler);
 
         // Show/hide Ambience nav based on Govee or Corsair enabled state

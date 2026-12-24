@@ -256,12 +256,12 @@ public partial class ButtonsView
             SetV2MapView(false);
             CloseV2Catalog();
             NavigateToFolderInEditor("");
-            SetStreamControllerPage(0);
             var control = _v2HwControls.FirstOrDefault(c => c.ButtonIdx == buttonIdx);
             int slot = buttonIdx - StreamControllerDisplayKeyBase;
+            SetStreamControllerPage(control != null ? 0 : slot / StreamControllerKeysPerPage);
             SelectStreamControllerItem(control != null
                 ? new StreamControllerSelection(buttonIdx, control.Name, null)
-                : new StreamControllerSelection(buttonIdx, $"Key {slot + 1}", slot));
+                : new StreamControllerSelection(buttonIdx, $"Key {slot % StreamControllerKeysPerPage + 1}", slot));
             OpenV2PanelForSelection();
         });
     }

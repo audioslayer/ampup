@@ -38,6 +38,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - **What a knob controls is picked from tiles** below the device in Mixer, like the effects on Lights, with categories and search. Click a knob, then a tile. Speakers, monitors and smart lights open their own list in the same place.
   - **App group** opens a list of your apps to tick: playing now, open and not running, or type a name. AmpUp makes and names the group for you, and saved groups are one click away. A knob on a single app keeps it as the first one.
 - **Overview** redesigned: both controllers drawn as they are on your desk, with what every knob, button and key does next to them. Point at one to light up the other, click to edit it. The N3 shows its real keys and knobs instead of a photo and counters. Profiles are tiles at the top; preview, duplicate and move are in their "…" menu.
+- **Settings redesigned.** Devices shows your Turn Up and N3 as they look now, with your own lights and keys. Themes and accent colors show a preview before you pick them, and profiles show their light colors. Every integration has the same layout, with its status and what you can do with it.
+- **Groups redesigned.** Tick apps and devices from icon tiles with search, and see which knobs and buttons use each group. Click one to open it.
+- **Mixer: Smart mix and Audio sessions redesigned.** Voice ducking shows who gets quieter and by how much, and auto profile rules are app and profile tiles.
 - **Pick an app** window redesigned: icon tiles with proper names, everything in your Start menu instead of a short fixed list, Browse for any other app, and no Windows background processes.
 - **Turn Up / N3 tabs** at the top of Mixer and Buttons when you use both controllers. AmpUp remembers which one you were on, and Overview shows both. This replaces "Show in Mixer, Buttons & Lights" in Settings.
 - Every page is drawn a little smaller, so more fits on screen.
@@ -57,6 +60,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   - Effects have full names (Position Blend instead of PosBlend), and one that needs an app or device says so in orange and opens the panel to choose it.
 
 ### Fixed
+- Mixer: an app put on a knob from Audio sessions could be lost at the next save, or replace the apps of a group that knob used earlier.
+- Switching profile from Settings could bring back old Corsair and Spotify settings.
 - Settings moved from another PC or Windows user: icons and apps saved with the old user folder are found in yours, so keys aren't blank and apps open.
 - Lights: after a restart, the next change on the Lights page no longer replaces your Global palette with the default one.
 - Lights: the idle effect for Audio + Blend in Global always showed the default instead of the one you picked.

@@ -506,7 +506,7 @@
                     <Border x:Name="ProfilesCard" Style="{StaticResource SCard}">
                         <StackPanel>
                             <DockPanel Margin="0,0,0,8">
-                                <ui:Button x:Name="BtnOverview" DockPanel.Dock="Right" Content="Compare in Overview" Tag="ViewDashboardOutline"
+                                <ui:Button x:Name="BtnOverview" DockPanel.Dock="Right" Content="Open Overview" Tag="ViewDashboardOutline"
                                            Style="{StaticResource SButton}" Margin="12,0,0,0" VerticalAlignment="Center"
                                            ToolTip="See what every knob and button does in each profile" />
                                 <StackPanel x:Name="ProfilesHead" Style="{StaticResource SHead}" Margin="0">

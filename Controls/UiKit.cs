@@ -74,6 +74,15 @@ public static class UiKit
         track.MouseLeftButtonDown += (_, e) => { track.Focus(); Toggle(); e.Handled = true; };
         track.KeyDown += (_, e) => { if (e.Key is Key.Space or Key.Enter) { Toggle(); e.Handled = true; } };
         setState = v => { if (v == on) return; on = v; Paint(true); };
+        // Follow a new accent color, also one picked while the page was closed
+        void Repaint() => track.Dispatcher.Invoke(() => Paint(false));
+        track.Loaded += (_, _) =>
+        {
+            ThemeManager.OnAccentChanged -= Repaint;
+            ThemeManager.OnAccentChanged += Repaint;
+            Paint(false);
+        };
+        track.Unloaded += (_, _) => ThemeManager.OnAccentChanged -= Repaint;
         Paint(false);
         return track;
     }
