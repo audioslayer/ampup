@@ -425,10 +425,9 @@ public sealed class MacroSequenceBuilder
     private static int DragSource(DragEventArgs e) =>
         e.Data.GetDataPresent(DragFormat) && e.Data.GetData(DragFormat) is int i ? i : -1;
 
-    /// <summary>Glass flyout under a slot: Record keys here / Pause here (presets + custom ms).</summary>
+    /// <summary>Menu under a slot: Record keys here / Pause here (presets + custom ms).</summary>
     private void ShowInsertFlyout(FrameworkElement anchor, int index)
     {
-        var a = ThemeManager.Accent;
         var p = PauseColor;
         var popup = new Popup
         {
@@ -440,70 +439,18 @@ public sealed class MacroSequenceBuilder
             PopupAnimation = PopupAnimation.Fade,
         };
 
-        var root = new Border
-        {
-            Width = 236,
-            CornerRadius = new CornerRadius(10),
-            BorderThickness = new Thickness(1),
-            Padding = new Thickness(6),
-            Margin = new Thickness(10), // room for the drop shadow
-            Effect = new DropShadowEffect { Color = Colors.Black, BlurRadius = 24, ShadowDepth = 4, Opacity = 0.55 },
-        };
-        root.SetResourceReference(Border.BackgroundProperty, "CardBgBrush");
-        root.SetResourceReference(Border.BorderBrushProperty, "CardBorderBrush");
         var stack = new StackPanel();
-        root.Child = stack;
+        var root = FlyoutKit.MenuFrame(stack);
+        root.Width = 236;
+        stack.Children.Add(FlyoutKit.Section(_steps.Count == 0 ? "Insert" : $"Insert at step {index + 1}", first: true));
 
-        // Accent hairline, same as GlassContextMenuHost
-        stack.Children.Add(new Border
-        {
-            Height = 2,
-            Margin = new Thickness(6, 0, 6, 6),
-            CornerRadius = new CornerRadius(1),
-            Background = new LinearGradientBrush(
-                new GradientStopCollection
-                {
-                    new(ThemeManager.WithAlpha(a, 0x00), 0.0),
-                    new(ThemeManager.WithAlpha(a, 0xA0), 0.5),
-                    new(ThemeManager.WithAlpha(a, 0x00), 1.0),
-                }, new Point(0, 0), new Point(1, 0)),
-        });
-
-        var where = new TextBlock
-        {
-            Text = _steps.Count == 0 ? "INSERT" : $"INSERT AT STEP {index + 1}",
-            FontSize = 9.5,
-            FontWeight = FontWeights.Bold,
-            Margin = new Thickness(8, 0, 8, 4),
-        };
-        where.SetResourceReference(TextBlock.ForegroundProperty, "TextDimBrush");
-        stack.Children.Add(where);
-
-        // Record keys here
-        var recRow = new Border
-        {
-            Padding = new Thickness(8, 7, 10, 7),
-            CornerRadius = new CornerRadius(6),
-            Background = Brushes.Transparent,
-            Cursor = Cursors.Hand,
-        };
-        var recContent = new StackPanel { Orientation = Orientation.Horizontal };
-        recContent.Children.Add(new MaterialIcon { Kind = MaterialIconKind.RecordCircleOutline, Width = 18, Height = 18, Margin = new Thickness(0, 0, 9, 0), Foreground = new SolidColorBrush(a), VerticalAlignment = VerticalAlignment.Center });
-        var recText = new TextBlock { Text = "Record keys here", FontSize = 12, FontWeight = FontWeights.Medium, VerticalAlignment = VerticalAlignment.Center };
-        recText.SetResourceReference(TextBlock.ForegroundProperty, "TextPrimaryBrush");
-        recContent.Children.Add(recText);
-        recRow.Child = recContent;
-        recRow.MouseEnter += (_, _) => recRow.Background = new SolidColorBrush(ThemeManager.WithAlpha(a, 0x2A));
-        recRow.MouseLeave += (_, _) => recRow.Background = Brushes.Transparent;
-        recRow.MouseLeftButtonUp += (_, e) => { e.Handled = true; popup.IsOpen = false; RecordAt(index); };
-        stack.Children.Add(recRow);
-
-        stack.Children.Add(new Border { Height = 1, Margin = new Thickness(10, 4, 10, 6), Background = new SolidColorBrush(Color.FromArgb(0x22, 0xFF, 0xFF, 0xFF)) });
+        stack.Children.Add(FlyoutKit.MenuRow(MaterialIconKind.RecordCircleOutline, "Record keys here", () => { popup.IsOpen = false; RecordAt(index); }));
+        stack.Children.Add(FlyoutKit.Separator());
 
         // Pause here: presets
         var pauseHead = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(8, 0, 8, 6) };
-        pauseHead.Children.Add(new MaterialIcon { Kind = MaterialIconKind.TimerOutline, Width = 18, Height = 18, Margin = new Thickness(0, 0, 9, 0), Foreground = new SolidColorBrush(p), VerticalAlignment = VerticalAlignment.Center });
-        var pauseText = new TextBlock { Text = "Pause here", FontSize = 12, FontWeight = FontWeights.Medium, VerticalAlignment = VerticalAlignment.Center };
+        pauseHead.Children.Add(new MaterialIcon { Kind = MaterialIconKind.TimerOutline, Width = 16, Height = 16, Margin = new Thickness(1, 0, 10, 0), Foreground = new SolidColorBrush(p), VerticalAlignment = VerticalAlignment.Center });
+        var pauseText = new TextBlock { Text = "Pause here", FontSize = 12.5, VerticalAlignment = VerticalAlignment.Center };
         pauseText.SetResourceReference(TextBlock.ForegroundProperty, "TextPrimaryBrush");
         pauseHead.Children.Add(pauseText);
         stack.Children.Add(pauseHead);

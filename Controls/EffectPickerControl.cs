@@ -295,9 +295,6 @@ namespace AmpUp.Controls
             { LightEffect.StreamDual,       Color.FromRgb(0x44, 0x8A, 0xFF) }, // electric blue
         };
 
-        private static Brush ThemeBrush(string key)
-            => Application.Current?.TryFindResource(key) as Brush ?? Brushes.Gray;
-
         // ── Constructor ──────────────────────────────────────────────────
         public EffectPickerControl(bool showGlobal = false, bool showFavorites = true)
         {
@@ -315,13 +312,13 @@ namespace AmpUp.Controls
                 // Favorites panel (populated dynamically, shown only when category 4 is selected)
                 _favoritesHeader = new TextBlock
                 {
-                    Text = "FAVORITES",
-                    FontSize = 11,
+                    Text = "Favorites",
+                    FontSize = 11.5,
                     FontWeight = FontWeights.SemiBold,
-                    Foreground = ThemeBrush("TextDimBrush"),
                     Margin = new Thickness(2, 6, 0, 4),
                     Visibility = Visibility.Collapsed,
                 };
+                _favoritesHeader.SetResourceReference(TextBlock.ForegroundProperty, "TextSecBrush");
                 mainPanel.Children.Add(_favoritesHeader);
 
                 _favoritesPanel = new WrapPanel
@@ -335,11 +332,11 @@ namespace AmpUp.Controls
                 {
                     Text = "No favorites yet. Right-click any effect tile to add it here.",
                     FontSize = 11,
-                    Foreground = ThemeBrush("TextDimBrush"),
                     FontStyle = FontStyles.Italic,
                     Margin = new Thickness(4, 6, 0, 6),
                     Visibility = Visibility.Collapsed,
                 };
+                _favoritesEmpty.SetResourceReference(TextBlock.ForegroundProperty, "TextSecBrush");
                 mainPanel.Children.Add(_favoritesEmpty);
             }
 
@@ -347,7 +344,7 @@ namespace AmpUp.Controls
             var offTile = _showGlobal
                 ? Array.Empty<(LightEffect, string, string, bool)>()
                 : new[] { (LightEffect.Off, "○", "Off", false) };
-            AddCategory(mainPanel, "STATIC", offTile.Concat(new[]
+            AddCategory(mainPanel, "Static", offTile.Concat(new[]
             {
                 (LightEffect.SingleColor,  "●",   "Solid",    false),
                 (LightEffect.ColorBlend,   "◑",   "Blend",    false),
@@ -361,7 +358,7 @@ namespace AmpUp.Controls
                 (LightEffect.GradientFill, "◐",   "Gradient", false),
             }).ToArray());
 
-            AddCategory(mainPanel, "ANIMATED", new[]
+            AddCategory(mainPanel, "Animated", new[]
             {
                 (LightEffect.Blink,        "⚡",  "Blink",   false),
                 (LightEffect.Pulse,        "◉",   "Pulse",   false),
@@ -382,7 +379,7 @@ namespace AmpUp.Controls
                 (LightEffect.Drip,         "◊",   "Drip",    false),
             });
 
-            AddCategory(mainPanel, "REACTIVE", new[]
+            AddCategory(mainPanel, "Reactive", new[]
             {
                 (LightEffect.MicStatus,     "⏦",   "Mic",      false),
                 (LightEffect.DeviceMute,    "⊘",   "Mute",     false),
@@ -398,7 +395,7 @@ namespace AmpUp.Controls
 
             if (_showGlobal)
             {
-                AddCategory(mainPanel, "SCENES", new[]
+                AddCategory(mainPanel, "Scenes", new[]
                 {
                     (LightEffect.Scanner,        "▬",   "Scanner",  false),
                     (LightEffect.MeteorRain,     "☄",   "Meteor",   false),
@@ -491,11 +488,11 @@ namespace AmpUp.Controls
             var header = new TextBlock
             {
                 Text = title,
-                FontSize = 11,
+                FontSize = 11.5,
                 FontWeight = FontWeights.SemiBold,
-                Foreground = ThemeBrush("TextDimBrush"),
                 Margin = new Thickness(2, 6, 0, 4),
             };
+            header.SetResourceReference(TextBlock.ForegroundProperty, "TextSecBrush");
             parent.Children.Add(header);
             _categoryHeaders.Add(header);
 
@@ -537,7 +534,6 @@ namespace AmpUp.Controls
                 FontSize = 10,
                 HorizontalAlignment = HorizontalAlignment.Center,
                 TextAlignment = TextAlignment.Center,
-                Foreground = ThemeBrush("TextDimBrush"),
                 Margin = new Thickness(0, 3, 0, 0),
             };
             info.Label = labelBlock;
@@ -576,16 +572,16 @@ namespace AmpUp.Controls
             {
                 Width = 82,
                 BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(6),
+                CornerRadius = new CornerRadius(10),
                 Padding = new Thickness(4, 5, 4, 5),
                 Margin = new Thickness(2),
                 Cursor = Cursors.Hand,
                 Child = content,
                 SnapsToDevicePixels = true,
-                ToolTip = _showFavorites ? "Right-click to favorite" : null,
+                ToolTip = _showFavorites ? "Right-click to add to or remove from favorites" : null,
             };
-            container.SetResourceReference(Border.BackgroundProperty, "BgBaseBrush");
-            container.SetResourceReference(Border.BorderBrushProperty, "BgDarkBrush");
+            container.SetResourceReference(Border.BackgroundProperty, "InputBgBrush");
+            container.SetResourceReference(Border.BorderBrushProperty, "CardBorderBrush");
             info.Container = container;
 
             if (addToTiles)
@@ -691,31 +687,30 @@ namespace AmpUp.Controls
 
         private void ApplyNormalVisual(EffectTile info)
         {
-            info.Container.SetResourceReference(Border.BackgroundProperty, "BgBaseBrush");
-            info.Container.SetResourceReference(Border.BorderBrushProperty, "BgDarkBrush");
-            info.Preview.Opacity = 0.65;
-            info.Label.Foreground = ThemeBrush("TextDimBrush");
+            info.Container.SetResourceReference(Border.BackgroundProperty, "InputBgBrush");
+            info.Container.SetResourceReference(Border.BorderBrushProperty, "CardBorderBrush");
+            info.Preview.Opacity = 0.8;
+            info.Label.SetResourceReference(TextBlock.ForegroundProperty, "TextSecBrush");
         }
 
         private void ApplyHoverVisual(EffectTile info)
         {
             var c = info.TileColor;
             info.Container.Background = new SolidColorBrush(
-                Color.FromArgb(0x10, c.R, c.G, c.B));
+                Color.FromArgb(0x14, c.R, c.G, c.B));
             info.Container.BorderBrush = new SolidColorBrush(
-                Color.FromArgb(0x1C, c.R, c.G, c.B));
-            info.Preview.Opacity = 0.9;
-            info.Label.Foreground = ThemeBrush("TextSecBrush");
+                Color.FromArgb(0x99, c.R, c.G, c.B));
+            info.Preview.Opacity = 1.0;
+            info.Label.SetResourceReference(TextBlock.ForegroundProperty, "TextPrimaryBrush");
         }
 
         private void ApplySelectedVisual(EffectTile info)
         {
             var c = info.TileColor;
-            // Selected = stronger tinted fill with only a soft edge (no bright outline).
             info.Container.Background = new SolidColorBrush(
-                Color.FromArgb(0x38, c.R, c.G, c.B));
+                Color.FromArgb(0x2E, c.R, c.G, c.B));
             info.Container.BorderBrush = new SolidColorBrush(
-                Color.FromArgb(0x30, c.R, c.G, c.B));
+                Color.FromArgb(0xCC, c.R, c.G, c.B));
             info.Preview.Opacity = 1.0;
             info.Label.Foreground = new SolidColorBrush(c);
         }

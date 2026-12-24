@@ -82,7 +82,7 @@ namespace AmpUp.Controls
             SetResourceReference(BackgroundProperty, "InputBgBrush");
             SetResourceReference(BorderBrushProperty, "InputBorderBrush");
             BorderThickness = new Thickness(1);
-            CornerRadius = new CornerRadius(8);
+            CornerRadius = new CornerRadius(10);
             Padding = new Thickness(2);
             SnapsToDevicePixels = true;
 
@@ -123,7 +123,7 @@ namespace AmpUp.Controls
                 Background = Brushes.Transparent,
                 BorderBrush = Brushes.Transparent,
                 BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(6),
+                CornerRadius = new CornerRadius(7),
                 Padding = new Thickness(padX, 5, padX, 5),
                 Cursor = Cursors.Hand,
                 Child = textBlock,
@@ -197,27 +197,24 @@ namespace AmpUp.Controls
         {
             info.Container.Background = Brushes.Transparent;
             info.Container.BorderBrush = Brushes.Transparent;
-            info.Label.SetResourceReference(TextBlock.ForegroundProperty, "TextDimBrush");
+            info.Label.SetResourceReference(TextBlock.ForegroundProperty, "TextSecBrush");
             info.Label.FontWeight = FontWeights.Normal;
         }
 
         private void ApplyHoverVisual(SegmentInfo info)
         {
-            info.Container.SetResourceReference(Border.BackgroundProperty, "CardBgBrush");
-            info.Container.BorderBrush = Brushes.Transparent;
-            info.Label.SetResourceReference(TextBlock.ForegroundProperty, "TextSecBrush");
+            info.Container.Background = new SolidColorBrush(ThemeManager.WithAlpha(_accentColor, 0x14));
+            info.Container.BorderBrush = new SolidColorBrush(ThemeManager.WithAlpha(_accentColor, 0x55));
+            info.Label.SetResourceReference(TextBlock.ForegroundProperty, "TextPrimaryBrush");
             info.Label.FontWeight = FontWeights.Normal;
         }
 
         private void ApplySelectedVisual(SegmentInfo info)
         {
-            // Background: accent at 25% opacity
             info.Container.Background = new SolidColorBrush(
                 Color.FromArgb(0x40, _accentColor.R, _accentColor.G, _accentColor.B));
-            // Border: accent at 40% opacity
             info.Container.BorderBrush = new SolidColorBrush(
                 Color.FromArgb(0x66, _accentColor.R, _accentColor.G, _accentColor.B));
-            // Text: full accent color
             info.Label.Foreground = new SolidColorBrush(_accentColor);
             info.Label.FontWeight = FontWeights.SemiBold;
         }

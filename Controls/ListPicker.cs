@@ -222,6 +222,7 @@ public class ListPicker : Border
                 SelectionChanged?.Invoke(this, EventArgs.Empty);
             }
             var row = FlyoutKit.Row(BuildIcon(i, 24), _items[i].Display, null, i == _selectedIndex, Pick, color: AccentColor);
+            if (i == _selectedIndex) _keys.StartAt(_keys.Count);
             _itemsPanel.Children.Add(row);
             _keys.Add(row, Pick);
         }

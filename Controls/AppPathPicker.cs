@@ -456,7 +456,11 @@ public class AppPathPicker : System.Windows.Controls.Border
         void AddRow(ImageSource? icon, MaterialIconKind? kind, string title, string description, bool selected, Action pick)
         {
             var row = FlyoutKit.Row(GridPicker.BuildTile(kind ?? MaterialIconKind.Application, null, icon, ThemeManager.Accent, 32), title, description, selected, pick);
-            if (selected) currentRow = row;
+            if (selected)
+            {
+                currentRow = row;
+                keys.StartAt(keys.Count);
+            }
             list.Children.Add(row);
             keys.Add(row, pick);
         }

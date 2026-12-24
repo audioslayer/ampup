@@ -120,7 +120,7 @@ public class QuickActionPicker : Border
 
         var selectedLabel = new TextBlock
         {
-            Text = "SELECTED",
+            Text = "Selected",
             FontSize = 11,
             FontWeight = FontWeights.SemiBold,
             VerticalAlignment = VerticalAlignment.Center,
@@ -163,7 +163,7 @@ public class QuickActionPicker : Border
         // ── Search box (collapsed by default) ─────────────────────
         _searchBoxHost = new Border
         {
-            CornerRadius = new CornerRadius(6),
+            CornerRadius = new CornerRadius(8),
             Padding = new Thickness(10, 0, 6, 0),
             BorderThickness = new Thickness(1),
             Height = 34,
@@ -205,7 +205,7 @@ public class QuickActionPicker : Border
 
         _searchPlaceholder = new TextBlock
         {
-            Text = "Search actions...",
+            Text = "Search actions…",
             FontSize = 12,
             VerticalAlignment = VerticalAlignment.Center,
             IsHitTestVisible = false,
@@ -282,7 +282,7 @@ public class QuickActionPicker : Border
         // ── Categories (accordion) ────────────────────────────────
         _categoryAccordion = new StackPanel { Orientation = Orientation.Vertical };
 
-        var catsHeader = BuildSectionHeader("BROWSE BY CATEGORY");
+        var catsHeader = BuildSectionHeader("Browse by category");
         var catsInner = new StackPanel { Orientation = Orientation.Vertical };
         catsInner.Children.Add(catsHeader);
         catsInner.Children.Add(_categoryAccordion);
@@ -306,7 +306,7 @@ public class QuickActionPicker : Border
         };
         _searchEmptyText.SetResourceReference(TextBlock.ForegroundProperty, "TextDimBrush");
 
-        var searchHeader = BuildSectionHeader("RESULTS");
+        var searchHeader = BuildSectionHeader("Results");
         var searchInner = new StackPanel { Orientation = Orientation.Vertical };
         searchInner.Children.Add(searchHeader);
         searchInner.Children.Add(_searchResultsPanel);
@@ -564,7 +564,7 @@ public class QuickActionPicker : Border
 
         var nameText = new TextBlock
         {
-            Text = category,
+            Text = FlyoutKit.SentenceCase(category),
             FontSize = 12,
             FontWeight = FontWeights.SemiBold,
             VerticalAlignment = VerticalAlignment.Center,

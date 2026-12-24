@@ -57,6 +57,7 @@ namespace AmpUp.Controls
             public Border Container = null!;
             public Canvas CurveCanvas = null!;
             public Polyline CurveLine = null!;
+            public Polygon Area = null!;
             public TextBlock Label = null!;
             public ResponseCurve Curve;
             public bool IsHovered;
@@ -65,10 +66,10 @@ namespace AmpUp.Controls
         // Curve definitions
         private static readonly (ResponseCurve Curve, string Label, string? Tooltip)[] CurveDefs =
         {
-            (ResponseCurve.Linear,       "Linear",  null),
-            (ResponseCurve.Logarithmic,  "Log",     null),
-            (ResponseCurve.Exponential,  "Exp",     null),
-            (ResponseCurve.Exponential2, "Exp²",    "Steeper exponential — maximum fine control at low volumes"),
+            (ResponseCurve.Linear,       "Linear",  "Even all the way: half a turn is half the volume"),
+            (ResponseCurve.Logarithmic,  "Log",     "Gets loud quickly, then finer steps near the top"),
+            (ResponseCurve.Exponential,  "Exp",     "Finer steps while quiet, then gets loud quickly"),
+            (ResponseCurve.Exponential2, "Exp²",    "Like Exp, with even finer steps while quiet"),
         };
 
         // ── Constructor ──────────────────────────────────────────────────
@@ -114,9 +115,9 @@ namespace AmpUp.Controls
                     {
                         Width = 2,
                         Height = 2,
-                        Fill = new SolidColorBrush(Color.FromRgb(0x33, 0x33, 0x33)),
                         SnapsToDevicePixels = true,
                     };
+                    dot.SetResourceReference(Shape.FillProperty, "InputBorderBrush");
                     Canvas.SetLeft(dot, dx * 60 - 1);
                     Canvas.SetTop(dot, (1.0 - dy) * 40 - 1);
                     canvas.Children.Add(dot);
@@ -127,7 +128,6 @@ namespace AmpUp.Controls
             var polyline = new Polyline
             {
                 StrokeThickness = 2,
-                Stroke = new SolidColorBrush(Color.FromRgb(0x55, 0x55, 0x55)),
                 StrokeLineJoin = PenLineJoin.Round,
                 StrokeStartLineCap = PenLineCap.Round,
                 StrokeEndLineCap = PenLineCap.Round,
@@ -135,16 +135,18 @@ namespace AmpUp.Controls
             };
             info.CurveLine = polyline;
             DrawCurvePoints(polyline, curve, 60, 40);
+            // The part under the curve, shown when it is selected
+            info.Area = new Polygon { Points = new PointCollection(polyline.Points) { new Point(57, 37), new Point(3, 37) }, Visibility = Visibility.Collapsed };
+            canvas.Children.Add(info.Area);
             canvas.Children.Add(polyline);
 
             // Label
             var label = new TextBlock
             {
                 Text = labelText,
-                FontSize = 10,
+                FontSize = 10.5,
                 HorizontalAlignment = HorizontalAlignment.Center,
                 TextAlignment = TextAlignment.Center,
-                Foreground = new SolidColorBrush(Color.FromRgb(0x88, 0x88, 0x88)),
                 Margin = new Thickness(0, 2, 0, 0),
             };
             info.Label = label;
@@ -158,7 +160,7 @@ namespace AmpUp.Controls
             var container = new Border
             {
                 BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(8),
+                CornerRadius = new CornerRadius(10),
                 Padding = new Thickness(4, 4, 4, 2),
                 Margin = new Thickness(2, 0, 2, 0),
                 Cursor = Cursors.Hand,
@@ -258,18 +260,20 @@ namespace AmpUp.Controls
         {
             info.Container.SetResourceReference(Border.BackgroundProperty, "InputBgBrush");
             info.Container.SetResourceReference(Border.BorderBrushProperty, "InputBorderBrush");
-            info.CurveLine.Stroke = new SolidColorBrush(Color.FromRgb(0x8A, 0x8A, 0x8A));
-            info.Label.SetResourceReference(TextBlock.ForegroundProperty, "TextDimBrush");
+            info.CurveLine.SetResourceReference(Shape.StrokeProperty, "TextDimBrush");
+            info.Area.Visibility = Visibility.Collapsed;
+            info.Label.SetResourceReference(TextBlock.ForegroundProperty, "TextSecBrush");
             info.Label.FontWeight = FontWeights.Normal;
         }
 
         private void ApplyHoverVisual(CurveCard info)
         {
-            info.Container.SetResourceReference(Border.BackgroundProperty, "CardBgBrush");
+            info.Container.Background = new SolidColorBrush(ThemeManager.WithAlpha(_accentColor, 0x14));
             info.Container.BorderBrush = new SolidColorBrush(
                 Color.FromArgb(0x80, _accentColor.R, _accentColor.G, _accentColor.B));
-            info.CurveLine.Stroke = new SolidColorBrush(Color.FromRgb(0xBB, 0xBB, 0xBB));
-            info.Label.SetResourceReference(TextBlock.ForegroundProperty, "TextSecBrush");
+            info.CurveLine.SetResourceReference(Shape.StrokeProperty, "TextSecBrush");
+            info.Area.Visibility = Visibility.Collapsed;
+            info.Label.SetResourceReference(TextBlock.ForegroundProperty, "TextPrimaryBrush");
             info.Label.FontWeight = FontWeights.Normal;
         }
 
@@ -280,6 +284,8 @@ namespace AmpUp.Controls
             info.Container.BorderBrush = new SolidColorBrush(
                 Color.FromArgb(0xA0, _accentColor.R, _accentColor.G, _accentColor.B));
             info.CurveLine.Stroke = new SolidColorBrush(_accentColor);
+            info.Area.Fill = new SolidColorBrush(ThemeManager.WithAlpha(_accentColor, 0x33));
+            info.Area.Visibility = Visibility.Visible;
             info.Label.Foreground = new SolidColorBrush(_accentColor);
             info.Label.FontWeight = FontWeights.SemiBold;
         }

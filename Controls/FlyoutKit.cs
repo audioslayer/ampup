@@ -301,6 +301,9 @@ internal sealed class FlyoutKeys
         _rows[index].Row.BringIntoView();
     }
 
+    /// <summary>The row the arrow keys start from: the current choice.</summary>
+    public void StartAt(int index) => Index = index;
+
     private void Move(int by)
     {
         if (_rows.Count > 0) Set(Index < 0 ? by > 0 ? 0 : _rows.Count - 1 : Math.Clamp(Index + by, 0, _rows.Count - 1));
