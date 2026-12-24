@@ -35,11 +35,14 @@ public partial class RoomView
         void Section(string title, string count, FrameworkElement? action, FrameworkElement? content)
         {
             var head = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 2) };
-            head.Children.Add(UiKit.SectionHeader(title, count));
+            var header = UiKit.SectionHeader(title, count);
+            head.Children.Add(header);
             if (action != null)
             {
                 action.VerticalAlignment = VerticalAlignment.Center;
                 action.Margin = new Thickness(12, 6, 0, 4);
+                header.VerticalAlignment = VerticalAlignment.Center;
+                header.Margin = new Thickness(header.Margin.Left, 6, header.Margin.Right, 4);
                 head.Children.Add(action);
             }
             stack.Children.Add(head);
@@ -63,7 +66,7 @@ public partial class RoomView
         {
             var corsair = _stageLights.Where(l => l.Group == LightGroup.Corsair).ToList();
             bool ready = _corsairSync?.IsAvailable == true;
-            Section("Corsair iCUE", Count(corsair.Count, "device"), null, corsair.Count > 0 ? new FlowColumns { MaxColumnWidth = 1130, MaxColumns = 1, Margin = new Thickness(0, 0, 0, 6), Children = { BuildCorsairCard(corsair) } }
+            Section("Corsair iCUE", Count(corsair.Count, "device"), null, corsair.Count > 0 ? new FlowColumns { MaxColumnWidth = double.PositiveInfinity, MaxColumns = 1, Margin = new Thickness(0, 0, 0, 6), Children = { BuildCorsairCard(corsair) } }
                 : UiKit.EmptyState(MaterialIconKind.Keyboard, ready ? "No Corsair devices found" : "Waiting for iCUE",
                     ready ? "Check that iCUE sees them, then come back to this tab." : "Make sure iCUE is running, then come back to this tab."));
         }
@@ -175,11 +178,12 @@ public partial class RoomView
         {
             var product = AmbienceSync.GetProductName(dev.Sku);
             if (!string.IsNullOrWhiteSpace(product) && product != dev.Sku && product != name) details.Add(product);
-            details.Add(dev.Sku);
         }
-        details.Add(hasLan ? dev.Ip : "Cloud only");
         int segments = AmbienceSync.GetSegmentCount(dev);
         if (segments > 1) details.Add($"{segments} segments");
+        // Last, as a narrow card cuts it off; the status dot tells about the network
+        if (!string.IsNullOrWhiteSpace(dev.Sku)) details.Add(dev.Sku);
+        if (details.Count == 0) details.Add(hasLan ? dev.Ip : "Cloud only");
 
         var power = new CheckBox { IsChecked = dev.PoweredOn };
         async void SetPower(bool on)
@@ -191,7 +195,7 @@ public partial class RoomView
         power.Unchecked += (_, _) => SetPower(false);
         _goveePowerControls[dev] = power;
 
-        var dot = StatusDot(hasLan ? "Checking…" : "Controlled through the Govee cloud, so its status isn't checked");
+        var dot = StatusDot(hasLan ? $"Checking {dev.Ip}…" : "Controlled through the Govee cloud, so its status isn't checked");
         if (hasLan) _ = ProbeGoveeAsync(dev.Ip, dot);
         else dot.Fill = new SolidColorBrush(Color.FromRgb(0x42, 0xA5, 0xF5));
 
@@ -227,7 +231,7 @@ public partial class RoomView
             _deviceControls[dev.Ip] = (power, slider);
             body.Add(SliderLine("Brightness", slider, value));
         }
-        body.Add(SettingLine("Sync with AmpUp", "When off, room effects and Screen Sync leave this light alone.", UiKit.Switch(dev.SyncWithAmpUp, on =>
+        body.Add(SettingLine("Sync with Amp Up", "When off, room effects and Screen Sync leave this light alone.", UiKit.Switch(dev.SyncWithAmpUp, on =>
         {
             if (_loading || _config == null) return;
             dev.SyncWithAmpUp = on;
@@ -249,7 +253,7 @@ public partial class RoomView
         _ = dot.Dispatcher.BeginInvoke(() =>
         {
             dot.Fill = new SolidColorBrush(online ? OnlineColor : OfflineColor);
-            dot.ToolTip = online ? "Online" : "Not responding on your network";
+            dot.ToolTip = online ? $"Online at {ip}" : $"Not responding at {ip}";
         });
     }
 
@@ -315,7 +319,7 @@ public partial class RoomView
                 var leds = UiKit.MutedText(i < devices.Count ? $"{devices[i].LedCount} LEDs" : "");
                 leds.Margin = new Thickness(0);
                 leds.HorizontalAlignment = HorizontalAlignment.Center;
-                var cell = new StackPanel { Width = 108, Margin = new Thickness(0, 4, 0, 0) };
+                var cell = new StackPanel { Width = 138, Margin = new Thickness(0, 4, 0, 0) };
                 cell.Children.Add(lights[i].Picture);
                 cell.Children.Add(name);
                 cell.Children.Add(leds);
@@ -323,7 +327,12 @@ public partial class RoomView
             }
             body.Add(row);
         }
-        body.Add(SliderLine("Brightness", slider, value));
+        var brightness = SliderLine("Brightness", slider, value);
+        brightness.MaxWidth = 620;
+        var line = new Grid(); // MaxWidth centers a stretched row; keep it at the left
+        line.ColumnDefinitions.Add(new ColumnDefinition { MaxWidth = 620 });
+        line.Children.Add(brightness);
+        body.Add(line);
         return BuildLightCard(UiKit.IconTile(CorsairColor, MaterialIconKind.Keyboard), "Corsair iCUE", "Brightness is shared by all Corsair devices", null, body.ToArray());
     }
 
@@ -359,7 +368,7 @@ public partial class RoomView
                 QueueSave();
             }, out showMirror, wrap: true));
         tiles.Children.Add(BuildSwitchTile(MaterialIconKind.Pulse, MusicColor, "Pulse Knobs to Music",
-            "Knobs keep their own effects, like Fill, and pulse to the beat while Music Reactive or VU Fill is on", ambience.PulseTurnUpToMusic, on =>
+            "Knobs keep their effects and pulse with Music Reactive and VU Fill", ambience.PulseTurnUpToMusic, on =>
             {
                 if (_loading || _config == null) return;
                 _config.Ambience.PulseTurnUpToMusic = on;
@@ -503,7 +512,7 @@ public partial class RoomView
 
         return BuildLightCard(CardLead(picture, HaLightCardColor, MaterialIconKind.HomeAssistant), HaName(light), light.EntityId, controls,
             SliderLine("Brightness", slider, value),
-            SettingLine("Sync with AmpUp", "Room effects, Music Reactive and VU Fill drive this light. Home Assistant updates a few times per second, "
+            SettingLine("Sync with Amp Up", "Room effects, Music Reactive and VU Fill drive this light. Home Assistant updates a few times per second, "
                 + "so still colors and slow effects look best. Fast effects look smoother on Govee.", sync),
             SettingLine("Follow Screen Sync", "Home Assistant only updates a few times per second, so expect some lag behind the screen. Off by default.", screen),
             BuildWhiteBalance(light.WhiteBalanceR, light.WhiteBalanceG, light.WhiteBalanceB, v => light.WhiteBalanceR = v, v => light.WhiteBalanceG = v, v => light.WhiteBalanceB = v));

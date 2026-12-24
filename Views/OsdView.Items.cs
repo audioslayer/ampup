@@ -23,32 +23,32 @@ public partial class OsdView
     // Actions a Custom slice can run
     private static readonly SlotAction[] SlotActions =
     {
-        new("media_play_pause", "Play / Pause", "Media", "The app that's playing"),
-        new("media_next", "Next Track", "Media", "Skip forward"),
-        new("media_prev", "Previous Track", "Media", "Skip back"),
+        new("media_play_pause", "Play / pause", "Media", "The app that's playing"),
+        new("media_next", "Next track", "Media", "Skip forward"),
+        new("media_prev", "Previous track", "Media", "Skip back"),
         new("media_stop", "Stop", "Media", "Stop playing"),
-        new("volume_up", "Volume Up", "Media", "Windows volume"),
-        new("volume_down", "Volume Down", "Media", "Windows volume"),
-        new("mute_master", "Mute Master", "Mute", "All sound"),
-        new("mute_mic", "Mute Mic", "Mute", "The default mic"),
-        new("mute_active_window", "Mute Active Window", "Mute", "The app in front"),
-        new("mute_device", "Mute Output Device", "Mute", "One speaker or headset"),
-        new("mute_input_device", "Mute Input Device", "Mute", "One mic"),
-        new("select_output", "Use Output Device", "Devices", "Switch to a speaker"),
-        new("select_input", "Use Input Device", "Devices", "Switch to a mic"),
-        new("cycle_output", "Next Output Device", "Devices", "One further each time"),
-        new("cycle_input", "Next Input Device", "Devices", "One further each time"),
-        new("launch_exe", "Launch App", "Apps and system", "Open an app"),
+        new("volume_up", "Volume up", "Media", "Windows volume"),
+        new("volume_down", "Volume down", "Media", "Windows volume"),
+        new("mute_master", "Mute speakers", "Mute", "All sound"),
+        new("mute_mic", "Mute mic", "Mute", "The default mic"),
+        new("mute_active_window", "Mute active window", "Mute", "The app in front"),
+        new("mute_device", "Mute output device", "Mute", "One speaker or headset"),
+        new("mute_input_device", "Mute input device", "Mute", "One mic"),
+        new("select_output", "Use output device", "Devices", "Switch to a speaker"),
+        new("select_input", "Use input device", "Devices", "Switch to a mic"),
+        new("cycle_output", "Next output device", "Devices", "One further each time"),
+        new("cycle_input", "Next input device", "Devices", "One further each time"),
+        new("launch_exe", "Launch app", "Apps and system", "Open an app"),
         new("open_url", "Open URL", "Apps and system", "Open a web page"),
         new("macro", "Macro", "Apps and system", "Press keys"),
         new("screenshot", "Screenshot", "Apps and system", "Capture the screen"),
-        new("switch_profile", "Switch Profile", "Apps and system", "Go to a profile"),
-        new("cycle_brightness", "Cycle LED Brightness", "Apps and system", "Next brightness step"),
-        new("signalrgb_effect", "SignalRGB Effect", "Apps and system", "Start an effect"),
+        new("switch_profile", "Switch profile", "Apps and system", "Go to a profile"),
+        new("cycle_brightness", "Cycle LED brightness", "Apps and system", "Next brightness step"),
+        new("signalrgb_effect", "SignalRGB effect", "Apps and system", "Start an effect"),
         new("power_sleep", "Sleep", "Power", "Put the PC to sleep"),
         new("power_hibernate", "Hibernate", "Power", "Save and turn off"),
         new("power_lock", "Lock", "Power", "Lock Windows"),
-        new("power_logoff", "Sign Out", "Power", "Of Windows"),
+        new("power_logoff", "Sign out", "Power", "Of Windows"),
         new("power_off", "Shutdown", "Power", "Turn the PC off"),
         new("power_restart", "Restart", "Power", "Restart the PC"),
     };
@@ -431,7 +431,7 @@ public partial class OsdView
     /// <summary>Change a slot; a name the user didn't type follows what the slice does.</summary>
     private void ChangeSlot(CustomWheelSlot slot, Action change)
     {
-        bool auto = string.IsNullOrEmpty(slot.Label) || SlotActions.Any(a => a.Name == slot.Label) || slot.Label == AutoName(slot);
+        bool auto = string.IsNullOrEmpty(slot.Label) || slot.Label == "Mute Master" || SlotActions.Any(a => a.Name.Equals(slot.Label, StringComparison.OrdinalIgnoreCase)) || slot.Label == AutoName(slot);
         change();
         if (auto) slot.Label = AutoName(slot);
         WheelChanged();

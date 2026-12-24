@@ -675,17 +675,18 @@ public partial class LightsView : UserControl
     private void BuildCalibrationPanel(StackPanel host)
     {
         var calib = new StackPanel { Visibility = Visibility.Collapsed };
+        var cards = new FlowColumns { MinColumnWidth = 340, MaxColumnWidth = 620, MaxColumns = 3 };
+        calib.Children.Add(cards);
+        void AddCard(string title, string help, UIElement content)
+        {
+            var card = MakeSectionCardWithHelp(title, help, content);
+            card.Margin = new Thickness(0);
+            card.SetResourceReference(Border.BackgroundProperty, "CardInsetBrush");
+            cards.Children.Add(card);
+        }
 
         // ── TEST COLORS card ──
         var testContent = new StackPanel();
-        testContent.Children.Add(new TextBlock
-        {
-            Text = "Pick a test color to preview on the hardware while tuning gamma.",
-            Style = FindStyle("SecondaryText"),
-            Margin = new Thickness(0, 0, 0, 10),
-            TextWrapping = TextWrapping.Wrap,
-        });
-
         var testRow = new StackPanel { Orientation = Orientation.Horizontal };
         var testColors = new (byte R, byte G, byte B, string tip)[]
         {
@@ -727,27 +728,20 @@ public partial class LightsView : UserControl
         offSwatch.MouseLeftButtonDown += (_, _) => ClearCalibPreview();
         testRow.Children.Add(offSwatch);
         testContent.Children.Add(testRow);
-        calib.Children.Add(MakeSectionCard("Test colors", testContent));
+        AddCard("Test colors", "Shows one color on the real lights, so you can judge it while you change the gamma. The X goes back to your effects.", testContent);
 
         // ── MUTE DIM LEVEL card ──
         var muteContent = new StackPanel();
-        var muteValueRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 6) };
+        var muteRow = new DockPanel();
         _txtMuteBrightness = new TextBlock
         {
             Text = "15%",
             Style = FindStyle("SecondaryText"),
+            Width = 40, TextAlignment = TextAlignment.Right,
             VerticalAlignment = VerticalAlignment.Center,
         };
-        muteValueRow.Children.Add(_txtMuteBrightness);
-        muteContent.Children.Add(muteValueRow);
-
-        muteContent.Children.Add(new TextBlock
-        {
-            Text = "How bright the lights stay when muted, for effects that dim.",
-            Style = FindStyle("SecondaryText"),
-            Margin = new Thickness(0, 0, 0, 6),
-            TextWrapping = TextWrapping.Wrap,
-        });
+        DockPanel.SetDock(_txtMuteBrightness, Dock.Right);
+        muteRow.Children.Add(_txtMuteBrightness);
 
         _sldMuteBrightness = new Controls.StyledSlider
         {
@@ -764,8 +758,9 @@ public partial class LightsView : UserControl
             App.Rgb?.SetMuteBrightness((int)_sldMuteBrightness.Value);
             QueueSave();
         };
-        muteContent.Children.Add(_sldMuteBrightness);
-        calib.Children.Add(MakeSectionCard("Mute dim level", muteContent));
+        muteRow.Children.Add(_sldMuteBrightness);
+        muteContent.Children.Add(muteRow);
+        AddCard("Brightness when muted", "How bright the lights stay when muted, for effects that dim. 0% is off.", muteContent);
 
         // ── GAMMA card ──
         var gammaContent = new StackPanel();
@@ -830,7 +825,7 @@ public partial class LightsView : UserControl
 
         var resetBtn = new Wpf.Ui.Controls.Button
         {
-            Content = "Reset to Default (1.0)",
+            Content = "Reset gamma",
             Appearance = Wpf.Ui.Controls.ControlAppearance.Secondary,
             Margin = new Thickness(0, 8, 0, 0),
             ToolTip = "Reset all gamma channels to 1.0 (linear, no correction)",
@@ -842,7 +837,7 @@ public partial class LightsView : UserControl
             if (_sldGammaB != null) _sldGammaB.Value = 1.0;
         };
         gammaContent.Children.Add(resetBtn);
-        calib.Children.Add(MakeSectionCard("Gamma", gammaContent));
+        AddCard("Gamma", "Corrects a color that looks too strong or too weak on the lights. Higher makes it darker at low brightness; 1.0 changes nothing.", gammaContent);
 
         _calibrationPanel = calib;
         host.Children.Add(calib);

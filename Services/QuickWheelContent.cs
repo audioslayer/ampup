@@ -38,13 +38,13 @@ public sealed class QuickWheelContent
 
     public static readonly (string id, string label, string symbol, Color color)[] MediaControls =
     {
-        ("media_play_pause", "Play / Pause", "PlayPause", Color.FromRgb(0x00, 0xE6, 0x76)),
+        ("media_play_pause", "Play / pause", "PlayPause", Color.FromRgb(0x00, 0xE6, 0x76)),
         ("media_prev", "Previous", "SkipPrevious", Color.FromRgb(0x00, 0xBC, 0xD4)),
         ("media_next", "Next", "SkipNext", Color.FromRgb(0x00, 0xBC, 0xD4)),
-        ("mute_master", "Mute Master", "VolumeOff", Color.FromRgb(0xFF, 0x44, 0x44)),
-        ("mute_mic", "Mute Mic", "MicrophoneOff", Color.FromRgb(0xFF, 0xB8, 0x00)),
-        ("volume_up", "Volume Up", "VolumeHigh", Color.FromRgb(0x42, 0xA5, 0xF5)),
-        ("volume_down", "Volume Down", "VolumeLow", Color.FromRgb(0x42, 0xA5, 0xF5)),
+        ("mute_master", "Mute speakers", "VolumeOff", Color.FromRgb(0xFF, 0x44, 0x44)),
+        ("mute_mic", "Mute mic", "MicrophoneOff", Color.FromRgb(0xFF, 0xB8, 0x00)),
+        ("volume_up", "Volume up", "VolumeHigh", Color.FromRgb(0x42, 0xA5, 0xF5)),
+        ("volume_down", "Volume down", "VolumeLow", Color.FromRgb(0x42, 0xA5, 0xF5)),
         ("media_stop", "Stop", "Stop", Color.FromRgb(0x9E, 0x9E, 0x9E)),
     };
 

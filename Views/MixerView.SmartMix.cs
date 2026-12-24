@@ -106,7 +106,8 @@ public partial class MixerView
             0, 3000, 10, 500, v => $"{(int)v} ms", out _duckFadeInSlider));
         ShowDucking();
         return SmartCard(UiKit.Card(SmartDuckColor, MaterialIconKind.AccountVoice, "Voice ducking",
-            "Lower other apps while a voice or call app is playing", sw, _duckBody));
+            "Lower other apps while a voice or call app is playing", sw, _duckBody,
+            "The other apps come back to their own volume when the voice app goes quiet."));
     }
 
     private Border BuildAutoSwitchCard()

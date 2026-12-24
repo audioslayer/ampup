@@ -56,7 +56,7 @@ public partial class ButtonsView
         (DisplayKeyType.DynamicState, Material.Icons.MaterialIconKind.ToggleSwitchOutline, "Dynamic", "Lit while it's on"),
         (DisplayKeyType.Solid, Material.Icons.MaterialIconKind.SquareRounded, "Solid", "Flat color"),
         (DisplayKeyType.SpotifyNowPlaying, Material.Icons.MaterialIconKind.Spotify, "Spotify", "Now playing"),
-        (DisplayKeyType.HardwareMonitor, Material.Icons.MaterialIconKind.Gauge, "Hardware", "CPU, GPU, temps"),
+        (DisplayKeyType.HardwareMonitor, Material.Icons.MaterialIconKind.Gauge, "Hardware", "PC stats"),
     };
 
     // Inline-editable header that mirrors the Mixer tab's channel label:

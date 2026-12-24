@@ -73,7 +73,7 @@ public class ActionPicker : System.Windows.Controls.Border
         // System
         ["macro"]                   = (MaterialIconKind.KeyboardOutline, "Send keystroke / hotkey", "Press any key or combo, incl. F13–F24 (great for Discord keybinds)"),
         ["macro_hold"]              = (MaterialIconKind.KeyboardVariant, "Hold key while pressed", "Keep a key down while the button is held (push-to-talk)"),
-        ["switch_profile"]          = (MaterialIconKind.AccountSwitch, "Switch profile", "Load a different AmpUp profile"),
+        ["switch_profile"]          = (MaterialIconKind.AccountSwitch, "Switch profile", "Load a different Amp Up profile"),
         ["cycle_profile"]           = (MaterialIconKind.AccountMultiple, "Next profile", "Cycle through your chosen profiles"),
         ["cycle_brightness"]        = (MaterialIconKind.Brightness6, "LED brightness", "Step through the knob LED brightness levels"),
         ["quick_wheel"]             = (MaterialIconKind.ChartDonut, "Quick wheel", "Hold to open the radial picker"),

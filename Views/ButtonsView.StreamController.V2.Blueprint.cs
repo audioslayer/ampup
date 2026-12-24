@@ -715,11 +715,21 @@ public partial class ButtonsView
         else callout.Detail.SetResourceReference(TextBlock.ForegroundProperty, "TextSecBrush");
     }
 
-    private static void UpdateBlueprintCalloutLevel(V2Callout callout)
+    /// <summary>Real volume of what an N3 knob controls, 0 to 1, the same as on the Mixer.</summary>
+    public Func<KnobConfig, float>? N3Level { get; set; }
+
+    /// <summary>What a knob of the drawing shows, 0 to 1.</summary>
+    private double BlueprintLevel(int encoder)
+    {
+        double level = GetEffectiveEditorEncoderBinding(encoder) is { } knob && N3Level != null ? N3Level(knob)
+            : encoder < App.StreamControllerKnobPositions.Length ? App.StreamControllerKnobPositions[encoder] : 0;
+        return Math.Clamp(level, 0, 1);
+    }
+
+    private void UpdateBlueprintCalloutLevel(V2Callout callout)
     {
         if (callout.Ctl is not { EncoderIdx: >= 0 } ctl) return;
-        var positions = App.StreamControllerKnobPositions;
-        string level = ctl.ShowsLevel && ctl.EncoderIdx < positions.Length ? $"Now at {Math.Round(Math.Clamp(positions[ctl.EncoderIdx], 0f, 1f) * 100)}%" : "";
+        string level = ctl.ShowsLevel ? $"Now at {Math.Round(BlueprintLevel(ctl.EncoderIdx) * 100)}%" : "";
         string text = level.Length > 0 && callout.Extra.Length > 0 ? $"{level}\n{callout.Extra}" : level + callout.Extra;
         if (text.Length == 0) text = ctl.ShowsLevel ? "" : "Turn or press";
         if (callout.Detail.Text != text) callout.Detail.Text = text;
@@ -780,12 +790,11 @@ public partial class ButtonsView
         foreach (var callout in _v2Callouts) UpdateBlueprintCalloutLevel(callout);
     }
 
-    /// <summary>Arc + pointer follow the encoder's live position (0-1).</summary>
-    private static void UpdateBlueprintLevel(V2HwControl ctl)
+    /// <summary>Arc + pointer follow the live level (0-1).</summary>
+    private void UpdateBlueprintLevel(V2HwControl ctl)
     {
         if (ctl.ValueArc == null || ctl.EncoderIdx < 0) return;
-        var positions = App.StreamControllerKnobPositions;
-        double v = ctl.EncoderIdx < positions.Length ? Math.Clamp(positions[ctl.EncoderIdx], 0f, 1f) : 0;
+        double v = BlueprintLevel(ctl.EncoderIdx);
         if (Math.Abs(v - ctl.LastLevel) < 0.002) return;
         ctl.LastLevel = v;
         double t = ctl.ValueArc.StrokeThickness;

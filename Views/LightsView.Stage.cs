@@ -152,9 +152,6 @@ public partial class LightsView
         body.Children.Add(_calibrationHost);
         foreach (FrameworkElement part in body.Children)
             if (part != _calibrationHost) part.LayoutTransform = _tileScale;
-        _calibrationHost.MaxWidth = 860;
-        _calibrationHost.HorizontalAlignment = HorizontalAlignment.Left;
-        _calibrationHost.SetBinding(WidthProperty, new System.Windows.Data.Binding(nameof(ActualWidth)) { Source = body });
         _galleryScroll = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false, Content = body, Margin = new Thickness(0, 0, 4, 4) };
 
         var layout = new Grid();

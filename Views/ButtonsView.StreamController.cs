@@ -3829,6 +3829,7 @@ public partial class ButtonsView
         if (picture)
         {
             var original = StreamControllerIconPickerDialog.BuildOriginalSwatch(currentHex.Length == 0);
+            original.Margin = new Thickness(0, 0, 6, 6); // like the swatches after it
             original.MouseLeftButtonDown += (_, _) =>
             {
                 SetColor("");

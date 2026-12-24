@@ -94,7 +94,7 @@ public partial class MainWindow : FluentWindow
             NavigateTo(_mixerView, NavMixer);
             _mixerView.ShowN3Knob(knob);
         };
-        _settingsView.N3Level = _bindingsView.N3Level = knob => _mixerView.N3Level(knob).Volume;
+        _settingsView.N3Level = _bindingsView.N3Level = _buttonsView.N3Level = knob => _mixerView.N3Level(knob).Volume;
         _mixerView.OnDeviceTab = _buttonsView.OnDeviceTab = SwitchDevice;
         _bindingsView.OnDuplicateProfile = profileName =>
         {

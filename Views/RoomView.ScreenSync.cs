@@ -279,7 +279,7 @@ public partial class RoomView
                 + "Off: always use the whole screen.\n"
                 + "Auto: crop only while a browser or video player is fullscreen on this monitor, like fullscreen YouTube on an ultrawide. "
                 + "Games and the desktop use the whole screen.\n"
-                + "Always: always crop, using the lines on the picture of the screen (or the bars found by AmpUp).",
+                + "Always: always crop, using the lines on the picture of the screen (or the bars found by Amp Up).",
                 _cropPicker = Choice(new[] { "Off", "Auto", "Always" }, (int)cfg.EffectiveCropMode, i => SetCropMode((ScreenSyncCropMode)i))));
         capture.Margin = new Thickness(0, 0, 0, 8);
         panel.Children.Add(capture);
@@ -344,13 +344,13 @@ public partial class RoomView
     private void BuildScreenLights(StackPanel stack)
     {
         var lights = _config!.Ambience.GoveeDevices.Where(d => !string.IsNullOrWhiteSpace(d.Ip)).ToList();
-        var head = UiKit.SectionHeader("Lights", lights.Count == 0 ? "" : lights.Count == 1 ? "1 light" : $"{lights.Count} lights");
+        var head = UiKit.SectionHeader("Lights", lights.Count == 0 ? "" : $"{lights.Count}");
         head.Margin = new Thickness(head.Margin.Left, 12, 0, head.Margin.Bottom);
         stack.Children.Add(head);
         if (lights.Count == 0)
         {
             stack.Children.Add(UiKit.EmptyState(MaterialIconKind.LightbulbGroupOutline, "No Govee lights on your network yet",
-                "Lights that AmpUp reaches over your network show up here, so you can pick the part of the screen each one follows."));
+                "Lights that Amp Up reaches over your network show up here, so you can pick the part of the screen each one follows."));
             return;
         }
         var cards = new FlowColumns { MinColumnWidth = 380, MaxColumnWidth = 620 };

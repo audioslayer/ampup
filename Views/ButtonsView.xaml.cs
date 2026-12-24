@@ -1179,7 +1179,7 @@ public partial class ButtonsView : UserControl
             case "signalrgb_restore":
                 label.Text = "Fallback effect";
                 SetPlaceholderText("Optional fallback effect");
-                if (box != null) box.ToolTip = "Optional fallback effect to apply when AmpUp has not applied a previous SignalRGB effect yet.";
+                if (box != null) box.ToolTip = "Optional fallback effect to apply when Amp Up has not applied a previous SignalRGB effect yet.";
                 browseBtn.Visibility = Visibility.Collapsed;
                 pickBtn.Visibility = Visibility.Collapsed;
                 break;
@@ -1322,7 +1322,7 @@ public partial class ButtonsView : UserControl
         { "select_input",       "Switch to a specific input device" },
         { "macro",              "Send a keystroke or shortcut (e.g. ctrl+shift+m, f13)" },
         { "macro_hold",         "Hold a key down while the button is held (push-to-talk)" },
-        { "switch_profile",     "Load a different AmpUp profile" },
+        { "switch_profile",     "Load a different Amp Up profile" },
         { "cycle_profile",      "Cycle through selected profiles" },
         { "cycle_brightness",   "Step through LED brightness levels" },
         { "quick_wheel",        "Hold to open radial profile picker" },
@@ -1389,7 +1389,7 @@ public partial class ButtonsView : UserControl
         { "signalrgb_effect",   "Switch to a SignalRGB lighting effect using the free signalrgb:// URL handler" },
         { "signalrgb_effect_cycle", "Cycle through SignalRGB effects listed on this button" },
         { "signalrgb_blackout", "Apply SignalRGB Solid Color black using the free signalrgb:// URL handler" },
-        { "signalrgb_restore",  "Restore the last SignalRGB effect AmpUp applied, or the configured fallback effect" },
+        { "signalrgb_restore",  "Restore the last SignalRGB effect Amp Up applied, or the configured fallback effect" },
         { "sc_page_next",       "Navigate to the next N3 page" },
         { "sc_page_prev",       "Navigate to the previous N3 page" },
         { "sc_page_home",       "Jump back to page 1 (home page)" },

@@ -1906,13 +1906,13 @@ public partial class RoomView : UserControl
 
             var ampUpSync = new CheckBox
             {
-                Content = "AmpUp Sync",
+                Content = "Amp Up Sync",
                 FontSize = 12,
                 IsChecked = devConfig.SyncWithAmpUp,
                 Foreground = FindBrush("TextPrimaryBrush"),
                 VerticalAlignment = VerticalAlignment.Center,
                 Margin = new Thickness(0, 0, 12, 0),
-                ToolTip = "When off, AmpUp won't push room effects or DreamView/screen sync to this device.",
+                ToolTip = "When off, Amp Up won't push room effects or DreamView/screen sync to this device.",
             };
             ampUpSync.Checked += (_, _) =>
             {
@@ -2427,7 +2427,7 @@ public partial class RoomView : UserControl
             FontSize = 12,
             VerticalAlignment = VerticalAlignment.Center,
             Margin = new Thickness(0, 0, 12, 0),
-            ToolTip = "When off, AmpUp won't push room effects or screen sync to this device.",
+            ToolTip = "When off, Amp Up won't push room effects or screen sync to this device.",
         };
         ampUpSyncCheck.Checked += (_, _) =>
         {
@@ -2859,7 +2859,7 @@ public partial class RoomView : UserControl
 
         var modes = new (string label, string mode, string desc)[]
         {
-            ("Sync to AmpUp", "vu_reactive", "Mirror AmpUp knob LED effects"),
+            ("Sync to Amp Up", "vu_reactive", "Mirror Amp Up knob LED effects"),
             ("Static Color", "static", "Set a single color for all LEDs"),
             ("Off", "off", "No colors sent to Corsair"),
         };

@@ -658,7 +658,7 @@ public partial class ButtonsView
             "system" => "System Sounds",
             "any" => "Automatic App",
             "room_lights" => "Room Brightness",
-            "led_brightness" => "AmpUp LED Brightness",
+            "led_brightness" => "LED brightness",
             "monitor" => "Monitor Brightness",
             "discord" => "Discord",
             "discord_input_volume" => "Discord Input Volume",

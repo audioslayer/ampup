@@ -19,6 +19,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - N3 editor: double-click a key that opens a Space to go into that Space. Double-click the Back key, or a key set to open Home, to return.
 
 ### Changed
+- Lights > Calibration fits on one row, with the explanations behind "?".
+- N3 Buttons page: the knobs show the real volume, the same as on the Mixer.
+- Action names on Quick Wheels and in the overlay are written like the rest of the app, such as "Mute speakers".
 - **N3 Buttons page redesigned.** Your N3 sits in the middle, lit in the color of the Space you're in, and every key, button and knob has a label that says what it does. Click any key, button or knob and its settings slide in from the right. Click an empty spot or press Esc to put them away. The bar's **Icon and text** button shows a key's look, and the button next to it changes the action's own detail, like **Change app** or **Change keys**.
   - **All actions** opens the full list as icon tiles, sorted into categories. Or type what you want in the bar at the bottom, like "mute discord", and press Enter. Knobs get their own list of things to control.
   - **Map** shows all your Spaces at once with colored wires from each key, button and knob press to the Space it opens. A Space nothing opens is marked "No way in".
