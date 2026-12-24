@@ -44,7 +44,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - **N3 Mixer redesigned** the same way: your N3 with its live knobs and Home keys, and a card wired to each knob. Click one for its name, apps, sensitivity and volume range.
   - Click a key or round button to open its settings on the Buttons page. Round buttons show the icon of what they do.
 - **What a knob controls is picked from tiles** below the device in Mixer, like the effects on Lights, with categories and search. Click a knob to open them, then a tile; they stay out of the way until then. Speakers, monitors and smart lights open their own list in the same place.
-  - **App group** opens a list of your apps to tick: playing now, open and not running, or type a name. AmpUp makes and names the group for you, and saved groups are one click away. A knob on a single app keeps it as the first one.
+  - **App group** opens a list of your apps to tick: playing now, open and not running, or type a name. Amp Up makes and names the group for you, and saved groups are one click away. A knob on a single app keeps it as the first one.
 - **Overview** redesigned: both controllers drawn as they are on your desk, with what every knob, button and key does next to them. Point at one to light up the other, click to edit it. The N3 shows its real keys and knobs instead of a photo and counters. Profiles are tiles at the top; preview, duplicate and move are in their "…" menu.
 - **Room redesigned.** Your lights are drawn at the top, playing the effect live. Hover an effect to preview it there, and click to play it. On Devices, every light has its own card with live colors, power, brightness and sync. Screen Sync shows your monitor in its real shape, and you pick the part each light follows from small screen pictures.
 - **Settings redesigned.** Devices shows your Turn Up and N3 as they look now, with your own lights and keys. Themes and accent colors show a preview before you pick them, and profiles show their light colors. Every integration has the same layout, with its status and what you can do with it.
@@ -55,7 +55,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - **Dialogs and setup guides** share one look. Esc closes them and Enter does the main thing. Setup guides show all their steps at a glance and tell you what's wrong when something is missing. The icon picker, Home Assistant light picker and Turn Up import use tiles.
 - Lists, menus and sliders look and work the same across the app, with search and arrow keys, and short lists no longer open in a big empty box.
 - **Pick an app** window redesigned: icon tiles with proper names, everything in your Start menu instead of a short fixed list, Browse for any other app, and no Windows background processes.
-- **Turn Up / N3 tabs** at the top of Mixer and Buttons when you use both controllers. AmpUp remembers which one you were on, and Overview shows both. This replaces "Show in Mixer, Buttons & Lights" in Settings.
+- **Turn Up / N3 tabs** at the top of Mixer and Buttons when you use both controllers. Amp Up remembers which one you were on, and Overview shows both. This replaces "Show in Mixer, Buttons & Lights" in Settings.
 - Every page is drawn a little smaller, so more fits on screen.
 - Page titles line up on every page, and Settings and On-Screen Display use the full width.
 - Long drop-down lists fill instantly. Home Assistant lists with many devices could freeze the page for several seconds.
@@ -73,9 +73,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   - Effects have full names (Position Blend instead of PosBlend), and one that needs an app or device says so in orange and opens the panel to choose it.
 
 ### Fixed
+- Govee: Amp Up now hears the lights' own status answers. Working lights could be marked "Not responding", and turning one on or off in another app was only noticed through the cloud.
 - N3 Dynamic keys: the icon for "while on" can now also be an online icon or one from the icon packs. Those were ignored before.
 - N3 Dynamic keys no longer dim when their action has nothing to follow, and Dynamic is greyed out for actions that can't be on or off. Turning Dynamic on always starts as lit while on.
-- Room: Music Reactive and VU Fill stay on after restarting AmpUp.
+- Room: Music Reactive and VU Fill stay on after restarting Amp Up.
 - Buttons: a button kept showing its knob's old name after the knob was renamed in Mixer.
 - Room no longer counts Govee groups and removed lights as lights.
 - A new overlay could disappear right away when the one before it was fading out.
@@ -88,7 +89,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Settings moved from another PC or Windows user: icons and apps saved with the old user folder are found in yours, so keys aren't blank and apps open.
 - Lights: after a restart, the next change on the Lights page no longer replaces your Global palette with the default one.
 - Lights: the idle effect for Audio + Blend in Global always showed the default instead of the one you picked.
-- iCUE: changing a fan type or count in iCUE is picked up within a few seconds. Before, the new lights stayed dark until AmpUp was restarted.
+- iCUE: changing a fan type or count in iCUE is picked up within a few seconds. Before, the new lights stayed dark until Amp Up was restarted.
 - N3 hardware keys: the Layout choices are no longer cut off in the editor.
 - Effect picker: the selected effect stays highlighted on the Favorites tab; before, the highlight vanished when the mouse left the tile.
 - N3: the device drawing had the large knob and the bottom-left knob swapped. Existing knob assignments still work the same; they now show on the right knob (#34).

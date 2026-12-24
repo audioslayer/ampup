@@ -62,7 +62,7 @@ Updates can be started from the version label, **Settings → Check for Updates*
 | Device | Status | Support |
 | --- | --- | --- |
 | **Original Turn Up USB mixer** | Stable / primary | 5 knobs, 5 buttons, 15 RGB LEDs, native CH343 serial protocol, profiles, app groups, actions, and lighting |
-| **TreasLin / VSDinside N3** | Beta | 6 LCD keys, 3 side buttons, 3 rotary encoders with press, native HID, pages, Spaces, dynamic displays, and sleep/wake |
+| **TreasLin / VSDinside N3** and **N3E** | Beta | 6 LCD keys, 3 side buttons, 3 rotary encoders with press, native HID, pages, Spaces, dynamic displays, and sleep/wake |
 
 Amp Up supports **Turn Up only**, **Stream Controller only**, and **Both** hardware modes. The N3 driver is built in; VSD Craft, OpenDeck, and other helper applications are not required for normal use.
 
@@ -73,25 +73,27 @@ The experimental macOS port has been discontinued. Current releases support **64
 ### A modern interface
 
 - A slim sidebar that expands on hover, with sections for Hardware, Lighting, and App and the profile switcher at the top.
-- A clean, calm layout: one soft card per section with no heavy outlines, boxes-inside-boxes, or colored stripes, quiet grey section headings, readable 12px labels, and scrollbars that sit on the window's right edge.
-- **Overview** page with the active profile as the page heading, live device status pills, large device photos, and a card for every profile with compact knob, button, and key chips. Click a chip to jump straight to it.
-- **Settings** redesigned in four tabs: **Devices** (big hardware-mode cards and device cards with product photos), **General**, **Profiles**, and **Integrations**.
+- Your controllers are drawn on the page with their real lights, keys, and knob positions. Click a knob, button, or key to change it; its settings slide in and close again with a click on an empty spot.
+- Jump between pages from the drawing: a button on the Mixer opens its action, a knob on Buttons opens its volume settings.
+- **Overview** shows both controllers with what every knob, button, and key does next to them, and your profiles as tiles.
+- **Settings** has four tabs: **Devices**, **General**, **Profiles**, and **Integrations**. Themes and accent colors show a preview before you pick them.
 - **Integrations hub:** one sidebar lists Govee, Corsair iCUE, SignalRGB, Home Assistant, OBS Studio, VoiceMeeter, Discord, and Spotify with their logos and a Connected / On / Off status. Pick a service to see its settings, and use its **Setup guide** for a step-by-step walkthrough.
-- **Groups** page with every member of a group shown as chips (real app icons included) and "used by" pills that show which knobs share each group.
-- Compact page headers, and the same cards, switches, sliders, dropdowns, and text boxes on every page.
+- **Groups** page to tick apps and devices from icon tiles, and see which knobs and buttons use each group.
+- The same cards, switches, sliders, lists, and dialogs on every page, sized to fit your window.
 - Searchable pickers with sections, friendly names, short descriptions, and real app icons.
 - Small **?** help tips explain each feature on hover instead of filling pages with text.
-- Twelve card themes plus a custom accent color.
+- 22 themes plus a custom accent color.
 
 ### Windows audio and mixer control
 
 - Control master output, microphone input, individual apps, app groups, active-window audio, and specific input/output devices.
-- Give each knob or N3 encoder its own card. Pick its target, then set curve, volume range, and sensitivity in the same card.
+- Pick what a knob or N3 encoder controls from searchable icon tiles, then set its curve, volume range, and sensitivity.
 - Name app groups and share them between knobs and N3 encoders. An edit from any control updates the group everywhere it's used, and the **Groups** page lists every app group alongside your device groups.
 - Match traditional desktop apps, games, browsers, UWP apps, and sessions whose display name differs from their process name.
 - Move every audio session an app opens with one knob—apps such as Apple Music and Discord can show several sliders in the Windows volume mixer.
 - Apply linear, logarithmic, or exponential response curves with custom minimum and maximum volume ranges. Range and curve work on every target, including monitor brightness, LED and room-light brightness, Govee, Home Assistant, VoiceMeeter, and fans.
-- Use live VU meters, peak activity, mute state, and a unified tray mixer without opening the main window.
+- Use live VU meters, peak activity, mute state, and a tray mixer without opening the main window.
+- Click the volume overlay to open every app's volume right there. It can also replace the Windows popup for your keyboard's volume keys.
 - Detect newly connected, removed, or changed Windows audio devices while Amp Up remains open—including Bluetooth endpoints.
 - Cycle all eligible devices or a user-selected subset, with unavailable selections retained until the device returns.
 
@@ -115,9 +117,9 @@ Hold a button, turn a knob, let go to pick. A Quick Wheel puts the things you sw
 - **Your own icons:** give any item a Material icon, an icon from a built-in or online pack, or your own image. "Open app" slots show the app's real icon automatically.
 - **Custom actions:** switch, cycle, or mute a specific output or input device, launch apps, open URLs, send macros, switch profiles, take screenshots, control media and volume, and more. Slots named after a device or app label themselves.
 - **Restyle the wheel:** start from a preset (Classic, Neon, Minimal, Glass, Compact, Bold), then adjust size, background transparency, color, ring thickness, spacing, glow, highlight style, center details, and the open animation (fade, pop, or spin).
-- **Live previews:** every wheel card shows a mini wheel that updates as you edit; click it to see the wheel full size.
+- **Live preview:** click a slice on the wheel to change it, and see the wheel update as you edit.
 
-The **OSD** page also controls the volume, profile, and device pop-ups: turn each one on or off, set how long it stays, hide it over fullscreen apps, and pick its monitor. To place it, click a spot on the live mini monitor.
+The **OSD** page also controls the volume, profile, and device pop-ups: turn each one on or off, set how long it stays, hide it over fullscreen apps, and pick its monitor. To place it, click a spot on the drawing of your screen.
 
 ### OBS Studio
 
@@ -148,12 +150,14 @@ To connect, open **Tools → WebSocket Server Settings** in OBS, tick **Enable W
 
 ### N3 stream controller
 
-- Edit the device on a blueprint drawing of the real N3, showing live previews of every key, button, and knob.
-- Design six LCD keys with titles, icons, custom images, colors, glow, text placement, and display modes. A live mirror shows the key next to a mini map of the page.
+- Edit the device on a drawing of the real N3, with live keys and a label on everything that says what it does. **Map** shows all your Spaces and how you get to them.
+- Pick actions from icon tiles, or type what you want, like "mute discord".
+- Search about 300 free online icon sets, and give any icon any color.
+- Design six LCD keys with titles, icons, custom images, colors, glow, text placement, and display modes.
 - Organize actions into pages and Spaces, with Home navigation and automatic Back keys.
 - Configure side buttons and encoder presses with tap, double-press, and hold gestures.
 - Use encoder rotation for volume-style targets, page navigation, or Space navigation.
-- Display clocks, dynamic mute/streaming/playback states, Spotify now-playing art, and hardware metrics.
+- Display clocks, Spotify now-playing art, hardware metrics, and **Dynamic** keys that light up while something is on: an open app, a mute, a stream, the active device, profile, or OBS scene.
 - Render CPU, GPU, RAM, VRAM, temperature, usage, and fan gauges with configurable limits and colors.
 - Use smooth scrolling titles, animated displays, native sleep/wake, and automatic reconnect behavior.
 
@@ -165,7 +169,8 @@ To connect, open **Tools → WebSocket Server Settings** in OBS, tick **Enable W
 - Screen Sync uses GPU capture (DXGI Desktop Duplication) with HDR tone-mapping. It samples the screen edges, picks dominant colors, and adjusts brightness to the scene.
 - Screen Sync **Crop bars: Auto** leaves video bars out of the colors only while a browser or video player is fullscreen, so fullscreen YouTube on an ultrawide looks right while games and the desktop use the whole screen.
 - Set white balance per device and map light segments to screen edges, for example a rope light bent around a frame.
-- Place devices on a room layout and map screen regions spatially.
+- See your lights drawn on the page playing the effect live, and hover an effect to preview it before you pick it.
+- Let the knob lights pulse to the music while they keep their own effects.
 - Control brightness, palettes, direction, temperature, device groups, and per-device participation.
 - Dim the whole room from a Turn Up knob or N3 encoder with the **Room Lights** target; turning it to 0 switches the lights off.
 - Support Govee LAN control, cloud-only devices, and compatible RGBIC segment effects.

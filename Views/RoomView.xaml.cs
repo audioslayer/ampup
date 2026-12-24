@@ -4804,6 +4804,11 @@ public partial class RoomView : UserControl
     /// </summary>
     private async Task RefreshGoveeDeviceStatesAsync(bool allowHidden = false)
     {
+        if (!Dispatcher.CheckAccess())
+        {
+            await Dispatcher.InvokeAsync(() => RefreshGoveeDeviceStatesAsync(allowHidden)).Task.Unwrap();
+            return;
+        }
         if (_goveeStateRefreshInProgress)
         {
             _goveeStateRefreshPending = true;

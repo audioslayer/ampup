@@ -214,6 +214,7 @@ public class AmbienceSync : IDisposable
     {
         var results = new List<GoveeDeviceConfig>();
 
+        await _replyPort.WaitAsync(ct).ConfigureAwait(false);
         try
         {
             // Use a single UDP client bound to port 4002 for both send and receive.
@@ -286,6 +287,7 @@ public class AmbienceSync : IDisposable
                     if (result.Data == null || result.Ep == null) break;
 
                     string json = Encoding.UTF8.GetString(result.Data);
+                    if (json.Contains("\"devStatus\"")) continue; // a late answer to a status request
                     string ip = result.Ep.Address.ToString();
                     var (name, sku, deviceMac) = ParseScanResponse(json, ip);
 
@@ -313,6 +315,7 @@ public class AmbienceSync : IDisposable
         {
             Logger.Log($"Govee scan setup failed: {ex.Message}");
         }
+        finally { _replyPort.Release(); }
 
         Logger.Log($"Govee scan: found {results.Count} device(s)");
         return results;
@@ -1281,6 +1284,116 @@ public class AmbienceSync : IDisposable
         }
     }
 
+    // Govee lights send every answer to port 4002, whatever port asked. One listener at a time
+    // may use it: the scan, or the status listener below, which all status requests share.
+    private const int LanReplyPort = 4002;
+    private const int StatusTimeoutMs = 2000, StatusRetryMs = 500;
+    private static readonly SemaphoreSlim _replyPort = new(1, 1);
+    private static readonly Dictionary<string, TaskCompletionSource<string?>> _statusWaiting = new(); // by IP; also the lock
+    private static bool _statusListening;
+
+    /// <summary>The light's raw devStatus answer, or null when it stays silent.</summary>
+    private static Task<string?> QueryStatusAsync(string ip)
+    {
+        lock (_statusWaiting)
+        {
+            if (!_statusWaiting.TryGetValue(ip, out var waiting))
+                _statusWaiting[ip] = waiting = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            if (!_statusListening)
+            {
+                _statusListening = true;
+                _ = Task.Run(ListenForStatusAsync);
+            }
+            return waiting.Task;
+        }
+    }
+
+    /// <summary>Asks the waiting lights, repeating it as UDP can get lost, until each answered or timed out.</summary>
+    private static async Task ListenForStatusAsync()
+    {
+        await _replyPort.WaitAsync().ConfigureAwait(false);
+        try
+        {
+            using var udp = new UdpClient(AddressFamily.InterNetwork);
+            try
+            {
+                udp.Client.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.ReuseAddress, true);
+                udp.Client.Bind(new IPEndPoint(IPAddress.Any, LanReplyPort));
+            }
+            catch (SocketException)
+            {
+                udp.Client.Bind(new IPEndPoint(IPAddress.Any, 0)); // another app holds the port
+            }
+
+            byte[] request = Encoding.UTF8.GetBytes("{\"msg\":{\"cmd\":\"devStatus\",\"data\":{}}}");
+            var asked = new Dictionary<string, (long Since, long Last)>();
+            Task<UdpReceiveResult>? receiving = null;
+            while (true)
+            {
+                var due = new List<string>();
+                lock (_statusWaiting)
+                {
+                    long now = Environment.TickCount64;
+                    foreach (var (ip, waiting) in _statusWaiting.ToArray())
+                    {
+                        if (!asked.TryGetValue(ip, out var times)) times = (now, now - StatusRetryMs);
+                        if (now - times.Since >= StatusTimeoutMs)
+                        {
+                            _statusWaiting.Remove(ip);
+                            asked.Remove(ip);
+                            waiting.TrySetResult(null);
+                            continue;
+                        }
+                        if (now - times.Last >= StatusRetryMs)
+                        {
+                            times.Last = now;
+                            due.Add(ip);
+                        }
+                        asked[ip] = times;
+                    }
+                    if (_statusWaiting.Count == 0)
+                    {
+                        _statusListening = false;
+                        _ = receiving?.ContinueWith(t => t.Exception, TaskContinuationOptions.OnlyOnFaulted); // closing the socket ends it
+                        return;
+                    }
+                }
+                foreach (string ip in due)
+                {
+                    try { await udp.SendAsync(request, request.Length, ip, LanControlPort).ConfigureAwait(false); }
+                    catch { } // unreachable right now; asked again until it times out
+                }
+
+                receiving ??= udp.ReceiveAsync();
+                if (await Task.WhenAny(receiving, Task.Delay(100)).ConfigureAwait(false) != receiving) continue;
+                try
+                {
+                    var answer = await receiving.ConfigureAwait(false);
+                    string json = Encoding.UTF8.GetString(answer.Buffer), from = answer.RemoteEndPoint.Address.ToString();
+                    if (json.Contains("\"devStatus\""))
+                        lock (_statusWaiting)
+                        {
+                            asked.Remove(from);
+                            if (_statusWaiting.Remove(from, out var waiting)) waiting.TrySetResult(json);
+                        }
+                }
+                catch (SocketException) { await Task.Delay(20).ConfigureAwait(false); } // "port unreachable" from a light that's off
+                receiving = null;
+            }
+        }
+        catch (Exception ex)
+        {
+            Logger.Log($"Govee status listener failed: {ex.Message}");
+            lock (_statusWaiting)
+            {
+                foreach (var waiting in _statusWaiting.Values) waiting.TrySetResult(null);
+                _statusWaiting.Clear();
+                _statusListening = false;
+            }
+        }
+        finally { _replyPort.Release(); }
+    }
+
     /// <summary>
     /// Query device status via LAN UDP. Returns (onOff, brightness, r, g, b, colorTempK) or null on timeout.
     /// </summary>
@@ -1289,24 +1402,7 @@ public class AmbienceSync : IDisposable
         if (string.IsNullOrWhiteSpace(ip)) return null;
         try
         {
-            using var udp = new UdpClient();
-            string json = "{\"msg\":{\"cmd\":\"devStatus\",\"data\":{}}}";
-            byte[] data = Encoding.UTF8.GetBytes(json);
-            await udp.SendAsync(data, data.Length, ip, LanControlPort);
-
-            // Async receive with 2s timeout (was Task.Run + blocking Receive,
-            // which parked one pool thread per device during power refresh).
-            string? result;
-            using (var rcvCts = new CancellationTokenSource(2000))
-            {
-                try
-                {
-                    var rcv = await udp.ReceiveAsync(rcvCts.Token).ConfigureAwait(false);
-                    result = Encoding.UTF8.GetString(rcv.Buffer);
-                }
-                catch { result = null; }
-            }
-
+            string? result = await QueryStatusAsync(ip).ConfigureAwait(false);
             if (result == null) return null;
 
             var obj = Newtonsoft.Json.Linq.JObject.Parse(result);
