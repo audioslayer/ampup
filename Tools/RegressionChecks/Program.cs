@@ -147,6 +147,61 @@ Check(float.IsFinite(steadyTracker.Read().Low) && steadyTracker.Read().Kick.Coun
     Check(kicksHeard is >= 7 and <= 10, $"Beat tracker separates kicks from snares and vocals in a mix ({kicksHeard}/8)");
 }
 
+// Pulse Knobs to Music: each kick shows at the 20 FPS LED rate, over the knob's own effect
+foreach (var vu in new[] { false, true })
+{
+    var tracker = new BeatTracker();
+    tracker.Configure(48000);
+    if (vu) tracker.SetFocus(40, 180);
+    var pulse = new KnobMusicPulse();
+    float Next() => vu ? pulse.Vu(tracker.Read(), 0.05f) : pulse.Music(tracker.Read(), MusicReactiveStyle.BassFlash, 50, 0.05f);
+    string name = vu ? "VU Fill" : "Music Reactive";
+    Check(Next() > 0.99f, $"Knob pulse, {name}: normal brightness with no music");
+    var track = BeatTrack(48000, 0.25f, kicks: true);
+    int beats = 0; float low = 1f, high = 0f, last = 1f; bool up = false;
+    for (int pos = 0; pos + 2400 <= track.Length; pos += 2400)
+    {
+        tracker.Process(track.AsSpan(pos, 2400));
+        float level = Next();
+        if (pos > 48000) { low = Math.Min(low, level); high = Math.Max(high, level); }
+        bool rising = level > last + 0.1f;
+        if (rising && !up) beats++;
+        up = rising; last = level;
+    }
+    Check(beats is >= 14 and <= 17 && low < 0.65f && high > 0.9f, $"Knob pulse, {name}: one pulse per kick ({beats}/16, {low:F2}-{high:F2})");
+    tracker.Process(new float[48000 * 2]);
+    for (int i = 0; i < 80; i++) last = Next();
+    Check(last > 0.98f, $"Knob pulse, {name}: back to normal when the music stops ({last:F2})");
+}
+using (var pulsed = new RgbController())
+{
+    float? level = null;
+    pulsed.SetMusicPulseProvider(() => level);
+    var fills = Enumerable.Range(0, 5).Select(i => new LightConfig { Idx = i, Effect = i == 4 ? LightEffect.AudioReactive : LightEffect.PositionFill, R = 255, G = 120, B = 0, R2 = 255, G2 = 120, B2 = 0 }).ToList();
+    pulsed.ApplyColors(fills);
+    for (int i = 0; i < 5; i++) pulsed.SetKnobPosition(i, 0.4f);
+    var normal = Frame(pulsed);
+    byte[] Sent() => ((byte[])typeof(RgbController).GetField("_colorMsg", PrivateInstance)!.GetValue(pulsed)!).ToArray();
+    var normalSent = Sent();
+    level = 0.5f;
+    var linear = Frame(pulsed);
+    var shown = pulsed.GetShownColors();
+    Check(linear.Take(36).SequenceEqual(normal.Take(36)), "Knob pulse doesn't change what room lights and Corsair follow");
+    Check(shown[0] is > 100 and < 140 && Sent()[2] == shown[0], $"Knob pulse dims a Fill between beats ({normal[0]} to {shown[0]})");
+    Check(Enumerable.Range(0, 36).All(i => (shown[i] > 0) == (normal[i] > 0)), "Knob pulse keeps the shape of a Fill");
+    Check(shown.Skip(36).SequenceEqual(linear.Skip(36)), "Knob pulse leaves audio-reactive knobs alone");
+    level = 0.05f;
+    Frame(pulsed);
+    Check(pulsed.GetShownColors()[0] >= 83, "Knob pulse never drops a lit LED into the dead zone");
+    level = null;
+    Frame(pulsed);
+    Check(Sent().Take(38).SequenceEqual(normalSent.Take(38)), "Knobs return to full brightness when the pulse ends");
+    level = 0.5f;
+    pulsed.SetScreenSyncColors(Enumerable.Repeat((byte)200, 45).ToArray());
+    Frame(pulsed);
+    Check(pulsed.GetShownColors().All(x => x == 200), "Mirrored room colors aren't pulsed again");
+}
+
 // Bass Flash: one flash per kick, even with both sliders turned well down
 foreach (var (sensitivity, speed) in new[] { (6, 23), (50, 50), (95, 90) })
 {

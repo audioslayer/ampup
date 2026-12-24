@@ -69,7 +69,7 @@ public sealed class TurnUpDeviceDrawing : Canvas
         }, 18, 18);
         for (int i = 0; i < 5; i++) Columns[i] = BuildColumn(i);
 
-        Action<byte[]> onFrame = frame => { if (frame.Length >= 45) _frame = (byte[])frame.Clone(); };
+        Action<byte[]> onFrame = frame => { if (frame.Length >= 45 && App.Rgb is { } rgb) _frame = rgb.GetShownColors(); };
         _timer = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(50) };
         _timer.Tick += (_, _) =>
         {

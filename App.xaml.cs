@@ -282,6 +282,7 @@ public partial class App : Application
         AudioAnalyzer = _audioAnalyzer;
         _rgb.SetAudioBandsProvider(() => _audioAnalyzer.SmoothedBands);
         _rgb.SetKnobLevelProvider(GetKnobObsMeterLevel);
+        _rgb.SetMusicPulseProvider(GetKnobMusicPulse);
 
         // Ambience sync (Govee LAN)
         _ambienceSync = new AmbienceSync(_config.Ambience);
@@ -5819,6 +5820,28 @@ public partial class App : Application
         if (audio == app._previewNeedsAudio) return;
         app._previewNeedsAudio = audio;
         app.UpdateAudioAnalyzer();
+    }
+
+    private AmpUp.Core.Engine.KnobMusicPulse? _knobPulse;
+    private long _knobPulseTick;
+
+    /// <summary>Turn Up LED brightness for "Pulse Knobs to Music", or null while it's off. LED render thread.</summary>
+    private float? GetKnobMusicPulse()
+    {
+        var room = _mainWindow?.GetRoomView();
+        bool vu = room?.IsVuFillOn == true;
+        if (!_config.Ambience.PulseTurnUpToMusic || _audioAnalyzer == null || !(vu || room?.IsMusicReactiveOn == true))
+        {
+            _knobPulse = null;
+            return null;
+        }
+        long now = Environment.TickCount64;
+        float dt = _knobPulse == null ? 0.05f : (now - _knobPulseTick) / 1000f;
+        _knobPulseTick = now;
+        _knobPulse ??= new AmpUp.Core.Engine.KnobMusicPulse();
+        var beat = _audioAnalyzer.Beats.Read();
+        return vu ? _knobPulse.Vu(beat, dt)
+            : _knobPulse.Music(beat, _config.Ambience.MusicStyle, _config.Ambience.MusicSensitivity, dt);
     }
 
     /// <summary>

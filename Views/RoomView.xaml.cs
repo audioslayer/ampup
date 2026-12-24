@@ -2300,22 +2300,45 @@ public partial class RoomView : UserControl
             QueueSave();
         }, out _, "Send screen colors to AmpUp hardware LEDs when Screen Sync is active");
 
+        // Mirroring replaces the knob effects and pulsing keeps them, so only one can be on
+        Action<bool>? showMirror = null, showPulse = null;
         var mixerSwitch = MakeScreenSyncSwitch(_config.Ambience.SyncRoomToTurnUp, on =>
         {
             if (_loading || _config == null) return;
             _config.Ambience.SyncRoomToTurnUp = on;
             if (!on) App.Rgb?.SetScreenSyncColors(null);
+            if (on)
+            {
+                _config.Ambience.PulseTurnUpToMusic = false;
+                showPulse?.Invoke(false);
+            }
             QueueSave();
-        }, out _, "Sync room effect and VU Fill colors to AmpUp hardware LEDs");
+        }, out showMirror, "Sync room effect and VU Fill colors to AmpUp hardware LEDs");
+
+        var pulseSwitch = MakeScreenSyncSwitch(_config.Ambience.PulseTurnUpToMusic, on =>
+        {
+            if (_loading || _config == null) return;
+            _config.Ambience.PulseTurnUpToMusic = on;
+            if (on && _config.Ambience.SyncRoomToTurnUp)
+            {
+                _config.Ambience.SyncRoomToTurnUp = false;
+                App.Rgb?.SetScreenSyncColors(null);
+                showMirror?.Invoke(false);
+            }
+            QueueSave();
+        }, out showPulse, "Keep each knob's own effect and pulse it to the beat. Turns off Mirror Room to Hardware.");
 
         var row1 = MakeDeviceSettingRow("Sync Screen to Hardware LEDs",
             "Knob LEDs show screen colors while Screen Sync is running", turnUpSwitch);
         var row2 = MakeDeviceSettingRow("Mirror Room to Hardware",
             "Knob LEDs follow the room effect and VU Fill colors", mixerSwitch);
-        row2.Margin = new Thickness(0);
+        var row3 = MakeDeviceSettingRow("Pulse Knobs to Music",
+            "Knobs keep their own effects, like Fill, and pulse to the beat while Music Reactive or VU Fill is on", pulseSwitch);
+        row3.Margin = new Thickness(0);
         var tuBody = new StackPanel();
         tuBody.Children.Add(row1);
         tuBody.Children.Add(row2);
+        tuBody.Children.Add(row3);
         stack.Children.Add(UiKit.SectionHeader("TURN UP"));
         stack.Children.Add(UiKit.Card(Color.FromRgb(0x69, 0xF0, 0xAE), MaterialIconKind.Tune,
             "Hardware LEDs", "Let the knob LEDs follow your screen and room lights", null, tuBody).Root);

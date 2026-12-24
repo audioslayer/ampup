@@ -43,6 +43,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Music Reactive, VU Fill and audio-reactive effects follow the sound with less delay.
 - The Room Speed slider is saved when you move it, and no longer changes an effect's automatic colors.
 - The room layout preview shows Music Reactive and VU Fill, not just the effect underneath.
+- **Pulse Knobs to Music** (Room > Devices > Hardware LEDs): your knobs keep their own effects, like Fill, and pulse to the beat while Music Reactive or VU Fill is on.
 - **Lights page redesigned** to match. Your Turn Up shows its real lights, with a card under each knob for its effect and brightness, and the effects fill the space below. Click a knob for its colors, brightness, speed and other settings; click an empty spot to close them.
   - Global works the same way: one effect for all knobs, with an On / Off switch on each knob's card.
   - Hover an effect to see it play on the Turn Up and on the drawing, before you pick it. The drawing plays effects even with no Turn Up connected.

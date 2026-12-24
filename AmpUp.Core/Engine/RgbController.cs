@@ -46,6 +46,9 @@ public partial class RgbController : IDisposable
     private volatile List<LightConfig> _lights = new();
     private int _animTick; // incremented every timer tick (50ms)
     private Func<float[]>? _getAudioBands;
+    private Func<float?>? _musicPulse;
+    private bool _pulsing;
+    private readonly float[] _pulseScale = Enumerable.Repeat(1f, 15).ToArray();
     private volatile GlobalLightConfig? _globalLight;
 
     // Sparkle state per knob
@@ -435,7 +438,7 @@ public partial class RgbController : IDisposable
         {
             for (int k = 0; k < 5; k++) SetKnobPosition(k, knobPositions[k]);
             ComposeFrame();
-            return (byte[])_linearColors.Clone();
+            return GetShownColors();
         }
         finally
         {
@@ -482,6 +485,7 @@ public partial class RgbController : IDisposable
                     continue;
 
                 int offset = k * 9 + led * 3;
+                _pulseScale[ledIndex] = 1f;
                 SetColor(k, led, colors[offset], colors[offset + 1], colors[offset + 2]);
             }
     }
@@ -633,6 +637,42 @@ public partial class RgbController : IDisposable
     /// </summary>
     public void SetAudioBandsProvider(Func<float[]>? provider) => _getAudioBands = provider;
 
+    /// <summary>Brightness (0-1) laid over the finished effects each frame, or null for none.
+    /// Only the device and the on-screen drawing get it; room lights following the knobs don't.</summary>
+    public void SetMusicPulseProvider(Func<float?>? provider) => _musicPulse = provider;
+
+    /// <summary>The 15 LED colors as the device shows them, music pulse included. Call from OnFrameReady.</summary>
+    public byte[] GetShownColors()
+    {
+        var shown = new byte[45];
+        for (int i = 0; i < 45; i++) shown[i] = (byte)(_linearColors[i] * _pulseScale[i / 3]);
+        return shown;
+    }
+
+    private void ApplyMusicPulse(GlobalLightConfig? global)
+    {
+        float? pulse = _musicPulse?.Invoke();
+        if (pulse == null && !_pulsing) return;
+        _pulsing = pulse != null; // one last frame at full brightness when it ends
+
+        for (int led = 0; led < 15; led++)
+        {
+            int knob = led / 3, at = led * 3, msg = at + 2;
+            byte r = _linearColors[at], g = _linearColors[at + 1], b = _linearColors[at + 2];
+            int max = Math.Max(r, Math.Max(g, b));
+            float scale = 1f;
+            // Effects that already move to sound aren't pulsed twice
+            var effect = global?.Enabled == true ? global.Effect : _lights.FirstOrDefault(l => l.Idx == knob)?.Effect;
+            if (pulse is { } level && max > 0 && effect is not (LightEffect.AudioReactive or LightEffect.AudioPositionBlend))
+                // The LEDs go dark below a third, which would look like an empty Fill
+                scale = Math.Clamp(Math.Max(level, 84f / max), 0f, 1f);
+            _pulseScale[led] = scale;
+            _colorMsg[msg] = _gammaR[(int)(r * scale)];
+            _colorMsg[msg + 1] = _gammaG[(int)(g * scale)];
+            _colorMsg[msg + 2] = _gammaB[(int)(b * scale)];
+        }
+    }
+
     // --- Color setting ---
 
     /// <summary>
@@ -781,6 +821,7 @@ public partial class RgbController : IDisposable
     private void ComposeFrame()
     {
         _animTick++;
+        Array.Fill(_pulseScale, 1f);
 
         // Preview color override — used by color picker for live hardware preview
         var preview = _previewColor;
@@ -815,6 +856,7 @@ public partial class RgbController : IDisposable
         var global = _previewLight != null ? null : _previewGlobal ?? _globalLight;
         UpdateEffects(global);
         ApplyDisabledKnobs(global);
+        if (!previewing) ApplyMusicPulse(global);
 
         // Per-knob preview: override only the target knob, others render normally
         if (preview != null && previewIdx >= 0 && previewIdx < 5)

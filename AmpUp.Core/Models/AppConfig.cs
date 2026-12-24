@@ -793,6 +793,8 @@ public class AmbienceConfig
     public List<HALightConfig> HomeAssistantLights { get; set; } = new();
     public bool LinkToLights { get; set; } = false;
     public bool SyncRoomToTurnUp { get; set; } = false;
+    /// <summary>Turn Up LEDs keep their own effects and pulse to the beat while Music Reactive or VU Fill is on.</summary>
+    public bool PulseTurnUpToMusic { get; set; } = false;
     public int MusicSensitivity { get; set; } = 50; // 1-100, controls music reactive intensity
     [JsonConverter(typeof(StringEnumConverter))]
     public MusicReactiveStyle MusicStyle { get; set; } = MusicReactiveStyle.BassFlash;
