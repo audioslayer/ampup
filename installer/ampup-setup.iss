@@ -52,7 +52,13 @@ Name: "{group}\Uninstall {#MyAppName}"; Filename: "{uninstallexe}"
 Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; IconFilename: "{app}\ampup.ico"; Tasks: desktopicon
 
 [Run]
+; Lets Amp Up hear Govee lights on the local network without Windows asking the user
+Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""Amp Up (Govee lights)"""; Flags: runhidden
+Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall add rule name=""Amp Up (Govee lights)"" dir=in action=allow program=""{app}\{#MyAppExeName}"" protocol=UDP localport=4002 remoteip=localsubnet profile=any"; Flags: runhidden
 Filename: "{app}\{#MyAppExeName}"; Description: "Launch {#MyAppName}"; Flags: nowait postinstall skipifsilent
+
+[UninstallRun]
+Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""Amp Up (Govee lights)"""; Flags: runhidden; RunOnceId: "FirewallRule"
 
 [Code]
 function InitializeSetup(): Boolean;

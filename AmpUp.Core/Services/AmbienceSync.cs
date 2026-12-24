@@ -1292,6 +1292,9 @@ public class AmbienceSync : IDisposable
     private static readonly Dictionary<string, TaskCompletionSource<string?>> _statusWaiting = new(); // by IP; also the lock
     private static bool _statusListening;
 
+    /// <summary>False while Windows Firewall would have to ask the user before we can hear the lights.</summary>
+    public static bool CanHearLights => FirewallAccess.AllowsUdp(LanReplyPort);
+
     /// <summary>The light's raw devStatus answer, or null when it stays silent.</summary>
     private static Task<string?> QueryStatusAsync(string ip)
     {
@@ -1314,6 +1317,11 @@ public class AmbienceSync : IDisposable
         await _replyPort.WaitAsync().ConfigureAwait(false);
         try
         {
+            if (!CanHearLights) // listening would pop up a Windows Firewall question
+            {
+                lock (_statusWaiting) StopWaiting();
+                return;
+            }
             using var udp = new UdpClient(AddressFamily.InterNetwork);
             try
             {
@@ -1384,14 +1392,16 @@ public class AmbienceSync : IDisposable
         catch (Exception ex)
         {
             Logger.Log($"Govee status listener failed: {ex.Message}");
-            lock (_statusWaiting)
-            {
-                foreach (var waiting in _statusWaiting.Values) waiting.TrySetResult(null);
-                _statusWaiting.Clear();
-                _statusListening = false;
-            }
+            lock (_statusWaiting) StopWaiting();
         }
         finally { _replyPort.Release(); }
+    }
+
+    private static void StopWaiting()
+    {
+        foreach (var waiting in _statusWaiting.Values) waiting.TrySetResult(null);
+        _statusWaiting.Clear();
+        _statusListening = false;
     }
 
     /// <summary>

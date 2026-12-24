@@ -247,11 +247,20 @@ public partial class RoomView
     /// <summary>Asks the light whether it's there. Only looks, changes nothing.</summary>
     private static async Task ProbeGoveeAsync(string ip, Ellipse dot)
     {
-        bool online;
-        try { online = await Task.Run(async () => await AmbienceSync.GetDeviceStatusAsync(ip)) != null; }
+        bool online, allowed = true;
+        try
+        {
+            online = await Task.Run(async () => await AmbienceSync.GetDeviceStatusAsync(ip)) != null;
+            if (!online) allowed = await Task.Run(() => AmbienceSync.CanHearLights);
+        }
         catch { online = false; }
         _ = dot.Dispatcher.BeginInvoke(() =>
         {
+            if (!allowed) // stays grey
+            {
+                dot.ToolTip = "Status unknown: Windows Firewall doesn't let Amp Up hear your lights. They still work.";
+                return;
+            }
             dot.Fill = new SolidColorBrush(online ? OnlineColor : OfflineColor);
             dot.ToolTip = online ? $"Online at {ip}" : $"Not responding at {ip}";
         });
