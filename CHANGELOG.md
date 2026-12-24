@@ -40,8 +40,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Music Reactive, VU Fill and audio-reactive effects follow the sound with less delay.
 - The Room Speed slider is saved when you move it, and no longer changes an effect's automatic colors.
 - The room layout preview shows Music Reactive and VU Fill, not just the effect underneath.
+- **Lights page redesigned** to match. Your Turn Up shows its real lights, with a card under each knob for its effect and brightness, and the effects fill the space below. Click a knob for its colors, brightness, speed and other settings; click an empty spot to close them.
+  - Global works the same way: one effect for all knobs, with an On / Off switch on each knob's card.
+  - Presets are a tab next to the effect categories.
+  - Effects have full names (Position Blend instead of PosBlend), and one that needs an app or device says so in orange and opens the panel to choose it.
 
 ### Fixed
+- Lights: after a restart, the next change on the Lights page no longer replaces your Global palette with the default one.
+- Lights: the idle effect for Audio + Blend in Global always showed the default instead of the one you picked.
 - iCUE: changing a fan type or count in iCUE is picked up within a few seconds. Before, the new lights stayed dark until AmpUp was restarted.
 - N3 hardware keys: the Layout choices are no longer cut off in the editor.
 - Effect picker: the selected effect stays highlighted on the Favorites tab; before, the highlight vanished when the mouse left the tile.

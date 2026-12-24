@@ -20,25 +20,25 @@ public partial class MixerView
     private void BuildChannelControls()
     {
         var host = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
-        _tuStage = new KnobStage { Root = TurnUpStage, Knobs = _tuKnobs, Sized = host, Refresh = RefreshTurnUpKnobs, Layout = LayoutTuStage, PaintDevice = _tuDevice.PaintKnob };
+        _tuStage = new KnobStage(TurnUpStage, 5, host, RefreshTurnUpKnobs, LayoutTuStage, _tuDevice.PaintKnob);
         for (int i = 0; i < 5; i++)
         {
             _tuKnobs[i] = new KnobUi();
             BuildTuSettings(i, _tuKnobs[i]);
-            BuildKnobCard(_tuStage, i, _targetPickers[i]);
+            BuildKnobCard(_tuStage, _tuKnobs[i], i, _targetPickers[i]);
             _tuCards.ColumnDefinitions.Add(new ColumnDefinition());
             Grid.SetColumn(_tuKnobs[i].Card, i);
             _tuCards.Children.Add(_tuKnobs[i].Card);
 
             var column = _tuDevice.Columns[i];
             column.KeyIcon.Visibility = Visibility.Collapsed; // buttons have their own page
-            HookKnob(_tuStage, i, column.KnobHit);
-            HookKnob(_tuStage, i, column.KeyHit);
+            _tuStage.Hook(i, column.KnobHit);
+            _tuStage.Hook(i, column.KeyHit);
         }
         _tuDevice.WireFromKnobs();
         host.Children.Add(new Viewbox { Child = _tuDevice, Stretch = Stretch.Uniform });
         host.Children.Add(_tuCards);
-        BuildKnobStage(_tuStage, host);
+        ShowKnobStage(_tuStage, _tuKnobs, host);
     }
 
     /// <summary>The knob's fields: the target picker for its card, the rest for the panel.</summary>
@@ -62,7 +62,7 @@ public partial class MixerView
             name.Text = NameAfterTargetChange(name.Text, _config?.Knobs.FirstOrDefault(k => k.Idx == idx)?.Target ?? "", target);
             UpdatePickerVisibility(idx, target);
             QueueSave();
-            if (target == "apps" || _tuStage.Open) SelectKnob(_tuStage, idx); // the apps are chosen in the panel
+            if (target == "apps" || _tuStage.Open) _tuStage.Select(idx); // the apps are chosen in the panel
         };
         _targetPickers[idx] = picker;
 
@@ -93,7 +93,7 @@ public partial class MixerView
         double closed = Width(full - 36);
         _tuCards.Measure(new Size(closed, double.PositiveInfinity));
         TurnUpStage.Height = Math.Max(400, closed * TurnUpDeviceDrawing.DrawingHeight / TurnUpDeviceDrawing.DrawingWidth + _tuCards.DesiredSize.Height + 40);
-        MoveKnobStage(_tuStage, Width(full - KnobPanelRoom(_tuStage) - 36), animate);
+        _tuStage.Resize(Width(full - _tuStage.PanelRoom - 36), animate);
     }
 
     private void RefreshTurnUpKnobs()
@@ -116,7 +116,7 @@ public partial class MixerView
                 _ => "Linear curve",
             });
             SetKnobDetail(ui, KnobApps(GetSelectedTarget(_targetPickers[i]), _config?.Knobs.FirstOrDefault(k => k.Idx == i)), parts);
-            PaintKnob(_tuStage, i);
+            _tuStage.Paint(i);
         }
     }
 

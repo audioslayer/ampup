@@ -24,9 +24,6 @@ public partial class LightsView : UserControl
 
     // Effect icons
     // Per-channel controls
-    private readonly TextBlock[] _headers = new TextBlock[5];
-    private readonly Controls.EffectPreviewControl[] _headerIcons = new Controls.EffectPreviewControl[5];
-    private readonly TextBlock[] _headerEffects = new TextBlock[5];
     private readonly EffectPickerControl[] _effectPickers = new EffectPickerControl[5];
     private readonly Border[] _color1Swatches = new Border[5];
     private readonly Border[] _color2Swatches = new Border[5];
@@ -39,7 +36,6 @@ public partial class LightsView : UserControl
     private readonly WrapPanel[] _customColorRows = new WrapPanel[5]; // custom color pills
     private readonly WrapPanel[] _presetColorRows = new WrapPanel[5]; // preset palette swatches
     private readonly StyledSlider[] _speedSliders = new StyledSlider[5];
-    private readonly FrameworkElement[] _speedPanels = new FrameworkElement[5];
     private readonly StyledSlider[] _brightnessSliders = new StyledSlider[5];
     private readonly ActionPicker[] _reactiveModeComboBoxes = new ActionPicker[5];
     private readonly StackPanel[] _reactiveModePanels = new StackPanel[5];
@@ -61,8 +57,6 @@ public partial class LightsView : UserControl
 
 
     // Global knob effect previews
-    private readonly Controls.EffectPreviewControl[] _globalKnobPreviews = new Controls.EffectPreviewControl[5];
-    private readonly TextBlock[] _globalKnobEffectNames = new TextBlock[5];
 
     // Track current colors in memory
     private readonly Color[] _colors1 = new Color[5];
@@ -89,34 +83,26 @@ public partial class LightsView : UserControl
     private bool _globalEnabled;
     private EffectPickerControl? _globalEffectPicker;
     private StyledSlider? _globalSpeedSlider;
-    private FrameworkElement? _globalSpeedCard;
 
     private ActionPicker? _globalReactiveModeCombo;
     private StackPanel? _globalReactiveModePanel;
     private StackPanel? _globalIdleEffectPanel;
+    private EffectPickerControl? _globalIdleEffectPicker;
     private Color _globalColor1 = ThemeManager.Accent;
     private Color _globalColor2 = Color.FromRgb(0xFF, 0xFF, 0xFF);
     private List<string> _globalGradientColors = new();
-    private StackPanel? _globalSettingsPanel;
     private Border? _globalPaletteCard;
-    private StackPanel? _globalPalettePanel;
     private PaletteEditorControl? _globalPaletteEditor;
     // _linkToAmbienceCheck removed — Link to Ambience moved to Room Lighting tab
     private StyledSlider? _brightnessSlider;
-    private StyledSlider? _perKnobAllBrightnessSlider;
     private FrameworkElement? _allKnobsBrightnessRow; // page header, Per Knob tab only
     private bool _syncingAllKnobsBrightness;
-    private readonly Border[] _ledToggleBorders = new Border[5];
     private readonly bool[] _ledEnabled = { true, true, true, true, true };
-    private StackPanel? _ledTogglePanel;
     private readonly Dictionary<string, Border> _paletteTiles = new();
     private string? _activePresetName;
 
     // Knob selector row — 5 compact cards above the single editor container.
     // Clicking a card switches which Led{N}Panel is visible in PerKnobEditor.
-    private readonly Border[] _selectorCards = new Border[5];
-    private readonly Border[] _selectorColorDots1 = new Border[5];
-    private readonly Border[] _selectorColorDots2 = new Border[5];
     private int _selectedKnob;
 
     private static readonly (string Name, Color[] Colors)[] ColorPalettes = new[]
@@ -163,7 +149,6 @@ public partial class LightsView : UserControl
     private static LightConfig? _lightClipboard;
 
     // Per-channel border references (for context menu attachment)
-    private readonly Border[] _ledBorders = new Border[5];
 
     // DeviceSelect per-knob controls (dynamic rows based on output device count)
     private readonly StackPanel[] _deviceSelectPanels = new StackPanel[5];
@@ -197,21 +182,7 @@ public partial class LightsView : UserControl
 
         ThemeManager.OnAccentChanged += () => Dispatcher.Invoke(RefreshAccentColors);
 
-        // Brightness slider — must be created before BuildGlobalCard adds it
         _brightnessSlider = new StyledSlider
-        {
-            Minimum = 0,
-            Maximum = 100,
-            Value = 100,
-            Suffix = "%",
-            AccentColor = ThemeManager.Accent,
-            ToolTip = "Global LED brightness (0 = off, 100 = full brightness)",
-        };
-        _brightnessSlider.ValueChanged += (_, _) =>
-            SetAllKnobsBrightness((int)_brightnessSlider.Value, _perKnobAllBrightnessSlider);
-
-        // Same setting on the Per Knob tab, so it's found without switching to Global
-        _perKnobAllBrightnessSlider = new StyledSlider
         {
             Minimum = 0,
             Maximum = 100,
@@ -222,9 +193,8 @@ public partial class LightsView : UserControl
             AccentColor = ThemeManager.Accent,
             ToolTip = "Brightness of every knob's LEDs (0 = off, 100 = full brightness)",
         };
-        _perKnobAllBrightnessSlider.ValueChanged += (_, _) =>
-            SetAllKnobsBrightness((int)_perKnobAllBrightnessSlider.Value, _brightnessSlider);
-        _allKnobsBrightnessRow = BuildAllKnobsBrightnessRow(_perKnobAllBrightnessSlider);
+        _brightnessSlider.ValueChanged += (_, _) => SetAllKnobsBrightness((int)_brightnessSlider.Value);
+        _allKnobsBrightnessRow = BuildAllKnobsBrightnessRow(_brightnessSlider);
 
         // A knob or button can change it while this page is hidden
         IsVisibleChanged += (_, _) => { if (IsVisible) LoadAllKnobsBrightness(); };
@@ -232,7 +202,7 @@ public partial class LightsView : UserControl
         var lightsHelp = UiKit.HelpTip(
             "Per Knob gives each knob's LEDs its own effect and colors. Global runs one effect across every knob "
             + "(per-knob settings are kept for later). Calibration has test colors, mute dimming and gamma.\n\n"
-            + "Right-click a knob's strip for copy / paste shortcuts.",
+            + "Click a knob for its colors and settings. Right-click its card to copy, paste or reset.",
             "Lights");
         var headerActions = new StackPanel { Orientation = Orientation.Horizontal };
         headerActions.Children.Add(BuildModeDock());
@@ -248,12 +218,11 @@ public partial class LightsView : UserControl
         PageHeaderHost.Content = headerGrid;
 
         BuildPresetsSection();
-        BuildGlobalCard();
+        BuildGlobalSettings();
         BuildChannelControls();
         InitializeLightsDeviceSelector();
-        BuildKnobSelectorRow();
+        BuildStage();
         SetupStripContextMenus();
-        SelectKnob(0);
     }
 
     public void LoadConfig(AppConfig config, Action<AppConfig> onSave, AudioMixer? mixer = null)
@@ -291,13 +260,14 @@ public partial class LightsView : UserControl
         if (_globalReactiveModeCombo != null)
             _globalReactiveModeCombo.Select(gl.ReactiveMode.ToString());
         _globalGradientColors = gl.GradientColors ?? new();
+        LoadGlobalPalette();
+        if (_globalIdleEffectPicker != null) _globalIdleEffectPicker.SelectedEffect = gl.IdleEffect;
 
         // LED enable/disable toggles
         var disabled = gl.DisabledKnobs ?? new();
         for (int i = 0; i < 5; i++)
         {
             _ledEnabled[i] = !disabled.Contains(i);
-            UpdateLedToggleVisual(i);
         }
 
         // Update Solid tile to show current primary color
@@ -329,7 +299,6 @@ public partial class LightsView : UserControl
             if (light == null) continue;
 
             _effectPickers[i].SelectedEffect = light.Effect;
-            UpdateHeaderEffect(i);
 
             _colors1[i] = Color.FromRgb((byte)light.R, (byte)light.G, (byte)light.B);
             _colors2[i] = Color.FromRgb((byte)light.R2, (byte)light.G2, (byte)light.B2);
@@ -378,6 +347,8 @@ public partial class LightsView : UserControl
         }
 
         LoadAllKnobsBrightness();
+        RefreshStage();
+        LayoutStage(animate: false);
 
         _loading = false;
         _configLoaded = true;
@@ -424,7 +395,7 @@ public partial class LightsView : UserControl
         saveBtn.VerticalAlignment = VerticalAlignment.Top;
         DockPanel.SetDock(saveBtn, Dock.Right);
         headerRow.Children.Add(saveBtn);
-        headerRow.Children.Add(UiKit.SectionHeader("PRESETS", null, out _presetCountText));
+        headerRow.Children.Add(UiKit.SectionHeader("SAVED LOOKS", null, out _presetCountText));
         panel.Children.Add(headerRow);
 
         // Category filter tabs
@@ -432,36 +403,20 @@ public partial class LightsView : UserControl
         var categories = new[] { "All", "Gaming", "Music", "Work", "Party", "Ambient" };
         foreach (var cat in categories)
         {
-            var pill = new Border
+            var pill = MakePill(cat, () =>
             {
-                CornerRadius = new CornerRadius(10), Padding = new Thickness(10, 4, 10, 4),
-                Margin = new Thickness(0, 0, 6, 0), Cursor = Cursors.Hand,
-                Tag = cat,
-            };
-            var txt = new TextBlock { Text = cat, FontSize = 12 };
-            pill.Child = txt;
-            pill.MouseLeftButtonUp += (s, _) =>
-            {
-                var border = (Border)s!;
-                _presetFilter = (string)border.Tag;
+                _presetFilter = cat;
                 UpdatePresetFilterHighlight();
                 RefreshPresetCards();
-            };
+            });
+            pill.Tag = cat;
             _presetFilterPanel.Children.Add(pill);
         }
         panel.Children.Add(_presetFilterPanel);
         UpdatePresetFilterHighlight();
 
-        // Scrollable preset cards
-        var scroll = new ScrollViewer
-        {
-            HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
-            VerticalScrollBarVisibility = ScrollBarVisibility.Disabled,
-            Padding = new Thickness(0),
-        };
         _presetCardsPanel = new WrapPanel { Orientation = Orientation.Horizontal };
-        scroll.Content = _presetCardsPanel;
-        panel.Children.Add(scroll);
+        panel.Children.Add(_presetCardsPanel);
 
         // Load presets
         _allPresets = PresetManager.GetBuiltInPresets();
@@ -472,22 +427,7 @@ public partial class LightsView : UserControl
     private void UpdatePresetFilterHighlight()
     {
         if (_presetFilterPanel == null) return;
-        foreach (Border pill in _presetFilterPanel.Children)
-        {
-            var isActive = (string)pill.Tag == _presetFilter;
-            var ac = ThemeManager.Accent;
-            pill.BorderThickness = new Thickness(0);
-            if (isActive)
-                pill.Background = new SolidColorBrush(ThemeManager.WithAlpha(ac, 0x2E));
-            else
-                pill.SetResourceReference(Border.BackgroundProperty, "InputBgBrush");
-            if (pill.Child is TextBlock txt)
-            {
-                if (isActive) txt.Foreground = new SolidColorBrush(ac);
-                else txt.SetResourceReference(TextBlock.ForegroundProperty, "TextSecBrush");
-                txt.FontWeight = isActive ? FontWeights.SemiBold : FontWeights.Normal;
-            }
-        }
+        foreach (Border pill in _presetFilterPanel.Children) PaintPill(pill, (string)pill.Tag == _presetFilter);
     }
 
     private void RefreshPresetCards()
@@ -525,7 +465,7 @@ public partial class LightsView : UserControl
             Margin = new Thickness(0, 0, 8, 8), Cursor = Cursors.Hand,
             BorderThickness = new Thickness(1),
         };
-        card.SetResourceReference(Border.BackgroundProperty, "CardBgBrush");
+        card.SetResourceReference(Border.BackgroundProperty, "InputBgBrush");
         card.SetResourceReference(Border.BorderBrushProperty, "CardBorderBrush");
 
         var stack = new StackPanel();
@@ -727,231 +667,6 @@ public partial class LightsView : UserControl
         RefreshPresetCards();
     }
 
-    private void BuildGlobalCard()
-    {
-        var panel = GlobalLightCardPanel;
-        var accent = ((SolidColorBrush)FindResource("AccentBrush")).Color;
-
-        // Settings panel (collapsed when disabled) — holds individual section cards
-        var settings = new StackPanel { Visibility = Visibility.Collapsed };
-        _globalSettingsPanel = settings;
-
-        // ── Card 1: EFFECT (LED toggles + effect picker + reactive mode + idle effect) ──
-
-        // LED enable/disable toggles — 5 mini card indicators (centered)
-        var ledToggleRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 6), HorizontalAlignment = HorizontalAlignment.Center };
-        for (int i = 0; i < 5; i++)
-        {
-            int idx = i;
-            var knobLabel = _config?.Knobs.FirstOrDefault(k => k.Idx == i);
-            var label = (knobLabel != null && !string.IsNullOrWhiteSpace(knobLabel.Label))
-                ? knobLabel.Label : $"Knob {i + 1}";
-
-            var nameText = new TextBlock
-            {
-                Text = label,
-                FontSize = 12,
-                FontWeight = FontWeights.SemiBold,
-                HorizontalAlignment = HorizontalAlignment.Center,
-                TextTrimming = TextTrimming.CharacterEllipsis,
-                MaxWidth = 116,
-            };
-            var globalEffect = _config?.GlobalLight?.Effect ?? LightEffect.RainbowWave;
-            var globalTileColor = Controls.EffectPickerControl.EffectColors
-                .GetValueOrDefault(globalEffect, ThemeManager.Accent);
-            var effectPreview = new Controls.EffectPreviewControl
-            {
-                Width = 56, Height = 26,
-                EffectKind = globalEffect,
-                TileColor = globalTileColor,
-                HorizontalAlignment = HorizontalAlignment.Center,
-                Margin = new Thickness(0, 4, 0, 2),
-            };
-            _globalKnobPreviews[i] = effectPreview;
-
-            var globalEffectName = globalEffect.ToString();
-            var globalEffectDisplay = System.Text.RegularExpressions.Regex.Replace(globalEffectName, "(?<!^)([A-Z])", " $1");
-            var effectNameText = new TextBlock
-            {
-                Text = globalEffectDisplay,
-                FontSize = 12,
-                Foreground = FindBrush("TextSecBrush"),
-                HorizontalAlignment = HorizontalAlignment.Center,
-                Margin = new Thickness(0, 2, 0, 0),
-                TextTrimming = TextTrimming.CharacterEllipsis,
-                MaxWidth = 116,
-            };
-            _globalKnobEffectNames[i] = effectNameText;
-
-            var inner = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
-            inner.Children.Add(nameText);
-            inner.Children.Add(effectPreview);
-            inner.Children.Add(effectNameText);
-
-            var toggleBorder = new Border
-            {
-                Width = 132,
-                Height = 92,
-                CornerRadius = new CornerRadius(8),
-                BorderThickness = new Thickness(1),
-                Margin = new Thickness(4, 0, 4, 0),
-                Padding = new Thickness(8, 6, 8, 6),
-                Cursor = Cursors.Hand,
-                Child = inner,
-                ToolTip = $"Click to toggle {label}",
-            };
-            var toggleTransform = new TranslateTransform(0, 0);
-            toggleBorder.RenderTransform = toggleTransform;
-            toggleBorder.MouseEnter += (_, _) => { toggleTransform.Y = -1; };
-            toggleBorder.MouseLeave += (_, _) => { toggleTransform.Y = 0; };
-            toggleBorder.MouseLeftButtonDown += (_, _) =>
-            {
-                _ledEnabled[idx] = !_ledEnabled[idx];
-                UpdateLedToggleVisual(idx);
-                if (!_loading) QueueSave();
-            };
-            _ledToggleBorders[i] = toggleBorder;
-            ledToggleRow.Children.Add(toggleBorder);
-        }
-        _ledTogglePanel = ledToggleRow;
-
-        var effectPicker = new EffectPickerControl(showGlobal: true, showFavorites: false)
-        {
-            Margin = new Thickness(0, 0, 0, 10),
-            ToolTip = "Choose the LED lighting effect",
-        };
-        effectPicker.SelectionChanged += (_, _) =>
-        {
-            if (_loading) return;
-            ApplyGlobalEffectPresetColors(effectPicker.SelectedEffect);
-            UpdateGlobalEffectVisibility(effectPicker.SelectedEffect);
-            QueueSave();
-        };
-        _globalEffectPicker = effectPicker;
-
-        // Reactive mode (conditional, inside effect card)
-        var reactiveModePanel = new StackPanel { Visibility = Visibility.Collapsed };
-        reactiveModePanel.Children.Add(MakeLabel("REACTIVE MODE"));
-        var modePicker = new ActionPicker
-        {
-            Margin = new Thickness(0, 0, 0, 10),
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-        };
-        modePicker.AddItem("Beat Pulse", "BeatPulse", "MusicNote", Color.FromRgb(0xFF, 0x80, 0xAB), "Bass drives all knob brightness simultaneously");
-        modePicker.AddItem("Spectrum Bands", "SpectrumBands", "Equalizer", Color.FromRgb(0x64, 0xB5, 0xF6), "Each knob = its own frequency band");
-        modePicker.AddItem("Color Shift", "ColorShift", "PaletteOutline", Color.FromRgb(0xBA, 0x68, 0xC8), "Hue shifts across spectrum based on audio energy");
-        modePicker.AddItem("OBS Meter", "ObsMeter", "Broadcast", Color.FromRgb(0x7C, 0x4D, 0xFF), "Each knob shows the live OBS level of the OBS source it controls");
-        modePicker.Select("SpectrumBands");
-        modePicker.SelectionChanged += (_, _) => { if (!_loading) QueueSave(); };
-        _globalReactiveModeCombo = modePicker;
-        reactiveModePanel.Children.Add(modePicker);
-        _globalReactiveModePanel = reactiveModePanel;
-
-        // Idle Effect picker (for AudioPositionBlend, inside effect card)
-        var idleEffectPanel = new StackPanel { Margin = new Thickness(0, 8, 0, 0), Visibility = Visibility.Collapsed };
-        idleEffectPanel.Children.Add(MakeLabel("IDLE EFFECT (NO MUSIC)"));
-        var idleEffectPicker = new EffectPickerControl(showGlobal: true, showFavorites: false)
-        {
-            Margin = new Thickness(0, 0, 0, 8),
-            ToolTip = "Effect to show when no music is detected — crossfades to audio reactive when music plays",
-        };
-        if (_config != null)
-            idleEffectPicker.SelectedEffect = _config.GlobalLight.IdleEffect;
-        idleEffectPicker.SelectionChanged += (_, _) =>
-        {
-            if (_loading || _config == null) return;
-            _config.GlobalLight.IdleEffect = idleEffectPicker.SelectedEffect;
-            QueueSave();
-        };
-        idleEffectPanel.Children.Add(idleEffectPicker);
-        _globalIdleEffectPanel = idleEffectPanel;
-
-        settings.Children.Add(ledToggleRow);
-
-        // ── SPEED + BRIGHTNESS inline row (Room tab style) — right under toggles ──
-
-        var speedSlider = new StyledSlider
-        {
-            Minimum = 1,
-            Maximum = 100,
-            Value = 50,
-            ShowLabel = false,
-            AccentColor = ThemeManager.Accent,
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-            Height = 28,
-            ToolTip = "Animation speed — higher = faster",
-        };
-        speedSlider.ValueChanged += (_, _) =>
-        {
-            if (_loading) return;
-            if (_config != null) _config.GlobalLight.EffectSpeed = (int)speedSlider.Value;
-            QueueSave();
-        };
-        _globalSpeedSlider = speedSlider;
-
-        _brightnessSlider!.ShowLabel = false;
-        _brightnessSlider.Height = 28;
-        _brightnessSlider.HorizontalAlignment = HorizontalAlignment.Stretch;
-
-        var speedBrightnessRow = MakeSpeedBrightnessRow(speedSlider, _brightnessSlider, "BRIGHTNESS (ALL KNOBS)");
-        _globalSpeedCard = speedBrightnessRow;
-
-        settings.Children.Add(speedBrightnessRow);
-
-        settings.Children.Add(MakeSectionCard("EFFECT", effectPicker, reactiveModePanel, idleEffectPanel));
-
-        // ── Card 2: COLORS (palette editor) ──
-
-        var paletteSection = new StackPanel { Margin = new Thickness(0, 0, 0, 0) };
-        _globalPalettePanel = paletteSection;
-
-        // Build initial palette from config
-        var initialPalette = !string.IsNullOrEmpty(_config?.GlobalLight.PaletteName)
-            ? BuiltInPalettes.Resolve(_config.GlobalLight.PaletteName, _config?.CustomPalettes)
-            : ColorPalette.FromTwoColors(_globalColor1.R, _globalColor1.G, _globalColor1.B,
-                _globalColor2.R, _globalColor2.G, _globalColor2.B);
-
-        _globalPaletteEditor = new PaletteEditorControl
-        {
-            Palette = initialPalette,
-            Margin = new Thickness(0, 4, 0, 8),
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-        };
-        _globalPaletteEditor.PaletteChanged += palette =>
-        {
-            if (_loading) return;
-            // Update legacy color fields from palette endpoints
-            if (palette.Stops.Count >= 2)
-            {
-                var sorted = palette.Stops.OrderBy(s => s.Position).ToList();
-                _globalColor1 = Color.FromRgb(sorted[0].R, sorted[0].G, sorted[0].B);
-                _globalColor2 = Color.FromRgb(sorted[^1].R, sorted[^1].G, sorted[^1].B);
-                _globalGradientColors = sorted.Select(s => $"#{s.R:X2}{s.G:X2}{s.B:X2}").ToList();
-            }
-            _activePresetName = palette.Name;
-            QueueSave();
-        };
-        _globalPaletteEditor.StopClicked += (stopIdx, currentColor) =>
-        {
-            var dialog = new ColorPickerDialog(currentColor) { Owner = Window.GetWindow(this) };
-            dialog.ColorChanged += c =>
-            {
-                _globalPaletteEditor.UpdateSelectedStopColor(c);
-            };
-            dialog.ShowDialog();
-            _globalPaletteEditor.ClearSelection();
-        };
-        paletteSection.Children.Add(_globalPaletteEditor);
-
-        var colorsCard = MakeSectionCard("COLORS", paletteSection);
-        _globalPaletteCard = colorsCard;
-        settings.Children.Add(colorsCard);
-
-        panel.Children.Add(settings);
-
-        BuildCalibrationPanel(panel);
-    }
-
     /// <summary>
     /// Build the CALIBRATION view — LED gamma tuning + test swatches + mute dim
     /// slider. Collapsed by default; shown when the CALIBRATION tab is active.
@@ -1027,7 +742,7 @@ public partial class LightsView : UserControl
 
         muteContent.Children.Add(new TextBlock
         {
-            Text = "How bright LEDs are when muted in AppGroupMute effects.",
+            Text = "How bright the lights stay when muted, for effects that dim.",
             Style = FindStyle("SecondaryText"),
             Margin = new Thickness(0, 0, 0, 6),
             TextWrapping = TextWrapping.Wrap,
@@ -1205,79 +920,6 @@ public partial class LightsView : UserControl
         // Show manual section only when "Solid" is active (custom color picking)
     }
 
-    private void UpdateLedToggleVisual(int idx)
-    {
-        var border = _ledToggleBorders[idx];
-        if (border == null) return;
-        bool on = _ledEnabled[idx];
-        var accent = ThemeManager.Accent;
-
-        if (on)
-        {
-            border.Background = new SolidColorBrush(Color.FromArgb(0x2E, accent.R, accent.G, accent.B));
-            border.BorderBrush = new SolidColorBrush(Color.FromArgb(0x55, accent.R, accent.G, accent.B));
-            border.Opacity = 1.0;
-        }
-        else
-        {
-            border.SetResourceReference(Border.BackgroundProperty, "CardBgBrush");
-            border.SetResourceReference(Border.BorderBrushProperty, "CardBorderBrush");
-            border.Opacity = 0.4;
-        }
-
-        // Update text colors and preview opacity
-        if (border.Child is StackPanel inner)
-        {
-            if (inner.Children[0] is TextBlock nameLabel)
-                nameLabel.Foreground = on ? new SolidColorBrush(accent) : ThemeBrush("TextDimBrush");
-            if (_globalKnobPreviews[idx] != null)
-                _globalKnobPreviews[idx].Opacity = on ? 1.0 : 0.3;
-            if (_globalKnobEffectNames[idx] != null)
-                _globalKnobEffectNames[idx].Foreground = ThemeBrush(on ? "TextSecBrush" : "TextDimBrush");
-        }
-
-        var knob = _config?.Knobs.FirstOrDefault(k => k.Idx == idx);
-        var label = (knob != null && !string.IsNullOrWhiteSpace(knob.Label))
-            ? knob.Label : $"Knob {idx + 1}";
-        border.ToolTip = $"Click to toggle {label} — currently {(on ? "ON" : "OFF")}";
-
-        UpdateSelectorCardActive(idx);
-    }
-
-    private void UpdateGlobalVisibility()
-    {
-        bool globalEnabled = _globalEnabled;
-        bool calib = _calibrationMode;
-
-        // Sync tab visuals (3-way: per-knob / global / calibration)
-        if (_modeDock != null)
-            _modeDock.SelectedIndex = calib ? 2 : globalEnabled ? 1 : 0;
-
-        if (_globalSettingsPanel != null)
-            _globalSettingsPanel.Visibility = (globalEnabled && !calib) ? Visibility.Visible : Visibility.Collapsed;
-
-        // Presets live inside the global card — only show when Global is active
-        PresetsPanel.Visibility = (globalEnabled && !calib) ? Visibility.Visible : Visibility.Collapsed;
-
-        // Per-knob editor (selector row + shared editor panel)
-        PerKnobGrid.Visibility = (!globalEnabled && !calib) ? Visibility.Visible : Visibility.Collapsed;
-
-        if (_allKnobsBrightnessRow != null)
-            _allKnobsBrightnessRow.Visibility = PerKnobGrid.Visibility;
-
-        // Calibration panel
-        if (_calibrationPanel != null)
-            _calibrationPanel.Visibility = calib ? Visibility.Visible : Visibility.Collapsed;
-
-        // Leaving calibration mode must stop any active test-color preview
-        if (!calib && _calibPreviewColor != null)
-            ClearCalibPreview();
-
-        // Update sub-controls based on current effect
-        if (globalEnabled && !calib && _globalEffectPicker != null)
-            UpdateGlobalEffectVisibility(_globalEffectPicker.SelectedEffect);
-    }
-
     /// <summary>Header tab dock for the PER KNOB / GLOBAL / CALIBRATION views.</summary>
     private IconDock BuildModeDock()
     {
@@ -1385,7 +1027,7 @@ public partial class LightsView : UserControl
                 _colors2[idx] = presetC2;
                 SetSwatchColor(_color1Swatches[idx], presetC1);
                 SetSwatchColor(_color2Swatches[idx], presetC2);
-                UpdateHeaderEffect(idx);
+                RefreshStage();
                 // Apply immediately to config so RgbController picks up on next tick
                 var light = _config?.Lights.FirstOrDefault(l => l.Idx == idx);
                 if (light != null)
@@ -1426,28 +1068,10 @@ public partial class LightsView : UserControl
 
         if (_globalPaletteCard != null)
             _globalPaletteCard.Visibility = noColors ? Visibility.Collapsed : Visibility.Visible;
-        if (_globalSpeedCard != null)
-            _globalSpeedCard.Visibility = Visibility.Visible; // always show (brightness is always relevant)
         if (_globalReactiveModePanel != null)
             _globalReactiveModePanel.Visibility = isReactive ? Visibility.Visible : Visibility.Collapsed;
         if (_globalIdleEffectPanel != null)
             _globalIdleEffectPanel.Visibility = isAudioBlend ? Visibility.Visible : Visibility.Collapsed;
-
-        // Update global knob preview cards
-        var tileColor = Controls.EffectPickerControl.EffectColors
-            .GetValueOrDefault(effect, ThemeManager.Accent);
-        var effectName = effect.ToString();
-        var effectDisplay = System.Text.RegularExpressions.Regex.Replace(effectName, "(?<!^)([A-Z])", " $1");
-        for (int k = 0; k < 5; k++)
-        {
-            if (_globalKnobPreviews[k] != null)
-            {
-                _globalKnobPreviews[k].EffectKind = effect;
-                _globalKnobPreviews[k].TileColor = tileColor;
-            }
-            if (_globalKnobEffectNames[k] != null)
-                _globalKnobEffectNames[k].Text = effectDisplay;
-        }
     }
 
     private void OnPickGlobalColor(bool isColor2)
@@ -1484,163 +1108,14 @@ public partial class LightsView : UserControl
         }
     }
 
-    /// <summary>
-    /// Build the 5 compact selector cards that sit above the single editor.
-    /// Each card shows knob label, current effect icon + name, and two color
-    /// dots. Clicking a card calls SelectKnob(idx), which swaps the visible
-    /// Led{N}Panel inside PerKnobEditor.
-    /// </summary>
-    private void BuildKnobSelectorRow()
-    {
-        for (int i = 0; i < 5; i++)
-        {
-            int idx = i;
-
-            var card = new Border
-            {
-                Width = 132,
-                Height = 92,
-                CornerRadius = new CornerRadius(8),
-                BorderThickness = new Thickness(1),
-                Margin = new Thickness(4, 0, 4, 0),
-                Padding = new Thickness(8, 6, 8, 6),
-                Cursor = Cursors.Hand,
-                ToolTip = "Click to edit this knob",
-            };
-            card.SetResourceReference(Border.BackgroundProperty, "CardBgBrush");
-            card.SetResourceReference(Border.BorderBrushProperty, "CardBorderBrush");
-
-            var content = new StackPanel
-            {
-                HorizontalAlignment = HorizontalAlignment.Center,
-            };
-
-            var label = new TextBlock
-            {
-                Text = $"LED {i + 1}",
-                FontSize = 12,
-                FontWeight = FontWeights.SemiBold,
-                Foreground = FindBrush("TextPrimaryBrush"),
-                HorizontalAlignment = HorizontalAlignment.Center,
-                TextTrimming = TextTrimming.CharacterEllipsis,
-                MaxWidth = 116,
-            };
-            _headers[i] = label;
-            content.Children.Add(label);
-
-            var tileColor = Controls.EffectPickerControl.EffectColors
-                .GetValueOrDefault(LightEffect.SingleColor, ThemeManager.Accent);
-            var effectPreview = new Controls.EffectPreviewControl
-            {
-                Width = 56, Height = 26,
-                EffectKind = LightEffect.SingleColor,
-                TileColor = tileColor,
-                HorizontalAlignment = HorizontalAlignment.Center,
-                Margin = new Thickness(0, 4, 0, 2),
-            };
-            _headerIcons[i] = effectPreview;
-            content.Children.Add(effectPreview);
-
-            var effectName = new TextBlock
-            {
-                Text = "Single Color",
-                FontSize = 12,
-                Foreground = FindBrush("TextSecBrush"),
-                HorizontalAlignment = HorizontalAlignment.Center,
-                Margin = new Thickness(0, 2, 0, 0),
-                TextTrimming = TextTrimming.CharacterEllipsis,
-                MaxWidth = 116,
-            };
-            _headerEffects[i] = effectName;
-            content.Children.Add(effectName);
-            card.Child = content;
-
-            var selectorTransform = new TranslateTransform(0, 0);
-            card.RenderTransform = selectorTransform;
-            card.MouseLeftButtonDown += (_, _) => SelectKnob(idx);
-            card.MouseEnter += (_, _) =>
-            {
-                selectorTransform.Y = -1;
-                if (_selectedKnob != idx)
-                {
-                    card.SetResourceReference(Border.BackgroundProperty, "InputBgBrush");
-                    card.SetResourceReference(Border.BorderBrushProperty, "InputBorderBrush");
-                }
-            };
-            card.MouseLeave += (_, _) =>
-            {
-                selectorTransform.Y = 0;
-                if (_selectedKnob != idx)
-                {
-                    card.SetResourceReference(Border.BackgroundProperty, "CardBgBrush");
-                    card.SetResourceReference(Border.BorderBrushProperty, "CardBorderBrush");
-                }
-            };
-
-            _selectorCards[i] = card;
-            KnobSelectorRow.Children.Add(card);
-        }
-    }
-
-    /// <summary>
-    /// Make the given knob the only visible editor panel and update selector
-    /// card active state. Safe to call before LoadConfig.
-    /// </summary>
-    private void SelectKnob(int idx)
-    {
-        if (idx < 0 || idx >= 5) return;
-        _selectedKnob = idx;
-
-        var panels = new[] { Led0Panel, Led1Panel, Led2Panel, Led3Panel, Led4Panel };
-        for (int i = 0; i < 5; i++)
-        {
-            panels[i].Visibility = i == idx ? Visibility.Visible : Visibility.Collapsed;
-            UpdateSelectorCardActive(i);
-        }
-    }
-
-    /// <summary>
-    /// Apply the active/inactive styling to a selector card based on whether
-    /// its index matches _selectedKnob.
-    /// </summary>
-    private void UpdateSelectorCardActive(int idx)
-    {
-        var card = _selectorCards[idx];
-        if (card == null) return;
-
-        bool active = idx == _selectedKnob;
-        if (active)
-        {
-            // Selected: accent-tinted fill (no thick bright outline)
-            card.Background = new SolidColorBrush(Color.FromArgb(0x2E, ThemeManager.Accent.R, ThemeManager.Accent.G, ThemeManager.Accent.B));
-            card.BorderBrush = new SolidColorBrush(Color.FromArgb(0x55, ThemeManager.Accent.R, ThemeManager.Accent.G, ThemeManager.Accent.B));
-            card.BorderThickness = new Thickness(1);
-        }
-        else
-        {
-            card.SetResourceReference(Border.BackgroundProperty, "CardBgBrush");
-            card.SetResourceReference(Border.BorderBrushProperty, "CardBorderBrush");
-            card.BorderThickness = new Thickness(1);
-        }
-
-        card.Opacity = _ledEnabled[idx] ? 1.0 : 0.4;
-    }
-
     private void BuildChannelControls()
     {
-        var panels = new[] { Led0Panel, Led1Panel, Led2Panel, Led3Panel, Led4Panel };
-
         for (int i = 0; i < 5; i++)
         {
             int idx = i;
-            var panel = panels[i];
+            // The effect-specific cards come first: some effects do nothing until those are set.
+            var panel = _knobSettings[i] = new StackPanel { Visibility = Visibility.Collapsed };
 
-            // Header block moved to KnobSelectorRow — the selector card above
-            // the editor shows the knob label, effect icon, effect name, and
-            // color dots. _headers[i] / _headerIcons[i] / _headerEffects[i]
-            // are populated by BuildKnobSelectorRow().
-
-            // ── SPEED + BRIGHTNESS inline row (right under knob selector) ──
             var speedSlider = new StyledSlider
             {
                 Minimum = 1,
@@ -1682,28 +1157,22 @@ public partial class LightsView : UserControl
             };
             _brightnessSliders[i] = brightSlider;
 
-            var sbRow = MakeSpeedBrightnessRow(speedSlider, brightSlider, "BRIGHTNESS (THIS KNOB)");
-            _speedPanels[i] = sbRow;
-            panel.Children.Add(sbRow);
-
             // ── EFFECT card ──
             var effectPicker = new EffectPickerControl(showGlobal: false, showFavorites: false)
             {
                 Margin = new Thickness(0, 0, 0, 4),
-                ToolTip = "Choose the LED lighting effect for this knob",
             };
             effectPicker.SelectionChanged += (_, _) =>
             {
                 if (_loading) return;
                 ApplyEffectPresetColors(idx, effectPicker.SelectedEffect);
                 UpdateVisibility(idx, effectPicker.SelectedEffect);
-                UpdateHeaderEffect(idx);
+                OnKnobEffectPicked(idx);
                 QueueSave();
             };
             effectPicker.EffectHovered += (_, effect) => PreviewEffectOnHardware(idx, effect);
             effectPicker.EffectHoverEnd += (_, _) => EndEffectPreview(idx);
             _effectPickers[i] = effectPicker;
-            panel.Children.Add(MakeSectionCard("EFFECT", effectPicker));
 
             // ── COLORS card ──
             var colorSection = new StackPanel();
@@ -1743,19 +1212,10 @@ public partial class LightsView : UserControl
 
             var colorCard = MakeSectionCard("COLORS", colorSection);
             _colorSections[i] = colorCard;
-            panel.Children.Add(colorCard);
 
             // Reactive mode picker (only visible for AudioReactive)
             var reactiveContainer = new StackPanel();
-            var modeCombo = new ActionPicker
-            {
-                HorizontalAlignment = HorizontalAlignment.Stretch,
-            };
-            modeCombo.AddItem("Beat Pulse", "BeatPulse", "MusicNote", Color.FromRgb(0xFF, 0x80, 0xAB), "Bass drives all knob brightness simultaneously");
-            modeCombo.AddItem("Spectrum Bands", "SpectrumBands", "Equalizer", Color.FromRgb(0x64, 0xB5, 0xF6), "Each knob = its own frequency band");
-            modeCombo.AddItem("Color Shift", "ColorShift", "PaletteOutline", Color.FromRgb(0xBA, 0x68, 0xC8), "Hue shifts across spectrum based on audio energy");
-            modeCombo.AddItem("OBS Meter", "ObsMeter", "Broadcast", Color.FromRgb(0x7C, 0x4D, 0xFF), "LEDs show the live OBS level of the OBS source this knob controls");
-            modeCombo.Select("SpectrumBands");
+            var modeCombo = MakeReactiveModePicker("The lights show the live OBS level of the OBS source this knob controls");
             modeCombo.SelectionChanged += (_, _) => { if (!_loading) QueueSave(); };
             _reactiveModeComboBoxes[idx] = modeCombo;
             reactiveContainer.Children.Add(modeCombo);
@@ -1872,11 +1332,11 @@ public partial class LightsView : UserControl
             };
             _activityDurationSliders[idx] = activityDurationSlider;
             activityContainer.Children.Add(activityDurationSlider);
-            panel.Children.Add(MakeSectionCardWithHelp("ACTIVITY FLASH",
+            var flashCard = MakeSectionCardWithHelp("ACTIVITY FLASH",
                 "While you turn this knob or press its button, this effect temporarily replaces the knob's normal effect. "
                 + "The normal effect comes back when the duration runs out.\n\n"
                 + "None turns it off, so the knob always shows its normal effect.",
-                activityContainer));
+                activityContainer);
 
             // DeviceSelect rows (hidden unless DeviceSelect effect)
             var deviceSelectContainer = new StackPanel { Visibility = Visibility.Collapsed };
@@ -1944,23 +1404,10 @@ public partial class LightsView : UserControl
 
             _deviceSelectPanels[idx] = deviceSelectContainer;
             panel.Children.Add(MakeConditionalCard("DEVICE COLORS", deviceSelectContainer));
+            panel.Children.Add(colorCard);
+            panel.Children.Add(MakeSliderCard(("BRIGHTNESS", brightSlider), ("SPEED", speedSlider)));
+            panel.Children.Add(flashCard);
         }
-    }
-
-    private void UpdateHeaderEffect(int idx)
-    {
-        var effect = _effectPickers[idx].SelectedEffect;
-        var name = effect.ToString();
-        // Add spaces before capitals for display
-        var display = System.Text.RegularExpressions.Regex.Replace(name, "(?<!^)([A-Z])", " $1");
-
-        _headerEffects[idx].Text = display;
-
-        var tileColor = Controls.EffectPickerControl.EffectColors
-            .GetValueOrDefault(effect, ThemeManager.Accent);
-        _headerIcons[idx].EffectKind = effect;
-        _headerIcons[idx].TileColor = tileColor;
-        _headerIcons[idx].AccentColor = _colors2[idx];
     }
 
     private Border MakeProgramAppChip(int idx)
@@ -2372,7 +1819,7 @@ public partial class LightsView : UserControl
                 _colors1[idx] = chosen;
                 SetSwatchColor(_color1Swatches[idx], chosen);
             }
-            UpdateHeaderEffect(idx);
+            RefreshStage();
             QueueSave();
         }
     }
@@ -2689,7 +2136,6 @@ public partial class LightsView : UserControl
         _color2Panels[idx].Visibility = (!noColors && needsColor2) || flashNeeds2 ? Visibility.Visible : Visibility.Collapsed;
         _color3Panels[idx].Visibility = (!noColors && (needsProgramStatusColors || muteUnmutedNeeds2)) ? Visibility.Visible : Visibility.Collapsed;
         _color4Panels[idx].Visibility = (!noColors && (needsProgramStatusColors || muteMutedNeeds2)) ? Visibility.Visible : Visibility.Collapsed;
-        _speedPanels[idx].Visibility = Visibility.Visible; // always show (brightness is always relevant)
         _reactiveModePanels[idx].Visibility = isReactive ? Visibility.Visible : Visibility.Collapsed;
         _programNamePanels[idx].Visibility = needsProgramName ? Visibility.Visible : Visibility.Collapsed;
         _programStatusEffectPanels[idx].Visibility = needsProgramStatusColors ? Visibility.Visible : Visibility.Collapsed;
@@ -2766,13 +2212,6 @@ public partial class LightsView : UserControl
 
     private void SetupStripContextMenus()
     {
-        // Context menus live on the selector cards — right-clicking a card
-        // now shows Copy/Paste/Reset for that knob. All 5 LED panels share a
-        // single editor Border, so attaching to the panels' parent would give
-        // every card the same menu.
-        for (int i = 0; i < 5; i++)
-            _ledBorders[i] = _selectorCards[i];
-
         var menuBg = FindBrush("CardBgBrush");
         var menuFg = LightsView.ThemeBrush("TextPrimaryBrush");
         var menuBorder = FindBrush("CardBorderBrush");
@@ -2780,23 +2219,22 @@ public partial class LightsView : UserControl
         for (int i = 0; i < 5; i++)
         {
             int idx = i;
-            var border = _ledBorders[i];
 
             var copyItem = new MenuItem
             {
-                Header = "Copy Channel",
+                Header = "Copy lights",
                 Foreground = menuFg,
                 Background = menuBg,
             };
             var pasteItem = new MenuItem
             {
-                Header = "Paste Channel",
+                Header = "Paste lights",
                 Foreground = menuFg,
                 Background = menuBg,
             };
             var resetItem = new MenuItem
             {
-                Header = "Reset to Default",
+                Header = "Reset to default",
                 Foreground = new SolidColorBrush(Color.FromRgb(0xFF, 0x88, 0x88)),
                 Background = menuBg,
             };
@@ -2850,7 +2288,7 @@ public partial class LightsView : UserControl
                 SetSwatchColor(_color2Swatches[idx], _colors2[idx]);
                 SetSwatchColor(_color3Swatches[idx], _colors3[idx]);
                 SetSwatchColor(_color4Swatches[idx], _colors4[idx]);
-                UpdateHeaderEffect(idx);
+                RefreshStage();
                 _speedSliders[idx].Value = Math.Clamp(light.EffectSpeed, 1, 100);
                 if (_reactiveModeComboBoxes[idx] != null)
                     _reactiveModeComboBoxes[idx].Select(light.ReactiveMode.ToString());
@@ -2904,7 +2342,7 @@ public partial class LightsView : UserControl
                 SetSwatchColor(_color2Swatches[idx], _colors2[idx]);
                 SetSwatchColor(_color3Swatches[idx], _colors3[idx]);
                 SetSwatchColor(_color4Swatches[idx], _colors4[idx]);
-                UpdateHeaderEffect(idx);
+                RefreshStage();
                 _speedSliders[idx].Value = 50;
                 if (_programNameBoxes[idx] != null)
                     _programNameBoxes[idx].Text = "";
@@ -2936,7 +2374,9 @@ public partial class LightsView : UserControl
                 BorderThickness = new Thickness(1),
             };
 
-            contextMenu.ContextMenuOpening += (_, _) =>
+            // One effect for all knobs has nothing to copy per knob
+            _stage.Cards[idx].ContextMenuOpening += (_, e) => e.Handled = _globalEnabled || _calibrationMode;
+            contextMenu.Opened += (_, _) =>
             {
                 pasteItem.IsEnabled = _lightClipboard != null;
                 pasteItem.Opacity = _lightClipboard != null ? 1.0 : 0.4;
@@ -2947,7 +2387,7 @@ public partial class LightsView : UserControl
             contextMenu.Items.Add(separator);
             contextMenu.Items.Add(resetItem);
 
-            border.ContextMenu = contextMenu;
+            _stage.Cards[idx].ContextMenu = contextMenu;
         }
     }
 
@@ -3105,6 +2545,7 @@ public partial class LightsView : UserControl
         // LedBrightness is written by SetAllKnobsBrightness only, so saving another setting
         // can't undo a brightness set by a knob or button.
         _onSave(_config);
+        RefreshStage();
     }
 
     /// <summary>Shared quiet grey section header (UiKit) — theme brushes update live.</summary>
@@ -3123,46 +2564,6 @@ public partial class LightsView : UserControl
     /// <summary>
     /// Builds a side-by-side SPEED + BRIGHTNESS slider row (Room tab style).
     /// </summary>
-    private Grid MakeSpeedBrightnessRow(StyledSlider speedSlider, StyledSlider brightSlider, string brightnessLabel)
-    {
-        var dimBrush = ThemeBrush("TextDimBrush");
-
-        UIElement MakeSliderCell(string label, StyledSlider slider, TextBlock valLabel)
-        {
-            var cell = new StackPanel { Margin = new Thickness(0, 0, 16, 0) };
-            cell.Children.Add(new TextBlock { Text = label, FontSize = 12, FontWeight = FontWeights.SemiBold,
-                Foreground = dimBrush, Margin = new Thickness(0, 0, 0, 4) });
-            var row = new DockPanel();
-            DockPanel.SetDock(valLabel, Dock.Right);
-            row.Children.Add(valLabel);
-            row.Children.Add(slider);
-            cell.Children.Add(row);
-            return cell;
-        }
-
-        var grid = new Grid { Margin = new Thickness(0, 4, 0, 8) };
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-
-        var speedLabel = new TextBlock { Text = $"{(int)speedSlider.Value}%", FontSize = 12, FontWeight = FontWeights.SemiBold,
-            VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0) };
-        speedLabel.SetResourceReference(TextBlock.ForegroundProperty, "AccentBrush");
-        speedSlider.ValueChanged += (_, _) => speedLabel.Text = $"{(int)speedSlider.Value}%";
-        var speedCell = MakeSliderCell("SPEED", speedSlider, speedLabel);
-        Grid.SetColumn(speedCell as FrameworkElement, 0);
-        grid.Children.Add(speedCell);
-
-        var brightLabel = new TextBlock { Text = $"{(int)brightSlider.Value}%", FontSize = 12, FontWeight = FontWeights.SemiBold,
-            VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0) };
-        brightLabel.SetResourceReference(TextBlock.ForegroundProperty, "AccentBrush");
-        brightSlider.ValueChanged += (_, _) => brightLabel.Text = $"{(int)brightSlider.Value}%";
-        var brightCell = MakeSliderCell(brightnessLabel, brightSlider, brightLabel);
-        Grid.SetColumn(brightCell as FrameworkElement, 1);
-        grid.Children.Add(brightCell);
-
-        return grid;
-    }
-
     private void PlaceAllKnobsBrightness(Grid headerGrid, StackPanel headerActions, FrameworkElement pageHeader, bool centered)
     {
         if (_allKnobsBrightnessRow is not { } row) return;
@@ -3222,15 +2623,11 @@ public partial class LightsView : UserControl
         return row;
     }
 
-    /// <summary>A brightness slider moved: store it and move the other tab's slider along.</summary>
-    private void SetAllKnobsBrightness(int pct, StyledSlider? other)
+    private void SetAllKnobsBrightness(int pct)
     {
         if (_loading || _syncingAllKnobsBrightness || _config == null) return;
         _config.LedBrightness = pct;
         App.Rgb?.SetBrightness(pct); // live while dragging
-        _syncingAllKnobsBrightness = true;
-        if (other != null) other.Value = pct;
-        _syncingAllKnobsBrightness = false;
         QueueSave();
     }
 
@@ -3240,7 +2637,6 @@ public partial class LightsView : UserControl
         int pct = Math.Clamp(_config.LedBrightness, 0, 100);
         _syncingAllKnobsBrightness = true;
         if (_brightnessSlider != null) _brightnessSlider.Value = pct;
-        if (_perKnobAllBrightnessSlider != null) _perKnobAllBrightnessSlider.Value = pct;
         _syncingAllKnobsBrightness = false;
     }
 
@@ -3299,17 +2695,15 @@ public partial class LightsView : UserControl
             _globalEffectPicker.AccentColor = accent;
         if (_brightnessSlider != null)
             _brightnessSlider.AccentColor = accent;
-        if (_perKnobAllBrightnessSlider != null)
-            _perKnobAllBrightnessSlider.AccentColor = accent;
         foreach (var s in _speedSliders)
             if (s != null) s.AccentColor = accent;
         foreach (var s in _brightnessSliders)
             if (s != null) s.AccentColor = accent;
         if (_sldMuteBrightness != null) _sldMuteBrightness.AccentColor = accent;
 
-        // Refresh active selector card — uses ThemeManager.Accent for border/bg
-        for (int i = 0; i < 5; i++)
-            UpdateSelectorCardActive(i);
+        if (_globalSpeedSlider != null) _globalSpeedSlider.AccentColor = accent;
+        _stage.PaintAccent();
+        UpdatePresetFilterHighlight();
 
         // Refresh mode tab visuals (includes the CALIBRATION tab)
         UpdateGlobalVisibility();

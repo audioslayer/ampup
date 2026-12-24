@@ -60,16 +60,16 @@ public partial class MixerView
         _scDeviceBox = new Viewbox { Child = _scDevice, Stretch = Stretch.Uniform, VerticalAlignment = VerticalAlignment.Center };
         var root = new Grid();
         StreamControllerMixerContent.Children.Add(root);
-        _scStage = new KnobStage { Root = root, Knobs = _scKnobs, Sized = _scDeviceBox, Refresh = RefreshN3Knobs, Layout = LayoutScStage, PaintDevice = PaintScDevice };
+        _scStage = new KnobStage(root, ScChannelCount, _scDeviceBox, RefreshN3Knobs, LayoutScStage, PaintScDevice);
 
         var wires = new Canvas { IsHitTestVisible = false };
         for (int i = 0; i < ScChannelCount; i++)
         {
             _scKnobs[i] = new KnobUi();
             BuildScSettings(i, _scKnobs[i]);
-            BuildKnobCard(_scStage, i, _scTargetPickers[i]);
+            BuildKnobCard(_scStage, _scKnobs[i], i, _scTargetPickers[i]);
             _scKnobs[i].Card.Margin = new Thickness(0, 5, 0, 5);
-            HookKnob(_scStage, i, _scDevice.KnobHits[i]);
+            _scStage.Hook(i, _scDevice.KnobHits[i]);
             _scWires[i] = new Path { StrokeThickness = 2.4, StrokeLineJoin = PenLineJoin.Round };
             wires.Children.Add(_scWires[i]);
         }
@@ -87,7 +87,7 @@ public partial class MixerView
         _scHost.SizeChanged += (_, _) => PlaceScWires();
         _scDeviceBox.SizeChanged += (_, _) => PlaceScWires();
         _scCards.SizeChanged += (_, _) => PlaceScWires();
-        BuildKnobStage(_scStage, _scHost);
+        ShowKnobStage(_scStage, _scKnobs, _scHost);
     }
 
     private const double ScWireGap = 48;
@@ -118,7 +118,7 @@ public partial class MixerView
             SaveScTargetSelection(idx);
             UpdateScPickerVisibility(idx, target);
             RefreshN3Knobs();
-            if (target == "apps" || _scStage.Open) SelectKnob(_scStage, idx); // the apps are chosen in the panel
+            if (target == "apps" || _scStage.Open) _scStage.Select(idx); // the apps are chosen in the panel
         };
         _scTargetPickers[idx] = picker;
 
@@ -159,7 +159,7 @@ public partial class MixerView
 
         _scCards.Measure(new Size(_scCards.Width, double.PositiveInfinity));
         _scStage.Root.Height = Math.Max(_scCards.DesiredSize.Height, Width(full) / shape) + 40;
-        MoveKnobStage(_scStage, Width(full - KnobPanelRoom(_scStage)), animate);
+        _scStage.Resize(Width(full - _scStage.PanelRoom), animate);
     }
 
     /// <summary>Run each wire from its knob to its card, through the gap between them.</summary>
@@ -220,7 +220,7 @@ public partial class MixerView
             }
             else parts.Add(target == "sc_space_cycle" ? "One click = next Space" : target == "sc_page_cycle" ? "One click = next page" : "Pick what this knob controls");
             SetKnobDetail(ui, KnobApps(target, ScKnob(i)), parts);
-            PaintKnob(_scStage, i);
+            _scStage.Paint(i);
         }
         RefreshScKeyPictures();
     }
@@ -332,7 +332,7 @@ public partial class MixerView
             ? Visibility.Visible
             : Visibility.Collapsed;
         StreamControllerMixerPanel.Margin = new Thickness(0, surface == DeviceSurface.Both ? 10 : 0, 0, 0);
-        CloseKnobPanels();
+        foreach (var stage in _knobStages) stage.Close();
         RefreshScKeyPictures();
     }
 

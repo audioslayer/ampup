@@ -69,6 +69,9 @@ namespace AmpUp.Controls
             }
         }
 
+        /// <summary>The name an effect goes by in this picker.</summary>
+        public string LabelOf(LightEffect effect) => _tiles.FirstOrDefault(t => t.Effect == effect)?.Label.Text ?? effect.ToString();
+
         // ── Category visibility ──────────────────────────────────────────
         private readonly List<TextBlock> _categoryHeaders = new();
         private readonly List<WrapPanel> _categoryPanels = new();
@@ -313,7 +316,7 @@ namespace AmpUp.Controls
                 _favoritesHeader = new TextBlock
                 {
                     Text = "FAVORITES",
-                    FontSize = 9,
+                    FontSize = 11,
                     FontWeight = FontWeights.SemiBold,
                     Foreground = ThemeBrush("TextDimBrush"),
                     Margin = new Thickness(2, 6, 0, 4),
@@ -348,13 +351,13 @@ namespace AmpUp.Controls
             {
                 (LightEffect.SingleColor,  "●",   "Solid",    false),
                 (LightEffect.ColorBlend,   "◑",   "Blend",    false),
-                (LightEffect.ColorBlendMute,   "◑⊘",  "Blend+Mute",false),
+                (LightEffect.ColorBlendMute,   "◑⊘",  "Blend + Mute",false),
                 (LightEffect.PositionFill, "▂▅█", "Fill",     false),
-                (LightEffect.PositionBlend,    "▂▄▇", "PosBlend",  false),
+                (LightEffect.PositionBlend,    "▂▄▇", "Position Blend",  false),
                 (LightEffect.BlendSweep,       "◧▸",  "Sweep",     false),
-                (LightEffect.PositionBlendMute,"▂▄⊘", "Pos+Mute",false),
-                (LightEffect.CycleFill,    "▂▅⟳", "CycleFill", false),
-                (LightEffect.RainbowFill,  "▂▅🌈","RbwFill",   false),
+                (LightEffect.PositionBlendMute,"▂▄⊘", "Position Mute",false),
+                (LightEffect.CycleFill,    "▂▅⟳", "Cycle Fill", false),
+                (LightEffect.RainbowFill,  "▂▅🌈","Rainbow Fill",   false),
                 (LightEffect.GradientFill, "◐",   "Gradient", false),
             }).ToArray());
 
@@ -366,15 +369,15 @@ namespace AmpUp.Controls
                 (LightEffect.Fire,         "♨",   "Fire",    false),
                 (LightEffect.Comet,        "☄",   "Comet",   false),
                 (LightEffect.Sparkle,      "✦",   "Sparkle", false),
-                (LightEffect.PingPong,     "⟷",  "Pong",    false),
+                (LightEffect.PingPong,     "⟷",  "Ping Pong",    false),
                 (LightEffect.Stack,        "▁▃▆", "Stack",   false),
                 (LightEffect.Wave,         "∿",   "Wave",    false),
                 (LightEffect.Candle,       "♢",   "Candle",  false),
                 (LightEffect.RainbowWave,  "≈",   "Rainbow", false),
                 (LightEffect.RainbowCycle, "⟳",   "Cycle",   false),
                 (LightEffect.Wheel,        "⟲",   "Wheel",   false),
-                (LightEffect.RainbowWheel, "⊚",   "R.Wheel", false),
-                (LightEffect.Heartbeat,    "♥",   "Heart",   false),
+                (LightEffect.RainbowWheel, "⊚",   "Rainbow Wheel", false),
+                (LightEffect.Heartbeat,    "♥",   "Heartbeat",   false),
                 (LightEffect.Plasma,       "◈",   "Plasma",  false),
                 (LightEffect.Drip,         "◊",   "Drip",    false),
             });
@@ -385,12 +388,12 @@ namespace AmpUp.Controls
                 (LightEffect.DeviceMute,    "⊘",   "Mute",     false),
                 (LightEffect.ObsLive,       "●",   "OBS On Air", false),
                 (LightEffect.AudioReactive, "♫",   "Audio",    false),
-                (LightEffect.AudioPositionBlend, "♫⬍", "Audio+Pos", false),
+                (LightEffect.AudioPositionBlend, "♫⬍", "Audio + Blend", false),
                 (LightEffect.ProgramMute,   "⊗",   "App Mute", false),
                 (LightEffect.ProgramStatus, "▂●×", "App Status", false),
                 (LightEffect.AppGroupMute,  "⊞",   "Group",    false),
                 (LightEffect.DeviceSelect,  "⬡",   "Device",   false),
-                (LightEffect.DevicePositionFill, "⬡▂", "Dev+Pos", false),
+                (LightEffect.DevicePositionFill, "⬡▂", "Device + Fill", false),
             });
 
             if (_showGlobal)
@@ -402,7 +405,7 @@ namespace AmpUp.Controls
                     (LightEffect.ColorWave,      "≋",   "Wave",     false),
                     (LightEffect.Segments,       "▮▯",  "Bands",    false),
                     (LightEffect.TheaterChase,   "⋯",   "Chase",    false),
-                    (LightEffect.RainbowScanner, "⟿",   "R.Scan",   false),
+                    (LightEffect.RainbowScanner, "⟿",   "Rainbow Scan",   false),
                     (LightEffect.SparkleRain,    "✧",   "Sparkle",  false),
                     (LightEffect.BreathingSync,  "≈",   "Breath",   false),
                     (LightEffect.FireWall,       "♨",   "Inferno",  false),
@@ -431,41 +434,41 @@ namespace AmpUp.Controls
                     (LightEffect.OpalWave,       "≈",   "Opal",     false),
                     (LightEffect.Bloom,          "◌",   "Bloom",    false),
                     (LightEffect.ColorTwinkle,   "✦",   "Twinkle",  false),
-                    (LightEffect.AuroraVeil,       "AV", "A.Veil",   false),
+                    (LightEffect.AuroraVeil,       "AV", "Aurora Veil",   false),
                     (LightEffect.SolarStorm,       "SS", "Solar",    false),
                     (LightEffect.StarlightCanopy,  "SC", "Canopy",   false),
-                    (LightEffect.PlasmaBloom,      "PB", "P.Bloom",  false),
+                    (LightEffect.PlasmaBloom,      "PB", "Plasma Bloom",  false),
                     (LightEffect.RippleRoom,       "RR", "Ripple",   false),
-                    (LightEffect.PrismDrift,       "PD", "P.Drift",  false),
-                    (LightEffect.NebulaRain,       "NR", "N.Rain",   false),
-                    (LightEffect.ReactiveAurora,   "RA", "R.Aurora", false),
+                    (LightEffect.PrismDrift,       "PD", "Prism Drift",  false),
+                    (LightEffect.NebulaRain,       "NR", "Nebula Rain",   false),
+                    (LightEffect.ReactiveAurora,   "RA", "Live Aurora", false),
                     (LightEffect.LiquidGlass,      "LG", "Glass",    false),
                     (LightEffect.ChromaLayerStack, "CL", "Chroma",   false),
                     (LightEffect.ColorMelt,        "◉",  "Melt",     false),
-                    (LightEffect.GradientFlow,     "≋",  "Grad Flow",false),
+                    (LightEffect.GradientFlow,     "≋",  "Gradient Flow",false),
                     (LightEffect.Kaleidoscope,     "❖",  "Kaleido",  false),
                     (LightEffect.NeonFlux,         "NF", "Neon Flux",false),
                     (LightEffect.PastelDrift,      "✿",  "Pastel",   false),
                     (LightEffect.DuetChase,        "⇄",  "Duet",     false),
                     (LightEffect.CloudShift,       "☁",  "Clouds",   false),
                     (LightEffect.SunsetGlow,       "☀",  "Sunset",   false),
-                    (LightEffect.CometTrail,       "⤳",  "C.Trail",  false),
+                    (LightEffect.CometTrail,       "⤳",  "Comet Trail",  false),
                     (LightEffect.SpectrumPulse,    "♫",  "Spectrum", false),
                     (LightEffect.Heatwave,         "♨",  "Heatwave", false),
                     (LightEffect.Mirage,           "≈",  "Mirage",   false),
                     (LightEffect.CandyStripe,      "▥",  "Candy",    false),
                     (LightEffect.Riptide,          "∿",  "Riptide",  false),
                     (LightEffect.Moonbeam,         "☾",  "Moonbeam", false),
-                    (LightEffect.ColorClouds,      "☁",  "Clouds+",  false),
+                    (LightEffect.ColorClouds,      "☁",  "Color Clouds",  false),
                     (LightEffect.FireflyGarden,    "✣",  "Fireflies",false),
                     (LightEffect.Sparkler,         "✺",  "Sparkler", false),
                     (LightEffect.DancingShadows,   "◐",  "Shadows",  false),
                     (LightEffect.NovaBurst,        "✹",  "Nova",     false),
-                    (LightEffect.ChromaticSpring,  "≋",  "C.Spring", false),
+                    (LightEffect.ChromaticSpring,  "≋",  "Chroma Spring", false),
                     (LightEffect.RgbOverdrive,     "⚡",  "Overdrive",false),
                     (LightEffect.LaserGrid,        "╳",  "Lasers",   false),
                     (LightEffect.Hyperdrive,       "»",  "Hyperdrive",false),
-                    (LightEffect.PrismPulse,       "◇",  "P.Pulse",  false),
+                    (LightEffect.PrismPulse,       "◇",  "Prism Pulse",  false),
                     (LightEffect.ColorJuggle,      "●",  "Juggle",   false),
                     (LightEffect.SpectrumSurge,    "≋",  "Surge",    false),
                     (LightEffect.BlackHole,        "●",  "Black Hole",false),
@@ -488,7 +491,7 @@ namespace AmpUp.Controls
             var header = new TextBlock
             {
                 Text = title,
-                FontSize = 9,
+                FontSize = 11,
                 FontWeight = FontWeights.SemiBold,
                 Foreground = ThemeBrush("TextDimBrush"),
                 Margin = new Thickness(2, 6, 0, 4),

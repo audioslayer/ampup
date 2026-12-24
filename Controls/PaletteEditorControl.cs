@@ -21,13 +21,11 @@ public class PaletteEditorControl : FrameworkElement
     private const double ChipY = GradientBarHeight + 14;
     private const double AddButtonSize = 16;
     private const double PresetRowY = GradientBarHeight + 34;
-    private const double PresetSwatchW = 40;
+    private const double PresetSwatchW = 50;
     private const double PresetSwatchH = 20;
     private const double PresetGap = 4;
     private const double PresetLabelH = 12;
     private const double PresetRowH = PresetSwatchH + PresetLabelH + 2;
-    private const double PresetRows = 2; // wraps into 2 rows
-    private const double TotalHeight = PresetRowY + PresetRowH * PresetRows + 4;
 
     // State
     private ColorPalette _palette = new("Custom",
@@ -112,7 +110,6 @@ public class PaletteEditorControl : FrameworkElement
 
     public PaletteEditorControl()
     {
-        Height = TotalHeight;
         Cursor = Cursors.Arrow;
         // Theme-aware drawing: repaint when the accent or card theme changes.
         Action repaint = () => Dispatcher.BeginInvoke(new Action(InvalidateVisual));
@@ -500,13 +497,15 @@ public class PaletteEditorControl : FrameworkElement
 
     protected override Size MeasureOverride(Size availableSize)
     {
-        return new Size(
-            double.IsInfinity(availableSize.Width) ? 300 : availableSize.Width,
-            TotalHeight);
+        // As many rows as it takes to show every preset at this width
+        double width = double.IsInfinity(availableSize.Width) ? 300 : availableSize.Width;
+        int perRow = Math.Max(1, (int)((width + PresetGap) / (PresetSwatchW + PresetGap)));
+        int rows = (BuiltInPalettes.All.Length + perRow - 1) / perRow;
+        return new Size(width, PresetRowY + PresetRowH * rows + 4);
     }
 
     protected override Size ArrangeOverride(Size finalSize)
     {
-        return new Size(finalSize.Width, TotalHeight);
+        return finalSize;
     }
 }

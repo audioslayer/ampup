@@ -1363,7 +1363,7 @@ public partial class MixerView : UserControl
     {
         var accent = ThemeManager.Accent;
 
-        foreach (var stage in _knobStages) PaintKnobAccent(stage);
+        foreach (var stage in _knobStages) stage.PaintAccent();
 
         // Update all custom controls
         for (int i = 0; i < 5; i++)
