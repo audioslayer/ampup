@@ -3,9 +3,9 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
     <!-- Layout is built in code-behind (BuildUi) so it can share the
-         section-card / switch / pill helpers used by the Room tab. -->
-    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+         builders of the other pages (UiKit, CatalogPanel). -->
+    <ScrollViewer x:Name="PageScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
                   Background="Transparent">
-        <StackPanel x:Name="RootPanel" Margin="0,0,0,24" />
+        <StackPanel x:Name="RootPanel" Margin="0,0,0,4" />
     </ScrollViewer>
 </UserControl>

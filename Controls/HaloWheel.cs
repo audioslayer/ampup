@@ -26,6 +26,8 @@ public sealed class HaloWheel : Grid
     public event Action<int>? SegmentClicked;
     /// <summary>Fires when a segment is right-clicked, with its index and the segment shape (menu anchor).</summary>
     public event Action<int, FrameworkElement>? SegmentRightClicked;
+    /// <summary>Fires when another item is highlighted, by the mouse too.</summary>
+    public event Action<int>? HighlightChanged;
 
     private readonly List<QuickWheelItem> _items = new();
     private string _kind = "";
@@ -152,6 +154,7 @@ public sealed class HaloWheel : Grid
         if (index == _highlighted) return;
         _highlighted = index;
         Render();
+        HighlightChanged?.Invoke(index);
     }
 
     private void Render()
