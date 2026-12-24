@@ -42,6 +42,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - **Settings redesigned.** Devices shows your Turn Up and N3 as they look now, with your own lights and keys. Themes and accent colors show a preview before you pick them, and profiles show their light colors. Every integration has the same layout, with its status and what you can do with it.
 - **Groups redesigned.** Tick apps and devices from icon tiles with search, and see which knobs and buttons use each group. Click one to open it.
 - **Mixer: Smart mix and Audio sessions redesigned.** Voice ducking shows who gets quieter and by how much, and auto profile rules are app and profile tiles.
+- **On-Screen Display redesigned.** See your overlays on a drawing of your own screen, click where they should appear, and watch how long they stay. For Quick Wheels, click a slice on the wheel to change it, reorder slices, and pick the button that opens it on a picture of your controller. The overlays themselves follow your theme and accent color.
+- **Tray mixer redesigned:** real app icons, volume bars that show the live sound, and one-click buttons to put an app on a knob. The right-click menu matches.
+- **Dialogs and setup guides** share one look. Esc closes them and Enter does the main thing. Setup guides show all their steps at a glance and tell you what's wrong when something is missing. The icon picker, Home Assistant light picker and Turn Up import use tiles.
+- Lists, menus and sliders look and work the same across the app, with search and arrow keys, and short lists no longer open in a big empty box.
 - **Pick an app** window redesigned: icon tiles with proper names, everything in your Start menu instead of a short fixed list, Browse for any other app, and no Windows background processes.
 - **Turn Up / N3 tabs** at the top of Mixer and Buttons when you use both controllers. AmpUp remembers which one you were on, and Overview shows both. This replaces "Show in Mixer, Buttons & Lights" in Settings.
 - Every page is drawn a little smaller, so more fits on screen.
@@ -61,6 +65,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   - Effects have full names (Position Blend instead of PosBlend), and one that needs an app or device says so in orange and opens the panel to choose it.
 
 ### Fixed
+- A new overlay could disappear right away when the one before it was fading out.
+- Quick Wheel opened off-center on screens with display scaling.
+- A Quick Wheel's button no longer changes by itself when its controller is turned off in Settings.
+- Closing the Govee setup guide while it was connecting could crash.
+- Turn Up import: a knob you give another target no longer keeps its old name.
 - Mixer: an app put on a knob from Audio sessions could be lost at the next save, or replace the apps of a group that knob used earlier.
 - Switching profile from Settings could bring back old Corsair and Spotify settings.
 - Settings moved from another PC or Windows user: icons and apps saved with the old user folder are found in yours, so keys aren't blank and apps open.

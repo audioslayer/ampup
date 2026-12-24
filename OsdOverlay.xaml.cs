@@ -27,7 +27,7 @@ public partial class OsdOverlay : Window
         RootPanel.Children.Add(_card);
 
         _fadeOut = (Storyboard)FindResource("FadeOut");
-        _fadeOut.Completed += (_, _) => Hide();
+        _fadeOut.Completed += (_, _) => { if (_closing) Hide(); };
 
         _dismissTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
         _dismissTimer.Tick += (_, _) =>
@@ -70,7 +70,6 @@ public partial class OsdOverlay : Window
 
     private void Display(double seconds, Action fill)
     {
-        _closing = false;
         _dismissTimer.Stop();
         fill();
         Width = _card.Width + 32; // the margin around the card, where its glow shows
@@ -201,6 +200,6 @@ public partial class OsdOverlay : Window
     {
         if (_closing) return;
         _closing = true;
-        _fadeOut.Begin(this);
+        _fadeOut.Begin(this, isControllable: true); // so a new event can stop it
     }
 }

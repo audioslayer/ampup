@@ -326,8 +326,8 @@ public partial class OsdView
     {
         double cards = Math.Clamp(width * 0.23, 292, 370);
         _popupColumn.Width = cards;
-        double maxWidth = Math.Clamp(Math.Min(width - cards - 26 - 40 - 2 * Bezel, width * 0.6), 240, 1240);
-        double maxHeight = Math.Clamp(height - 330, Math.Min(270, maxWidth * 0.62), 600);
+        double maxWidth = Math.Clamp(Math.Min(width - cards - 26 - 40 - 2 * Bezel, width * 0.6), 240, 2000);
+        double maxHeight = Math.Clamp(height - 330, Math.Min(270, maxWidth * 0.62), 900);
         double w = Math.Min(maxWidth, maxHeight * _screenRatio), h = w / _screenRatio;
         w = Math.Round(w);
         h = Math.Round(h);
@@ -348,7 +348,7 @@ public partial class OsdView
             Place(_spotMarks[i], at.X, at.Y, markW, markH);
         }
         // Fill the window: the light on the stage may use what's left
-        _overlayStage.MinHeight = Math.Clamp(height - _screensCard.ActualHeight - 10, 0, 900);
+        _overlayStage.MinHeight = Math.Clamp(height - _screensCard.ActualHeight - 10, 0, 1300);
         PlacePopup(slide: false);
     }
 

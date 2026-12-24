@@ -274,8 +274,8 @@ public partial class OsdView
     private void AddWheel()
     {
         // The first button that isn't doing anything on hold yet, so a new wheel never takes one by surprise
-        var free = Triggers().Where(t => !_wheels.Any(w => w.Enabled && Uses(w, t)) && !HasHoldAction(t)).ToList();
-        var trigger = free.Count > 0 ? free[0] : Triggers().First();
+        var free = WheelTriggers().Where(t => !_wheels.Any(w => w.Enabled && Uses(w, t)) && !HasHoldAction(t)).ToList();
+        var trigger = free.Count > 0 ? free[0] : WheelTriggers().First();
         _wheels.Add(new QuickWheelConfig { Enabled = free.Count > 0, Device = trigger.Device, TriggerButton = trigger.Index });
         _part = WheelPart.Items;
         SelectWheel(_wheels.Count - 1);
@@ -562,7 +562,7 @@ public partial class OsdView
     private static bool Uses(QuickWheelConfig w, Trigger t) => w.Device == t.Device && w.TriggerButton == t.Index;
 
     /// <summary>The buttons of the devices in use, in reading order.</summary>
-    private IEnumerable<Trigger> Triggers()
+    private IEnumerable<Trigger> WheelTriggers()
     {
         var mode = _config?.HardwareMode ?? HardwareMode.Auto;
         if (mode != HardwareMode.StreamControllerOnly)
@@ -656,7 +656,7 @@ public partial class OsdView
     private void RefreshOpensPart()
     {
         if (Wheel is not { } wheel) return;
-        var shown = Triggers().Append(new Trigger(wheel.Device, wheel.TriggerButton)).ToHashSet();
+        var shown = WheelTriggers().Append(new Trigger(wheel.Device, wheel.TriggerButton)).ToHashSet();
         _turnUpBox.Visibility = Vis(shown.Any(t => t.Device == QuickWheelDevice.TurnUp));
         _n3Box.Visibility = Vis(shown.Any(t => t.Device != QuickWheelDevice.TurnUp));
         _turnUp.Config = _config;

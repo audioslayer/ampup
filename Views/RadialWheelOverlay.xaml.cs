@@ -32,6 +32,8 @@ public partial class RadialWheelOverlay : Window
         InitializeComponent();
         RootGrid.Children.Add(_wheel);
         _wheel.SegmentClicked += ConfirmAndDismiss;
+        // Only now is the scaling of the screen known
+        SourceInitialized += (_, _) => CenterOnScreen();
         Loaded += (_, _) =>
         {
             Focus();
@@ -95,8 +97,11 @@ public partial class RadialWheelOverlay : Window
         var screen = (_monitorIndex >= 0 && _monitorIndex < screens.Length)
             ? screens[_monitorIndex]
             : System.Windows.Forms.Screen.PrimaryScreen ?? screens[0];
-        Left = screen.WorkingArea.Left + (screen.WorkingArea.Width - Width) / 2;
-        Top = screen.WorkingArea.Top + (screen.WorkingArea.Height - Height) / 2;
+        // WorkingArea is in pixels, a window's place isn't
+        double scale = PresentationSource.FromVisual(this)?.CompositionTarget?.TransformFromDevice.M11 ?? 1;
+        var area = screen.WorkingArea;
+        Left = area.Left * scale + (area.Width * scale - Width) / 2;
+        Top = area.Top * scale + (area.Height * scale - Height) / 2;
     }
 
     // ── Animation helpers ────────────────────────────────────────────

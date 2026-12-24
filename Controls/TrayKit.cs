@@ -112,6 +112,10 @@ internal static class TrayKit
         if (knob == null) return false;
         knob.Target = takeOff ? "none" : app;
         knob.Label = takeOff ? $"Knob {index + 1}" : app;
+        // Nothing left of what the knob did before
+        knob.Apps = new List<string>();
+        knob.AppGroup = "";
+        knob.DeviceId = "";
         return true;
     }
 

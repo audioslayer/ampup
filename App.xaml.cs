@@ -2709,7 +2709,7 @@ public partial class App : Application
         {
             var oldIcon = _trayIcon.Icon;
             _trayIcon.Icon = CreateTrayIcon(anyConnected);
-            _trayIcon.Text = anyConnected ? "Amp Up — Connected" : "Amp Up — Disconnected";
+            _trayIcon.Text = anyConnected ? "Amp Up: Connected" : "Amp Up: Disconnected";
             oldIcon?.Dispose();
         }
 

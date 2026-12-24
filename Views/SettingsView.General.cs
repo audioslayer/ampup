@@ -101,8 +101,7 @@ public partial class SettingsView
         AccentSwatches.Children.Add(BuildSwatch("Pick your own color", ThemeManager.Accent, rainbow, custom, custom ? MaterialIconKind.Check : MaterialIconKind.Plus, () =>
         {
             var dialog = new ColorPickerDialog(ThemeManager.Accent) { Owner = Window.GetWindow(this) };
-            dialog.ShowDialog();
-            SetAccent($"#{dialog.SelectedColor.R:X2}{dialog.SelectedColor.G:X2}{dialog.SelectedColor.B:X2}");
+            if (dialog.ShowDialog() == true) SetAccent($"#{dialog.SelectedColor.R:X2}{dialog.SelectedColor.G:X2}{dialog.SelectedColor.B:X2}");
         }, alwaysIcon: true));
     }
 

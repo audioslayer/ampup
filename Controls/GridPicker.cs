@@ -629,6 +629,7 @@ public class GridPicker : System.Windows.Controls.Border
 
         _flyout = new Window
         {
+            MinWidth = 0, MinHeight = 0, // WPF-UI would make a short list a big empty box
             WindowStyle = WindowStyle.None,
             ResizeMode = ResizeMode.NoResize,
             SizeToContent = SizeToContent.WidthAndHeight,
@@ -640,6 +641,7 @@ public class GridPicker : System.Windows.Controls.Border
             Top = top,
         };
         _flyout.SetResourceReference(Window.BackgroundProperty, "BgDarkBrush");
+        FlyoutKit.RoundCorners(_flyout);
         _flyout.Deactivated += (_, _) => CloseFlyout();
         _flyout.PreviewKeyDown += OnFlyoutKeyDown;
 

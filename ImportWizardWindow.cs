@@ -280,12 +280,14 @@ public sealed class ImportWizardWindow : DialogFrame
         return row;
     }
 
-    /// <summary>Only target and action change; labels, apps, paths and keys stay as they were mapped.</summary>
+    /// <summary>Only target and action change; apps, paths and keys stay as they were mapped.</summary>
     private void ReadPickers()
     {
         for (int i = 0; i < 5; i++)
         {
-            _mappedKnobs[i].Target = _knobPickers[i].SelectedTag as string ?? "none";
+            string target = _knobPickers[i].SelectedTag as string ?? "none";
+            if (target != _mappedKnobs[i].Target) _mappedKnobs[i].Label = ""; // it named the old target
+            _mappedKnobs[i].Target = target;
             _mappedButtons[i].Action = _buttonPickers[i].SelectedTag as string ?? "none";
         }
     }
@@ -370,7 +372,7 @@ public sealed class ImportWizardWindow : DialogFrame
     {
         "none" => null,
         "apps" => string.Join(", ", knob.Apps),
-        _ => knob.Target.Equals(knob.Label, StringComparison.OrdinalIgnoreCase) ? null : knob.Label,
+        _ => knob.Label.Length == 0 || knob.Target.Equals(knob.Label, StringComparison.OrdinalIgnoreCase) ? null : knob.Label,
     };
 
     private static Option ButtonOption(string action)

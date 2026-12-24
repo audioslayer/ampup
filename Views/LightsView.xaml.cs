@@ -2734,7 +2734,7 @@ public partial class LightsView : UserControl
 /// <summary>
 /// Visual HSV color picker dialog with spectrum gradient, hue bar, hex input, and RGB sliders.
 /// </summary>
-public class ColorPickerDialog : Window
+public class ColorPickerDialog : DialogFrame
 {
     public Color SelectedColor { get; private set; }
 
@@ -2762,55 +2762,18 @@ public class ColorPickerDialog : Window
     private float _val; // 0-1
     private bool _updating;
 
-    private const int SpecW = 256;
+    private const int SpecW = 278; // fills the dialog
     private const int SpecH = 256;
-    private const int HueW = 256;
+    private const int HueW = 278;
     private const int HueH = 20;
 
-    public ColorPickerDialog(Color initial)
+    public ColorPickerDialog(Color initial) : base("Pick a color", null, Material.Icons.MaterialIconKind.PaletteOutline, 322)
     {
         SelectedColor = initial;
-        Title = "Pick Color";
-        Width = 320;
-        SizeToContent = SizeToContent.Height;
-        WindowStartupLocation = WindowStartupLocation.CenterOwner;
-        ResizeMode = ResizeMode.NoResize;
-        WindowStyle = WindowStyle.None;
-        // Do NOT set AllowsTransparency = true — on Windows 11 it creates a layered window
-        // (WS_EX_LAYERED) which breaks mouse hit-testing on Canvas/Image children.
-        Background = (Brush)Application.Current.FindResource("BgDarkBrush");
-
         // Convert initial color to HSV
         RgbToHsv(initial.R, initial.G, initial.B, out _hue, out _sat, out _val);
 
-        // Outer border for the dialog (rounded, dark)
-        var outerBorder = new Border
-        {
-            Background = (Brush)Application.Current.FindResource("BgDarkBrush"),
-            BorderBrush = (Brush)Application.Current.FindResource("CardBorderBrush"),
-            BorderThickness = new Thickness(1),
-        };
-
-        // Dedicated drag handle at the top — keeps DragMove() away from interactive controls
-        var dragHandle = new Border
-        {
-            Height = 28,
-            Background = (Brush)Application.Current.FindResource("CardBgBrush"),
-            Cursor = Cursors.SizeAll,
-        };
-        var titleText = new TextBlock
-        {
-            Text = "PICK COLOR",
-            FontSize = 10,
-            FontWeight = FontWeights.SemiBold,
-            Foreground = LightsView.ThemeBrush("TextDimBrush"),
-            VerticalAlignment = VerticalAlignment.Center,
-            HorizontalAlignment = HorizontalAlignment.Center,
-        };
-        dragHandle.Child = titleText;
-        dragHandle.MouseLeftButtonDown += (_, _) => DragMove();
-
-        var mainPanel = new StackPanel { Margin = new Thickness(16) };
+        var mainPanel = new StackPanel();
 
         // --- Spectrum area (saturation X, value Y) ---
         _spectrumBitmap = new WriteableBitmap(SpecW, SpecH, 96, 96, PixelFormats.Bgra32, null);
@@ -2850,14 +2813,6 @@ public class ColorPickerDialog : Window
         _spectrumCanvas.MouseLeftButtonUp += Spectrum_MouseUp;
 
         // Quick preset colors
-        mainPanel.Children.Add(new TextBlock
-        {
-            Text = "QUICK PICK",
-            FontSize = 9,
-            FontWeight = FontWeights.SemiBold,
-            Foreground = LightsView.ThemeBrush("TextDimBrush"),
-            Margin = new Thickness(0, 0, 0, 6),
-        });
         var presetPanel = new WrapPanel { Margin = new Thickness(0, 0, 0, 10) };
         var presets = new[] {
             "#FF0000", "#FF4500", "#FF8C00", "#FFD700", "#FFFF00",
@@ -2963,7 +2918,6 @@ public class ColorPickerDialog : Window
             Padding = new Thickness(6, 4, 6, 4)
         };
         _hexInput.LostFocus += HexInput_LostFocus;
-        _hexInput.KeyDown += (_, e) => { if (e.Key == Key.Enter) HexInput_LostFocus(null, null!); };
         Grid.SetColumn(_hexInput, 1);
         previewRow.Children.Add(_hexInput);
         mainPanel.Children.Add(previewRow);
@@ -2977,55 +2931,9 @@ public class ColorPickerDialog : Window
         _gSlider.ValueChanged += (_, _) => { if (!_updating) OnRgbChanged(); };
         _bSlider.ValueChanged += (_, _) => { if (!_updating) OnRgbChanged(); };
 
-        // --- OK / Cancel buttons ---
-        var btnPanel = new StackPanel
-        {
-            Orientation = Orientation.Horizontal,
-            HorizontalAlignment = HorizontalAlignment.Right,
-            Margin = new Thickness(0, 14, 0, 0)
-        };
-
-        var okBtn = new Button
-        {
-            Content = "OK",
-            Width = 80,
-            Margin = new Thickness(0, 0, 8, 0),
-            Background = new SolidColorBrush(ThemeManager.Accent),
-            Foreground = Brushes.Black,
-            BorderThickness = new Thickness(0),
-            Cursor = Cursors.Hand
-        };
-        okBtn.Click += (_, _) =>
-        {
-            SelectedColor = HsvToColor(_hue, _sat, _val);
-            DialogResult = true;
-            Close();
-        };
-
-        var cancelBtn = new Button
-        {
-            Content = "Cancel",
-            Width = 80,
-            Background = (Brush)Application.Current.FindResource("InputBgBrush"),
-            Foreground = LightsView.ThemeBrush("TextSecBrush"),
-            BorderBrush = (Brush)Application.Current.FindResource("InputBorderBrush"),
-            Cursor = Cursors.Hand
-        };
-        cancelBtn.Click += (_, _) =>
-        {
-            DialogResult = false;
-            Close();
-        };
-
-        btnPanel.Children.Add(okBtn);
-        btnPanel.Children.Add(cancelBtn);
-        mainPanel.Children.Add(btnPanel);
-
-        var outerStack = new StackPanel();
-        outerStack.Children.Add(dragHandle);
-        outerStack.Children.Add(mainPanel);
-        outerBorder.Child = outerStack;
-        Content = outerBorder;
+        SetBody(mainPanel);
+        AddButton("Cancel", Cancel);
+        AddButton("Use color", Accept, Material.Icons.MaterialIconKind.Check, DialogButton.Look.Main);
 
         // Render initial state
         Loaded += (_, _) =>
@@ -3035,6 +2943,15 @@ public class ColorPickerDialog : Window
             UpdateCursors();
         };
     }
+
+    protected override void Accept()
+    {
+        HexInput_LostFocus(null, new RoutedEventArgs()); // a code that was typed but not left yet
+        SelectedColor = HsvToColor(_hue, _sat, _val);
+        CloseWith(true);
+    }
+
+    protected override void Cancel() => CloseWith(false);
 
     // ── Spectrum interaction ──
 
