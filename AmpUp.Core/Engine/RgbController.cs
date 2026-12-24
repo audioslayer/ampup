@@ -151,6 +151,10 @@ public partial class RgbController : IDisposable
     // Per-knob preview: only one knob shows preview color, others render normally
     private volatile int _previewKnobIdx = -1; // -1 = all knobs (legacy), 0-4 = specific knob
 
+    // Effect being hovered in the editor. Shown in place of the saved one, which stays untouched.
+    private volatile LightConfig? _previewLight;        // one knob
+    private volatile GlobalLightConfig? _previewGlobal; // all knobs
+
     // Screen sync override: when set, replaces normal effect rendering with screen colors
     // byte[45] = 15 LEDs × 3 (R,G,B), same layout as _linearColors
     private volatile byte[]? _screenSyncColors;
@@ -411,6 +415,32 @@ public partial class RgbController : IDisposable
     {
         _previewColor = null;
         _previewKnobIdx = -1;
+    }
+
+    /// <summary>Show an effect without saving it: on one knob, or across all of them. Null for both ends it.</summary>
+    public void SetPreviewEffect(LightConfig? light, GlobalLightConfig? global)
+    {
+        _previewLight = light;
+        _previewGlobal = global;
+    }
+
+    /// <summary>
+    /// Next frame for the on-screen drawing while no Turn Up is connected (otherwise null: use
+    /// OnFrameReady). It isn't sent anywhere, so room lights and Corsair don't react to it.
+    /// </summary>
+    public byte[]? RenderOffline(float[] knobPositions)
+    {
+        if (_renderEnabled || Interlocked.Exchange(ref _tickInProgress, 1) != 0) return null;
+        try
+        {
+            for (int k = 0; k < 5; k++) SetKnobPosition(k, knobPositions[k]);
+            ComposeFrame();
+            return (byte[])_linearColors.Clone();
+        }
+        finally
+        {
+            Volatile.Write(ref _tickInProgress, 0);
+        }
     }
 
     /// <summary>
@@ -686,7 +716,7 @@ public partial class RgbController : IDisposable
         foreach (var l in lights)
             if (l.Idx >= 0 && l.Idx < 5)
                 _knobBrightness[l.Idx] = Math.Clamp(l.Brightness, 0, 100);
-        UpdateEffects();
+        UpdateEffects(_globalLight);
         Send();
     }
 
@@ -737,6 +767,19 @@ public partial class RgbController : IDisposable
         if (Interlocked.Exchange(ref _tickInProgress, 1) != 0) return;
         try
         {
+            ComposeFrame();
+            Send();
+            OnFrameReady?.Invoke(_linearColors);
+        }
+        finally
+        {
+            Volatile.Write(ref _tickInProgress, 0);
+        }
+    }
+
+    /// <summary>Advance the animation one step and fill the color buffers.</summary>
+    private void ComposeFrame()
+    {
         _animTick++;
 
         // Preview color override — used by color picker for live hardware preview
@@ -747,17 +790,16 @@ public partial class RgbController : IDisposable
             // Global preview: all knobs show preview color
             for (int knob = 0; knob < 5; knob++)
                 SetColor(knob, preview[0], preview[1], preview[2]);
-            Send();
-            OnFrameReady?.Invoke(_linearColors);
             return;
         }
 
         // Screen sync override: push screen capture colors directly to Turn Up LEDs
-        var screenSync = _screenSyncColors;
+        bool previewing = preview != null || _previewLight != null || _previewGlobal != null;
+        var screenSync = previewing ? null : _screenSyncColors;
         var screenSyncMask = _screenSyncLedMask;
-        if (screenSync != null && screenSync.Length == 45 && preview == null && screenSyncMask == null)
+        if (screenSync != null && screenSync.Length == 45 && screenSyncMask == null)
         {
-            RenderScreenSyncFrame(screenSync);
+            OverlayScreenSyncFrame(screenSync, null);
             return;
         }
 
@@ -767,36 +809,26 @@ public partial class RgbController : IDisposable
             _transitionTick++;
             if (_transitionTick >= TransitionDuration)
                 _transitionTick = -1; // transition complete
-            Send();
-            OnFrameReady?.Invoke(_linearColors);
             return; // skip normal effects during transition
         }
 
-        UpdateEffects();
-        ApplyDisabledKnobs();
+        var global = _previewLight != null ? null : _previewGlobal ?? _globalLight;
+        UpdateEffects(global);
+        ApplyDisabledKnobs(global);
 
         // Per-knob preview: override only the target knob, others render normally
         if (preview != null && previewIdx >= 0 && previewIdx < 5)
             SetColor(previewIdx, preview[0], preview[1], preview[2]);
 
-        if (screenSync != null && screenSync.Length == 45 && preview == null && screenSyncMask != null)
+        if (screenSync != null && screenSync.Length == 45 && screenSyncMask != null)
             OverlayScreenSyncFrame(screenSync, screenSyncMask);
-
-        Send();
-        OnFrameReady?.Invoke(_linearColors);
-        }
-        finally
-        {
-            Volatile.Write(ref _tickInProgress, 0);
-        }
     }
 
     /// <summary>
     /// Zero out LEDs for knobs that are disabled in global lighting config.
     /// </summary>
-    private void ApplyDisabledKnobs()
+    private void ApplyDisabledKnobs(GlobalLightConfig? gl)
     {
-        var gl = _globalLight;
         if (gl == null || !gl.Enabled || gl.DisabledKnobs.Count == 0) return;
 
         foreach (var k in gl.DisabledKnobs)
@@ -863,29 +895,29 @@ public partial class RgbController : IDisposable
     /// <summary>
     /// Compute LED colors for all knobs based on their configured effect.
     /// </summary>
-    private void UpdateEffects()
+    private void UpdateEffects(GlobalLightConfig? global)
     {
         // Global lighting mode — apply one config to all 5 knobs
-        if (_globalLight != null && _globalLight.Enabled)
+        if (global != null && global.Enabled)
         {
             // Resolve palette once per tick for global mode
             _globalPalette = ResolvePalette(
-                _globalLight.PaletteName,
-                _globalLight.R, _globalLight.G, _globalLight.B,
-                _globalLight.R2, _globalLight.G2, _globalLight.B2);
+                global.PaletteName,
+                global.R, global.G, global.B,
+                global.R2, global.G2, global.B2);
 
             // AudioPositionBlend in global mode: render idle effect, crossfade with audio
-            if (_globalLight.Effect == LightEffect.AudioPositionBlend)
+            if (global.Effect == LightEffect.AudioPositionBlend)
             {
-                RenderGlobalAudioBlend(_globalLight);
+                RenderGlobalAudioBlend(global);
                 _globalPalette = null;
                 return;
             }
 
             // Global-spanning effects render across all 15 LEDs as one strip
-            if (SpanningEffects.Contains(_globalLight.Effect))
+            if (SpanningEffects.Contains(global.Effect))
             {
-                ApplyGlobalSpanEffect(_globalLight);
+                ApplyGlobalSpanEffect(global);
                 _globalPalette = null;
                 return;
             }
@@ -893,19 +925,19 @@ public partial class RgbController : IDisposable
             for (int k = 0; k < 5; k++)
             {
                 // Map each knob to its palette position for per-knob color.
-                // Reuse the scratch config (populated from _globalLight each tick,
+                // Reuse the scratch config (populated from global each tick,
                 // never aliased to it) to avoid 5 allocations per tick at 20 FPS.
-                var (kr, kg, kb) = GetGradientColor(_globalLight, k / 4f);
+                var (kr, kg, kb) = GetGradientColor(global, k / 4f);
                 var light = _globalScratchLight;
                 light.Idx = k;
-                light.Effect = _globalLight.Effect;
+                light.Effect = global.Effect;
                 light.R = kr; light.G = kg; light.B = kb;
-                light.R2 = _globalLight.R2; light.G2 = _globalLight.G2; light.B2 = _globalLight.B2;
-                light.R3 = _globalLight.R3; light.G3 = _globalLight.G3; light.B3 = _globalLight.B3;
-                light.R4 = _globalLight.R4; light.G4 = _globalLight.G4; light.B4 = _globalLight.B4;
-                light.EffectSpeed = _globalLight.EffectSpeed;
-                light.ReactiveMode = _globalLight.ReactiveMode;
-                light.PaletteName = _globalLight.PaletteName;
+                light.R2 = global.R2; light.G2 = global.G2; light.B2 = global.B2;
+                light.R3 = global.R3; light.G3 = global.G3; light.B3 = global.B3;
+                light.R4 = global.R4; light.G4 = global.G4; light.B4 = global.B4;
+                light.EffectSpeed = global.EffectSpeed;
+                light.ReactiveMode = global.ReactiveMode;
+                light.PaletteName = global.PaletteName;
                 ApplyEffect(k, light);
             }
             _globalPalette = null;
@@ -913,9 +945,11 @@ public partial class RgbController : IDisposable
         }
 
         _globalPalette = null;
-        foreach (var light in _lights)
+        var hovered = _previewLight;
+        foreach (var saved in _lights)
         {
-            int k = light.Idx;
+            int k = saved.Idx;
+            var light = hovered?.Idx == k ? hovered : saved;
             if (k < 0 || k > 4) continue;
             _knobBrightness[k] = Math.Clamp(light.Brightness, 0, 100);
             ApplyEffect(k, light);

@@ -70,7 +70,7 @@ public sealed class TurnUpDeviceDrawing : Canvas
         for (int i = 0; i < 5; i++) Columns[i] = BuildColumn(i);
 
         Action<byte[]> onFrame = frame => { if (frame.Length >= 45) _frame = (byte[])frame.Clone(); };
-        _timer = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(80) };
+        _timer = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(50) };
         _timer.Tick += (_, _) =>
         {
             if (Window.GetWindow(this)?.WindowState != WindowState.Minimized) PaintLive();
@@ -201,6 +201,8 @@ public sealed class TurnUpDeviceDrawing : Canvas
     /// <summary>Move the knob pointers and lights to where the device is now.</summary>
     public void PaintLive()
     {
+        // With no Turn Up connected there are no live frames, so play the effects here.
+        if (App.Rgb?.RenderOffline(App.KnobPositions) is { } offline) _frame = offline;
         var frame = _frame;
         for (int k = 0; k < 5; k++)
         {
@@ -213,7 +215,7 @@ public sealed class TurnUpDeviceDrawing : Canvas
             {
                 int at = k * 9 + led * 3;
                 var color = frame != null ? Color.FromRgb(frame[at], frame[at + 1], frame[at + 2])
-                    : light == null ? Colors.Black : Color.FromRgb((byte)light.R, (byte)light.G, (byte)light.B);
+                    : light == null || light.Effect == LightEffect.Off ? Colors.Black : Color.FromRgb((byte)light.R, (byte)light.G, (byte)light.B);
                 // An LED that's off looks like dark glass, not a hole.
                 color = Color.FromRgb(Math.Max(color.R, (byte)0x1A), Math.Max(color.G, (byte)0x1C), Math.Max(color.B, (byte)0x22));
                 if (ui.Light[led].Color != color) ui.Light[led].Color = color;

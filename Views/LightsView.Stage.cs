@@ -67,6 +67,8 @@ public partial class LightsView
         _stage.Show(_stageHost, BuildGallery());
         KnobStage.HookPage(this, (ScrollViewer)Content, new[] { _stage });
         UpdateGlobalVisibility();
+        _previewEnd.Tick += (_, _) => EndPreview();
+        IsVisibleChanged += (_, _) => { if (!IsVisible) EndPreview(); };
     }
 
     private Border BuildKnobCard(int idx)
@@ -180,6 +182,9 @@ public partial class LightsView
             RefreshStage();
             QueueSave();
         };
+
+        _globalEffectPicker.EffectHovered += (_, effect) => PreviewEffect(-1, effect);
+        _globalEffectPicker.EffectHoverEnd += (_, _) => _previewEnd.Start();
 
         _globalReactiveModeCombo = MakeReactiveModePicker("Each knob shows the live OBS level of the OBS source it controls");
         _globalReactiveModePanel = new StackPanel { Visibility = Visibility.Collapsed };
@@ -349,6 +354,60 @@ public partial class LightsView
         if (EffectsNeedingProgramName.Contains(effect) && string.IsNullOrWhiteSpace(_programNameBoxes[idx].Text)) return "No app chosen yet";
         if (EffectsNeedingDeviceSelect.Contains(effect) && _dsDevicePickers[idx].All(p => string.IsNullOrEmpty(p.SelectedTag as string))) return "No devices chosen yet";
         return null;
+    }
+
+    // ── Hover preview ────────
+
+    // A short wait, so moving from tile to tile doesn't flash the saved effect in between
+    private readonly System.Windows.Threading.DispatcherTimer _previewEnd = new() { Interval = TimeSpan.FromMilliseconds(120) };
+
+    /// <summary>
+    /// Play an effect on the Turn Up and the drawing while the mouse is on its tile, in the colors
+    /// a click would give it. It's a copy; the saved settings don't change. Knob -1 = all knobs.
+    /// </summary>
+    private void PreviewEffect(int idx, LightEffect effect)
+    {
+        _previewEnd.Stop();
+        if (_config == null) return;
+        static T Copy<T>(T source) => Newtonsoft.Json.JsonConvert.DeserializeObject<T>(Newtonsoft.Json.JsonConvert.SerializeObject(source))!;
+        bool preset = EffectPresetColors.TryGetValue(effect, out var colors);
+        if (idx < 0)
+        {
+            var all = Copy(_config.GlobalLight);
+            all.Enabled = true;
+            all.Effect = effect;
+            if (preset)
+            {
+                (all.R, all.G, all.B) = (colors.c1.R, colors.c1.G, colors.c1.B);
+                (all.R2, all.G2, all.B2) = (colors.c2.R, colors.c2.G, colors.c2.B);
+            }
+            App.PreviewEffect(null, all);
+            return;
+        }
+
+        if (_config.Lights.FirstOrDefault(l => l.Idx == idx) is not { } saved) return;
+        var light = Copy(saved);
+        light.Effect = effect;
+        light.ActivityEffect = null;
+        var (c1, c2, c3, c4) = effect == LightEffect.ProgramStatus ? ProgramStatusPresetColors
+            : (preset ? colors.c1 : _colors1[idx], preset ? colors.c2 : _colors2[idx], _colors3[idx], _colors4[idx]);
+        (light.R, light.G, light.B) = (c1.R, c1.G, c1.B);
+        (light.R2, light.G2, light.B2) = (c2.R, c2.G, c2.B);
+        (light.R3, light.G3, light.B3) = (c3.R, c3.G, c3.B);
+        (light.R4, light.G4, light.B4) = (c4.R, c4.G, c4.B);
+        App.PreviewEffect(light, null);
+    }
+
+    private void EndPreview()
+    {
+        _previewEnd.Stop();
+        // An effect that was just clicked may not be saved yet; save it so the old one doesn't flash.
+        if (_debounce.IsEnabled)
+        {
+            _debounce.Stop();
+            CollectAndSave();
+        }
+        App.PreviewEffect(null, null);
     }
 
     // ── Refresh ───────────────────────────────────────────────────────

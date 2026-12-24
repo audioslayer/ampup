@@ -42,6 +42,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - The room layout preview shows Music Reactive and VU Fill, not just the effect underneath.
 - **Lights page redesigned** to match. Your Turn Up shows its real lights, with a card under each knob for its effect and brightness, and the effects fill the space below. Click a knob for its colors, brightness, speed and other settings; click an empty spot to close them.
   - Global works the same way: one effect for all knobs, with an On / Off switch on each knob's card.
+  - Hover an effect to see it play on the Turn Up and on the drawing, before you pick it. The drawing plays effects even with no Turn Up connected.
   - Presets are a tab next to the effect categories.
   - Effects have full names (Position Blend instead of PosBlend), and one that needs an app or device says so in orange and opens the panel to choose it.
 

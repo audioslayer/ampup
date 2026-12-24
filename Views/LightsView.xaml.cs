@@ -1170,8 +1170,8 @@ public partial class LightsView : UserControl
                 OnKnobEffectPicked(idx);
                 QueueSave();
             };
-            effectPicker.EffectHovered += (_, effect) => PreviewEffectOnHardware(idx, effect);
-            effectPicker.EffectHoverEnd += (_, _) => EndEffectPreview(idx);
+            effectPicker.EffectHovered += (_, effect) => PreviewEffect(idx, effect);
+            effectPicker.EffectHoverEnd += (_, _) => _previewEnd.Start();
             _effectPickers[i] = effectPicker;
 
             // ── COLORS card ──
@@ -1952,64 +1952,6 @@ public partial class LightsView : UserControl
                 _dsColorBtns[idx][row].Background = new SolidColorBrush(dialog.SelectedColor);
             QueueSave();
         }
-    }
-
-    // Effect preview on hover — temporarily shows effect on hardware LEDs
-    private LightEffect? _previewOriginalEffect;
-    private int _previewOriginalIdx = -1;
-
-    private void PreviewEffectOnHardware(int knobIdx, LightEffect effect)
-    {
-        if (_config == null) return;
-        var light = _config.Lights.FirstOrDefault(l => l.Idx == knobIdx);
-        if (light == null) return;
-
-        // Save original and apply preview
-        if (_previewOriginalIdx < 0)
-        {
-            _previewOriginalIdx = knobIdx;
-            _previewOriginalEffect = light.Effect;
-        }
-        // Apply preset colors for preview if available
-        if (effect == LightEffect.ProgramStatus)
-        {
-            var preset = ProgramStatusPresetColors;
-            light.R = preset.c1.R; light.G = preset.c1.G; light.B = preset.c1.B;
-            light.R2 = preset.c2.R; light.G2 = preset.c2.G; light.B2 = preset.c2.B;
-            light.R3 = preset.c3.R; light.G3 = preset.c3.G; light.B3 = preset.c3.B;
-            light.R4 = preset.c4.R; light.G4 = preset.c4.G; light.B4 = preset.c4.B;
-        }
-        else if (EffectPresetColors.TryGetValue(effect, out var preset))
-        {
-            light.R = preset.c1.R; light.G = preset.c1.G; light.B = preset.c1.B;
-            light.R2 = preset.c2.R; light.G2 = preset.c2.G; light.B2 = preset.c2.B;
-        }
-        light.Effect = effect;
-    }
-
-    private void EndEffectPreview(int knobIdx)
-    {
-        if (_config == null || _previewOriginalIdx < 0) return;
-        var light = _config.Lights.FirstOrDefault(l => l.Idx == _previewOriginalIdx);
-        if (light != null && _previewOriginalEffect.HasValue)
-        {
-            light.Effect = _previewOriginalEffect.Value;
-            // Restore colors from UI state
-            light.R = _colors1[_previewOriginalIdx].R;
-            light.G = _colors1[_previewOriginalIdx].G;
-            light.B = _colors1[_previewOriginalIdx].B;
-            light.R2 = _colors2[_previewOriginalIdx].R;
-            light.G2 = _colors2[_previewOriginalIdx].G;
-            light.B2 = _colors2[_previewOriginalIdx].B;
-            light.R3 = _colors3[_previewOriginalIdx].R;
-            light.G3 = _colors3[_previewOriginalIdx].G;
-            light.B3 = _colors3[_previewOriginalIdx].B;
-            light.R4 = _colors4[_previewOriginalIdx].R;
-            light.G4 = _colors4[_previewOriginalIdx].G;
-            light.B4 = _colors4[_previewOriginalIdx].B;
-        }
-        _previewOriginalIdx = -1;
-        _previewOriginalEffect = null;
     }
 
     // Preset colors for effects that look best with specific colors.

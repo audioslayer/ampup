@@ -5805,6 +5805,20 @@ public partial class App : Application
         }
     }
 
+    private bool _previewNeedsAudio;
+
+    /// <summary>Show an effect on the Turn Up without saving it (see RgbController.SetPreviewEffect).</summary>
+    public static void PreviewEffect(LightConfig? light, GlobalLightConfig? global)
+    {
+        Rgb?.SetPreviewEffect(light, global);
+        if (Current is not App app) return;
+        // Sound effects need the analyzer running to show anything
+        bool audio = (light?.Effect ?? global?.Effect) is LightEffect.AudioReactive or LightEffect.AudioPositionBlend;
+        if (audio == app._previewNeedsAudio) return;
+        app._previewNeedsAudio = audio;
+        app.UpdateAudioAnalyzer();
+    }
+
     /// <summary>
     /// Start or stop the AudioAnalyzer based on whether any light uses AudioReactive.
     /// </summary>
@@ -5818,7 +5832,7 @@ public partial class App : Application
             || (_config.GlobalLight.Enabled && UsesAnalyzer(_config.GlobalLight.Effect, _config.GlobalLight.ReactiveMode));
         if (_mainWindow?.GetRoomView()?.IsMusicReactiveActive == true)
             needsAudio = true;
-        if (needsAudio)
+        if (needsAudio || _previewNeedsAudio)
             _audioAnalyzer?.Start();
         else
             _audioAnalyzer?.Stop();
