@@ -569,6 +569,27 @@ public static class ConfigManager
         config.ProfileEmojis = emojis;
     }
 
+    /// <summary>
+    /// Settings moved from another PC keep paths into the old user's folder, so icons are blank and
+    /// apps don't open. Returns the same file in this user's folder (or among the icons that come
+    /// with AmpUp) when the saved one is missing and that one exists; otherwise null.
+    /// </summary>
+    public static string? FindMovedFile(string path, string userProfile, string appDir, Func<string, bool> exists)
+    {
+        if (path.Length < 10 || path[1] != ':') return null;
+        var match = System.Text.RegularExpressions.Regex.Match(path, @"^[A-Za-z]:[\\/]Users[\\/][^\\/]+[\\/](.+)$",
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.Singleline);
+        if (!match.Success || exists(path)) return null;
+
+        string moved = Path.Combine(userProfile, match.Groups[1].Value);
+        if (exists(moved)) return moved;
+
+        int icons = path.LastIndexOf(@"\Icons\", StringComparison.OrdinalIgnoreCase);
+        if (icons < 0 || !path.Contains("AmpUp", StringComparison.OrdinalIgnoreCase)) return null;
+        string bundled = Path.Combine(appDir, "Icons", path[(icons + 7)..]);
+        return exists(bundled) ? bundled : null;
+    }
+
     private static void NormalizeNullMembers(object value, object? defaults, HashSet<object> visited)
     {
         if (!visited.Add(value)) return;
@@ -586,7 +607,16 @@ public static class ConfigManager
                 continue;
             }
 
-            if (current is string || property.PropertyType.IsValueType) continue;
+            if (current is string text)
+            {
+                if (FindMovedFile(text, Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), AppContext.BaseDirectory, File.Exists) is { } found)
+                {
+                    property.SetValue(value, found);
+                    Logger.Log($"Settings came from another PC or user: using {found}");
+                }
+                continue;
+            }
+            if (property.PropertyType.IsValueType) continue;
             if (current is IDictionary dictionary)
             {
                 NormalizeDictionary(dictionary, property.PropertyType, visited);

@@ -34,6 +34,26 @@ public partial class MixerView
     private Viewbox _scDeviceBox = null!;
     private KnobStage _scStage = null!;
 
+    private readonly IconDock _deviceTabs;
+
+    /// <summary>A Turn Up / N3 tab was clicked.</summary>
+    public Action<DeviceSurface>? OnDeviceTab { get; set; }
+
+    /// <summary>A key or button on the N3 drawing was clicked; its button index on the Home page.</summary>
+    public Action<int>? OnEditN3Button { get; set; }
+
+    public void SetDeviceTabs(bool show, DeviceSurface current)
+    {
+        _deviceTabs.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+        _deviceTabs.SelectedIndex = current == DeviceSurface.StreamController ? 1 : 0;
+    }
+
+    public void ShowDevice(DeviceSurface surface)
+    {
+        MixerDeviceSelector.SelectedIndex = surface == DeviceSurface.StreamController ? 1 : 0;
+        UpdateMixerSurfaceVisibility(surface);
+    }
+
     private void InitializeMixerDeviceSelector()
     {
         MixerDeviceSelector.AccentColor = ThemeManager.Accent;
@@ -73,6 +93,12 @@ public partial class MixerView
             _scWires[i] = new Path { StrokeThickness = 2.4, StrokeLineJoin = PenLineJoin.Round };
             wires.Children.Add(_scWires[i]);
         }
+        for (int i = 0; i < _scDevice.ButtonHits.Length; i++)
+        {
+            int button = N3ButtonIdx(i);
+            _scDevice.ButtonHits[i].MouseLeftButtonUp += (_, e) => { e.Handled = true; OnEditN3Button?.Invoke(button); };
+        }
+        IsVisibleChanged += (_, _) => { if (IsVisible) RefreshScKeyPictures(); }; // may have changed on the Buttons page
         foreach (int i in ScCardOrder) _scCards.Children.Add(_scKnobs[i].Card);
 
         _scHost = new Grid { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
@@ -225,10 +251,19 @@ public partial class MixerView
         RefreshScKeyPictures();
     }
 
-    /// <summary>Show what's on the N3's Home keys. Only redraws keys that changed.</summary>
+    /// <summary>Button index of the N3 drawing's keys (0-5) and round buttons (6-8).</summary>
+    private static int N3ButtonIdx(int i) => i < 6 ? 100 + i : ButtonsView.StreamControllerSideButtonBase + i - 6;
+
+    /// <summary>Show what's on the N3's Home keys and what its buttons do. Only redraws keys that changed.</summary>
     private void RefreshScKeyPictures()
     {
         if (_config == null || StreamControllerMixerPanel.Visibility != Visibility.Visible) return;
+        for (int i = 0; i < _scDevice.ButtonHits.Length; i++)
+        {
+            var button = _config.N3.Buttons.FirstOrDefault(b => b.Idx == N3ButtonIdx(i));
+            if (i >= 6) _scDevice.SetButtonIcon(i - 6, ButtonsView.N3ActionIcon(button));
+            _scDevice.ButtonHits[i].ToolTip = BindingsView.ButtonTip(button);
+        }
         for (int slot = 0; slot < 6; slot++)
         {
             var key = _config.N3.DisplayKeys.FirstOrDefault(k => k.Idx == slot);

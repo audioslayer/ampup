@@ -4,6 +4,8 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Effects;
 using System.Windows.Shapes;
+using Material.Icons;
+using Material.Icons.WPF;
 
 namespace AmpUp.Controls;
 
@@ -29,6 +31,10 @@ public sealed class N3DeviceDrawing : Canvas
 
     /// <summary>Clickable area of each knob, by encoder index.</summary>
     public Ellipse[] KnobHits { get; } = new Ellipse[3];
+
+    /// <summary>Clickable area of each screen (0-5) and round button (6-8). They light up on hover.</summary>
+    public Shape[] ButtonHits { get; } = new Shape[9];
+    private readonly MaterialIcon[] _icons = new MaterialIcon[3];
 
     private static readonly Brush CapFill = Gradient(Color.FromRgb(0x3A, 0x3E, 0x46), Color.FromRgb(0x17, 0x19, 0x1D));
     private static readonly Brush CapEdge = Gradient(Color.FromArgb(0x70, 0xFF, 0xFF, 0xFF), Color.FromArgb(0x20, 0xFF, 0xFF, 0xFF));
@@ -67,11 +73,15 @@ public sealed class N3DeviceDrawing : Canvas
             _keys[i] = new Image { Width = KeySize, Height = KeySize, Stretch = Stretch.UniformToFill, Clip = new RectangleGeometry(new Rect(0, 0, KeySize, KeySize), 14, 14) };
             RenderOptions.SetBitmapScalingMode(_keys[i], BitmapScalingMode.HighQuality);
             Add(_keys[i], x, y);
+            AddButtonHit(i, new Rectangle { Width = KeySize, Height = KeySize, RadiusX = 14, RadiusY = 14 }, x, y);
         }
         for (int i = 0; i < 3; i++)
         {
             double cx = Inset + KeySize / 2 + i * (KeySize + KeyGap);
             Add(Cap(ButtonSize - 12), cx - ButtonSize / 2 + 6, RowY - ButtonSize / 2 + 6);
+            _icons[i] = new MaterialIcon { Width = 26, Height = 26, IsHitTestVisible = false };
+            Add(_icons[i], cx - 13, RowY - 13);
+            AddButtonHit(6 + i, new Ellipse { Width = ButtonSize - 12, Height = ButtonSize - 12 }, cx - ButtonSize / 2 + 6, RowY - ButtonSize / 2 + 6);
         }
         for (int e = 0; e < 3; e++) AddKnob(e);
     }
@@ -96,6 +106,24 @@ public sealed class N3DeviceDrawing : Canvas
         SetLeft(e, x);
         SetTop(e, y);
         Children.Add(e);
+    }
+
+    private void AddButtonHit(int i, Shape hit, double x, double y)
+    {
+        hit.Fill = Brushes.Transparent;
+        hit.StrokeThickness = 3;
+        hit.Cursor = Cursors.Hand;
+        hit.MouseEnter += (_, _) => hit.Stroke = new SolidColorBrush(ThemeManager.WithAlpha(ThemeManager.Accent, 0xCC));
+        hit.MouseLeave += (_, _) => hit.Stroke = null;
+        ButtonHits[i] = hit;
+        Add(hit, x, y);
+    }
+
+    /// <summary>Show what a round button does; null = nothing set.</summary>
+    public void SetButtonIcon(int i, MaterialIconKind? kind)
+    {
+        _icons[i].Kind = kind ?? MaterialIconKind.Plus;
+        _icons[i].Foreground = new SolidColorBrush(Line(kind != null ? (byte)0xFF : (byte)0x55));
     }
 
     private void AddKnob(int e)

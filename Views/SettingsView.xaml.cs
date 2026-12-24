@@ -44,7 +44,6 @@ public partial class SettingsView : UserControl
     private SignalRgbBridgeService? _signalRgbBridgeRef;
     public Action? OnNavigateToOverview { get; set; }
     public Action<string>? OnEditProfile { get; set; }
-    public Action<DeviceSurface>? OnActiveSurfaceChangedExternal { get; set; }
     public Action? OnHardwareModeChangedExternal { get; set; }
     private readonly DispatcherTimer _debounceTimer;
     private bool _loading;
@@ -94,10 +93,6 @@ public partial class SettingsView : UserControl
         SegHardwareMode.AddSegment("Both", HardwareMode.DualMode);
         SegHardwareMode.SelectionChanged += OnHardwareModeChanged;
 
-        SegActiveSurface.AddSegment("Turn Up", DeviceSurface.TurnUp);
-        SegActiveSurface.AddSegment("Stream Controller", DeviceSurface.StreamController);
-        SegActiveSurface.AddSegment("Both", DeviceSurface.Both);
-        SegActiveSurface.SelectionChanged += OnActiveSurfaceChanged;
 
         SldN3IdleSleep.ValueChanged += (_, _) =>
         {
@@ -293,13 +288,7 @@ public partial class SettingsView : UserControl
             HardwareMode.DualMode => 3,
             _ => 0,
         };
-        SegActiveSurface.SelectedIndex = config.TabSelection.PreferredSurface switch
-        {
-            DeviceSurface.StreamController => 1,
-            DeviceSurface.Both => 2,
-            _ => 0,
-        };
-        RefreshActiveSurfaceVisibility();
+        RefreshDevicesPage();
         {
             int idx = NearestN3IdleStopIndex(config.N3.IdleSleepSeconds);
             SldN3IdleSleep.Value = idx;
@@ -842,7 +831,7 @@ public partial class SettingsView : UserControl
             TxtConnectionStatus.Text = connected
                 ? $"Connected on {portName ?? "unknown"}"
                 : "Disconnected";
-            RefreshActiveSurfaceVisibility();
+            RefreshDevicesPage();
         });
     }
 
@@ -857,16 +846,8 @@ public partial class SettingsView : UserControl
             TxtN3ConnectionStatus.Text = connected
                 ? $"Connected over USB HID{(string.IsNullOrWhiteSpace(deviceName) ? "" : $" ({deviceName})")}"
                 : "Not detected";
-            RefreshActiveSurfaceVisibility();
+            RefreshDevicesPage();
         });
-    }
-
-    public void RefreshActiveSurfaceVisibility()
-    {
-        RefreshDevicesPage();
-        if (_config == null) return;
-        bool show = _config.HardwareMode == HardwareMode.DualMode;
-        ActiveSurfacePanel.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
     }
 
     /// <summary>
@@ -902,31 +883,16 @@ public partial class SettingsView : UserControl
     {
         if (_loading || _config == null || !_configLoaded)
         {
-            RefreshActiveSurfaceVisibility();
+            RefreshDevicesPage();
             return;
         }
 
         if (SegHardwareMode.SelectedTag is HardwareMode mode)
             _config.HardwareMode = mode;
 
-        RefreshActiveSurfaceVisibility();
+        RefreshDevicesPage();
         OnValueChanged(sender, e);
         OnHardwareModeChangedExternal?.Invoke();
-    }
-
-    private void OnActiveSurfaceChanged(object? sender, EventArgs e)
-    {
-        if (_loading || _config == null || _onSave == null || !_configLoaded) return;
-        if (SegActiveSurface.SelectedTag is not DeviceSurface surface) return;
-
-        // Persist the user's choice in PreferredSurface so the auto-detect
-        // pathway (which rewrites Mixer/Buttons/Lights) doesn't clobber it
-        // when Turn Up connects before the Stream Controller at startup.
-        _config.TabSelection.PreferredSurface = surface;
-        _config.TabSelection.Mixer = surface;
-        _config.TabSelection.Buttons = surface;
-        _config.TabSelection.Lights = surface;
-        OnActiveSurfaceChangedExternal?.Invoke(surface);
     }
 
     private void CollectAndSave()

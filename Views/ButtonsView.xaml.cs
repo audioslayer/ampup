@@ -324,7 +324,7 @@ public partial class ButtonsView : UserControl
         InitializeComponent();
 
         PageHeaderHost.Content = UiKit.PageHeader("Buttons", "Tap, double-press and hold actions",
-            action: BuildV2ViewSwitch(), icon: Material.Icons.MaterialIconKind.GestureTapButton);
+            action: BuildHeaderTabs(), icon: Material.Icons.MaterialIconKind.GestureTapButton);
 
         _debounce = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(300) };
         _debounce.Tick += (_, _) =>

@@ -32,6 +32,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - **Turn Up Mixer redesigned** to match: your Turn Up at the top, and a card under each knob to pick what it controls, with its live volume. Click a card for its name, apps, curve and volume range.
   - Each button shows its icon. Click one, here or on Overview, to open that button's settings on the Buttons page.
 - **N3 Mixer redesigned** the same way: your N3 with its live knobs and Home keys, and a card wired to each knob. Click one for its name, apps, sensitivity and volume range.
+  - Click a key or round button to open its settings on the Buttons page. Round buttons show the icon of what they do.
+- **Turn Up / N3 tabs** at the top of Mixer and Buttons when you use both controllers. AmpUp remembers which one you were on, and Overview shows both. This replaces "Show in Mixer, Buttons & Lights" in Settings.
 - Every page is drawn a little smaller, so more fits on screen.
 - Page titles line up on every page, and Settings and On-Screen Display use the full width.
 - Long drop-down lists fill instantly. Home Assistant lists with many devices could freeze the page for several seconds.
@@ -48,6 +50,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   - Effects have full names (Position Blend instead of PosBlend), and one that needs an app or device says so in orange and opens the panel to choose it.
 
 ### Fixed
+- Settings moved from another PC or Windows user: icons and apps saved with the old user folder are found in yours, so keys aren't blank and apps open.
 - Lights: after a restart, the next change on the Lights page no longer replaces your Global palette with the default one.
 - Lights: the idle effect for Audio + Blend in Global always showed the default instead of the one you picked.
 - iCUE: changing a fan type or count in iCUE is picked up within a few seconds. Before, the new lights stayed dark until AmpUp was restarted.

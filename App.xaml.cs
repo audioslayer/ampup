@@ -2871,6 +2871,7 @@ public partial class App : Application
         var spotify = _config.Spotify;
         var voiceMeeter = _config.VoiceMeeter;
         var corsair = _config.Corsair;
+        var tabs = _config.TabSelection;
 
         _config = profile;
         _config.ActiveProfile = profileName;
@@ -2889,6 +2890,7 @@ public partial class App : Application
         _config.Spotify = spotify;
         _config.VoiceMeeter = voiceMeeter;
         _config.Corsair = corsair;
+        _config.TabSelection = tabs;
         ConfigManager.Save(_config);
         ApplyRgbConfig();
         ApplySignalRgbProfileSync(profileName);

@@ -67,6 +67,9 @@ public class BindingsView : UserControl
     private readonly TurnUpDeviceDrawing _device = new();
     private readonly Viewbox _deviceBox;
 
+    /// <summary>The page about to open should show this device.</summary>
+    public Action<DeviceSurface>? OnShowDevice { get; set; }
+
     /// <summary>A button on the Turn Up drawing was clicked.</summary>
     public Action<int>? OnEditButton { get; set; }
 
@@ -79,7 +82,11 @@ public class BindingsView : UserControl
         {
             int button = i;
             var column = _device.Columns[i];
-            column.KnobHit.MouseLeftButtonUp += (_, _) => _onNavigateToMixer?.Invoke(_config?.ActiveProfile ?? "Default");
+            column.KnobHit.MouseLeftButtonUp += (_, _) =>
+            {
+                OnShowDevice?.Invoke(DeviceSurface.TurnUp);
+                _onNavigateToMixer?.Invoke(_config?.ActiveProfile ?? "Default");
+            };
             column.KeyHit.MouseLeftButtonUp += (_, _) => OnEditButton?.Invoke(button);
             column.KeyHit.MouseEnter += (_, _) => _device.PaintKey(button, false, true);
             column.KeyHit.MouseLeave += (_, _) => _device.PaintKey(button, false, false);
@@ -206,8 +213,14 @@ public class BindingsView : UserControl
     /// </summary>
     public void SetDeviceConnection(bool turnUpConnected, bool streamControllerConnected)
     {
+        bool hadBoth = _turnUpConnected && _streamControllerConnected;
         _turnUpConnected = turnUpConnected;
         _streamControllerConnected = streamControllerConnected;
+        if (_config?.HardwareMode == HardwareMode.Auto && hadBoth != (turnUpConnected && streamControllerConnected))
+        {
+            LoadConfig(_config); // shows one device or both
+            return;
+        }
         foreach (var paint in _connectionPainters) paint();
     }
 
@@ -622,7 +635,11 @@ public class BindingsView : UserControl
         var wrap = new StackPanel();
         wrap.Children.Add(stats);
         var edit = UiKit.LinkRow(MaterialIconKind.PencilOutline, "Edit keys and controls", true,
-            () => _onNavigateToButtons?.Invoke(_config?.ActiveProfile ?? "Default"));
+            () =>
+            {
+                OnShowDevice?.Invoke(DeviceSurface.StreamController);
+                _onNavigateToButtons?.Invoke(_config?.ActiveProfile ?? "Default");
+            });
         edit.Margin = new Thickness(4, 8, 0, 0);
         edit.HorizontalAlignment = HorizontalAlignment.Left;
         wrap.Children.Add(edit);
@@ -1084,15 +1101,14 @@ public class BindingsView : UserControl
     /// <summary>
     /// Which surfaces to render on the Overview. Driven by:
     ///   1. HardwareMode (hard gates — SC-only never shows Turn Up, etc.)
-    ///   2. Active Surface selection (PreferredSurface) when HardwareMode
-    ///      permits multiple devices.
+    ///   2. Both when both are in use, else the device last shown (PreferredSurface).
     /// </summary>
     private bool ShouldShowTurnUpOverview()
     {
         if (_config == null) return false;
         if (_config.HardwareMode == HardwareMode.StreamControllerOnly) return false;
         if (_config.HardwareMode == HardwareMode.TurnUpOnly) return true;
-        // Auto / DualMode — follow the user's Active Surface preference.
+        if (_config.HardwareMode == HardwareMode.DualMode || (_turnUpConnected && _streamControllerConnected)) return true;
         var surface = _config.TabSelection.PreferredSurface;
         return surface == DeviceSurface.TurnUp || surface == DeviceSurface.Both;
     }
@@ -1102,7 +1118,7 @@ public class BindingsView : UserControl
         if (_config == null) return false;
         if (_config.HardwareMode == HardwareMode.TurnUpOnly) return false;
         if (_config.HardwareMode == HardwareMode.StreamControllerOnly) return true;
-        // Auto / DualMode — follow the user's Active Surface preference.
+        if (_config.HardwareMode == HardwareMode.DualMode || (_turnUpConnected && _streamControllerConnected)) return true;
         var surface = _config.TabSelection.PreferredSurface;
         return surface == DeviceSurface.StreamController || surface == DeviceSurface.Both;
     }

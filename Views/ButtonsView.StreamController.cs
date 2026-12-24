@@ -15,7 +15,7 @@ namespace AmpUp.Views;
 public partial class ButtonsView
 {
     private const int StreamControllerDisplayKeyBase = 100;
-    private const int StreamControllerSideButtonBase = 10000;
+    internal const int StreamControllerSideButtonBase = 10000;
     private const int StreamControllerEncoderPressBase = 10003;
     private const int StreamControllerKeysPerPage = 6;
 
@@ -216,6 +216,59 @@ public partial class ButtonsView
         if (folder != null) folder.PageCount = Math.Max(1, count);
         else _config.N3.PageCount = Math.Max(1, count);
     }
+
+    private IconDock? _deviceTabs;
+
+    /// <summary>A Turn Up / N3 tab was clicked.</summary>
+    public Action<DeviceSurface>? OnDeviceTab { get; set; }
+
+    private StackPanel BuildHeaderTabs()
+    {
+        var row = new StackPanel { Orientation = Orientation.Horizontal };
+        var view = BuildV2ViewSwitch();
+        view.Margin = new Thickness(0, 0, 16, 0);
+        row.Children.Add(view);
+        _deviceTabs = UiKit.DeviceTabs(s => OnDeviceTab?.Invoke(s));
+        row.Children.Add(_deviceTabs);
+        return row;
+    }
+
+    public void SetDeviceTabs(bool show, DeviceSurface current)
+    {
+        if (_deviceTabs == null) return;
+        _deviceTabs.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+        _deviceTabs.SelectedIndex = current == DeviceSurface.StreamController ? 1 : 0;
+    }
+
+    public void ShowDevice(DeviceSurface surface)
+    {
+        Keyboard.ClearFocus(); // saves a name still being typed
+        DeviceSelector.SelectedIndex = surface == DeviceSurface.StreamController ? 1 : 0;
+        UpdateDeviceSurfaceVisibility(surface);
+    }
+
+    /// <summary>Open the settings of a key or round button on the N3's Home page; used by the Mixer.</summary>
+    public void ShowN3Button(int buttonIdx)
+    {
+        // Once the page has its size
+        Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded, () =>
+        {
+            SetV2MapView(false);
+            CloseV2Catalog();
+            NavigateToFolderInEditor("");
+            SetStreamControllerPage(0);
+            var control = _v2HwControls.FirstOrDefault(c => c.ButtonIdx == buttonIdx);
+            int slot = buttonIdx - StreamControllerDisplayKeyBase;
+            SelectStreamControllerItem(control != null
+                ? new StreamControllerSelection(buttonIdx, control.Name, null)
+                : new StreamControllerSelection(buttonIdx, $"Key {slot + 1}", slot));
+            OpenV2PanelForSelection();
+        });
+    }
+
+    /// <summary>Icon of what a button does when tapped, as on this page; null when nothing is set.</summary>
+    internal static Material.Icons.MaterialIconKind? N3ActionIcon(ButtonConfig? button) =>
+        button?.Action == "open_folder" ? V2SpaceIcon(button.FolderName ?? "") : BlueprintActionIcon(button?.Action);
 
     private void InitializeDeviceSelector()
     {

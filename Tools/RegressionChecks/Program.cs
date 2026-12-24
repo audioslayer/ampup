@@ -74,6 +74,18 @@ var matcher = typeof(AudioMixer).GetMethod("FuzzyContains", BindingFlags.Static 
 Check((bool)matcher.Invoke(null, new object[] { "AppleMusic", "Apple Music" })!, "App matching ignores spaces");
 Check(!(bool)matcher.Invoke(null, new object[] { "spotify", "discord" })!, "App matching rejects unrelated sessions");
 
+{
+    var files = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+    {
+        @"C:\Users\new\AppData\Roaming\Spotify\Spotify.exe", @"C:\Users\old\here.png", @"C:\Users\new\here.png", @"D:\App\Icons\neon.jpg",
+    };
+    string? Moved(string p) => AmpUp.Core.ConfigManager.FindMovedFile(p, @"C:\Users\new", @"D:\App", files.Contains);
+    Check(Moved(@"C:\Users\old\AppData\Roaming\Spotify\Spotify.exe") == @"C:\Users\new\AppData\Roaming\Spotify\Spotify.exe", "Path from another user folder is found in this one");
+    Check(Moved(@"C:\Users\old\here.png") == null, "A path that still works is left alone");
+    Check(Moved(@"C:\Users\old\gone.exe") == null, "A path with no match here is left alone");
+    Check(Moved(@"C:\Users\old\Desktop\AmpUp\bin\Debug\Icons\neon.jpg") == @"D:\App\Icons\neon.jpg", "A bundled icon is found in this install");
+    Check(Moved("spotify") == null && Moved("") == null && Moved(@"C:\Program Files\x.exe") == null, "Other text is left alone");
+}
 var pidGroupConfig = new AppConfig();
 pidGroupConfig.Knobs.Add(new KnobConfig
 {

@@ -118,6 +118,17 @@ public static class UiKit
         return tile;
     }
 
+    /// <summary>Turn Up / N3 tabs for a page header. Hidden until both are in use.</summary>
+    public static IconDock DeviceTabs(Action<AmpUp.Core.Models.DeviceSurface> onPick)
+    {
+        var dock = new IconDock { Visibility = Visibility.Collapsed };
+        dock.AddItem("turnup", "TURN UP", MaterialIconKind.Knob, "Turn Up");
+        dock.AddItem("n3", "N3", MaterialIconKind.ViewGridOutline, "N3 stream controller");
+        dock.SelectionChanged += (_, _) => onPick(dock.SelectedIndex == 1
+            ? AmpUp.Core.Models.DeviceSurface.StreamController : AmpUp.Core.Models.DeviceSurface.TurnUp);
+        return dock;
+    }
+
     /// <summary>
     /// Compact one-line page header: glowing accent icon tile, title, short tagline after a
     /// slim divider, optional action on the right, and an accent hairline that fades out below.

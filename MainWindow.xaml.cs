@@ -90,9 +90,16 @@ public partial class MainWindow : FluentWindow
 
         _mixerView.OnEditButton = _bindingsView.OnEditButton = button =>
         {
+            SwitchDevice(DeviceSurface.TurnUp);
             NavigateTo(_buttonsView, NavButtons);
             _buttonsView.ShowTurnUpButton(button);
         };
+        _mixerView.OnEditN3Button = button =>
+        {
+            NavigateTo(_buttonsView, NavButtons);
+            _buttonsView.ShowN3Button(button);
+        };
+        _mixerView.OnDeviceTab = _buttonsView.OnDeviceTab = _bindingsView.OnShowDevice = SwitchDevice;
         _bindingsView.OnDuplicateProfile = profileName =>
         {
             DuplicateProfile(profileName);
@@ -154,7 +161,7 @@ public partial class MainWindow : FluentWindow
         _config = config;
         _mixer = mixer;
         _onConfigChanged = onConfigChanged;
-        ApplyHardwareSurfaceFromState(persist: false);
+        ApplyHardwareSurfaceFromState();
         RefreshViews();
         StartHwPreviewTimer();
     }
@@ -321,14 +328,14 @@ public partial class MainWindow : FluentWindow
     public void RefreshViews(AppConfig? newConfig = null)
     {
         if (newConfig != null) _config = newConfig;
-        ApplyHardwareSurfaceFromState(persist: false);
+        ApplyHardwareSurfaceFromState();
         _lastRenderedSurface = GetEffectiveDeviceSurface();
         UpdateProfileButton();
         Action<AppConfig> saveHandler = cfg =>
         {
             _config = cfg;
             _onConfigChanged?.Invoke(cfg);
-            ApplyHardwareSurfaceFromState(persist: false);
+            ApplyHardwareSurfaceFromState();
 
             // Update Ambience tab visibility when integrations are toggled
             bool showAmbience = cfg.Ambience.GoveeEnabled || cfg.Ambience.GoveeCloudEnabled || cfg.Corsair.Enabled;
@@ -337,7 +344,6 @@ public partial class MainWindow : FluentWindow
 
         _settingsView.OnNavigateToOverview = () => NavigateTo(_bindingsView, NavBindings);
         _settingsView.OnEditProfile = profileName => ShowProfileEditor(profileName);
-        _settingsView.OnActiveSurfaceChangedExternal = surface => ApplyDeviceSurface(surface, persist: true);
         _settingsView.OnHardwareModeChangedExternal = () => RefreshViews();
         _settingsView.LoadConfig(_config, saveHandler);
         _lightsView.LoadConfig(_config, saveHandler, _mixer);
@@ -945,49 +951,46 @@ public partial class MainWindow : FluentWindow
         return _config.TabSelection.PreferredSurface;
     }
 
+    /// <summary>Both controllers are in use, so the pages have tabs to switch between them.</summary>
+    private bool BothDevices => _config.HardwareMode == HardwareMode.DualMode
+        || (_config.HardwareMode == HardwareMode.Auto && _turnUpConnected && _streamControllerConnected);
+
     private DeviceSurface GetEffectiveDeviceSurface()
     {
         return _config.HardwareMode switch
         {
             HardwareMode.TurnUpOnly => DeviceSurface.TurnUp,
             HardwareMode.StreamControllerOnly => DeviceSurface.StreamController,
-            HardwareMode.DualMode => GetPreferredSurface(),
             HardwareMode.Auto when _turnUpConnected && !_streamControllerConnected => DeviceSurface.TurnUp,
             HardwareMode.Auto when !_turnUpConnected && _streamControllerConnected => DeviceSurface.StreamController,
-            HardwareMode.Auto when _turnUpConnected && _streamControllerConnected => DeviceSurface.TurnUp,
-            _ => GetPreferredSurface(),
+            // The device tab last picked. Older versions could also save Both.
+            _ => GetPreferredSurface() == DeviceSurface.StreamController ? DeviceSurface.StreamController : DeviceSurface.TurnUp,
         };
     }
 
-    public void ApplyDeviceSurface(DeviceSurface surface, bool persist)
+    /// <summary>A device tab was clicked. It applies to every page and is remembered.</summary>
+    private void SwitchDevice(DeviceSurface surface)
     {
-        _config.TabSelection.Mixer = surface;
-        _config.TabSelection.Buttons = surface;
-        _config.TabSelection.Lights = surface;
-        UpdateNavLightsVisibility(surface);
-
-        if (persist)
-        {
-            _onConfigChanged?.Invoke(_config);
-            RefreshViews();
-        }
+        if (!BothDevices || surface == GetEffectiveDeviceSurface()) return;
+        _config.TabSelection.PreferredSurface = surface;
+        ApplyHardwareSurfaceFromState();
+        _lastRenderedSurface = surface;
+        _mixerView.ShowDevice(surface);
+        _buttonsView.ShowDevice(surface);
+        _onConfigChanged?.Invoke(_config);
     }
 
-    private void ApplyHardwareSurfaceFromState(bool persist)
+    private void ApplyHardwareSurfaceFromState()
     {
         var surface = GetEffectiveDeviceSurface();
+        bool both = BothDevices;
         _config.TabSelection.Mixer = surface;
         _config.TabSelection.Buttons = surface;
-        _config.TabSelection.Lights = surface;
-        UpdateNavLightsVisibility(surface);
+        _config.TabSelection.Lights = both ? DeviceSurface.TurnUp : surface; // the N3 has no lights to set
+        _mixerView.SetDeviceTabs(both, surface);
+        _buttonsView.SetDeviceTabs(both, surface);
 
-        if (persist)
-            _onConfigChanged?.Invoke(_config);
-    }
-
-    private void UpdateNavLightsVisibility(DeviceSurface surface)
-    {
-        bool showLights = surface is not DeviceSurface.StreamController;
+        bool showLights = both || surface != DeviceSurface.StreamController;
         NavLights.Visibility = showLights ? Visibility.Visible : Visibility.Collapsed;
 
         // If Lights tab is active and now hidden, navigate away
@@ -2041,7 +2044,10 @@ public partial class MainWindow : FluentWindow
             && GetEffectiveDeviceSurface() != _lastRenderedSurface)
             RefreshViews();
         else
-            _settingsView.RefreshActiveSurfaceVisibility();
+        {
+            ApplyHardwareSurfaceFromState();
+            _settingsView.RefreshDevicesPage();
+        }
     }
 
     private void UpdateAggregateConnectionUi()
