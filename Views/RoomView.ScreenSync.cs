@@ -329,10 +329,6 @@ public partial class RoomView
         return panel;
     }
 
-    /// <summary>
-    /// Opens "Match colors". It needs Screen Sync to reach the lights, so that runs meanwhile, borrowed the
-    /// way Game Mode does it: the room effect comes back afterwards.
-    /// </summary>
     private void OpenMatchColors()
     {
         if (_config == null || _dreamSync == null) return;
@@ -350,6 +346,31 @@ public partial class RoomView
             return;
         }
 
+        ShowWithTestLights(new DreamSyncController.TestColor((255, 255, 255), lights[0].Target), () => new MatchColorsDialog(Window.GetWindow(this), lights,
+            ScreenCapture.GetMonitorBounds(DisplayMonitorResolver.ResolveScreenSyncMonitorIndex(cfg)),
+            color => _dreamSync.Test = color, () => cfg.Saturation, v => cfg.Saturation = (float)v));
+    }
+
+    private void OpenTestSections(GoveeDeviceConfig dev)
+    {
+        if (_config == null || _dreamSync == null) return;
+        if (!_config.Ambience.GoveeEnabled || !dev.PoweredOn || !dev.SyncWithAmpUp)
+        {
+            GlassDialog.ShowInfo("Turn this light on in Amp Up first.", "The light is off", Window.GetWindow(this));
+            return;
+        }
+        ShowWithTestLights(new DreamSyncController.TestColor(default, dev.Ip),
+            () => new TestSectionsDialog(Window.GetWindow(this), dev, GoveeName(dev), color => _dreamSync.Test = color));
+    }
+
+    /// <summary>
+    /// Shows a dialog that puts test colors on the lights. It needs Screen Sync to reach them, so that runs
+    /// meanwhile, borrowed the way Game Mode does it: the room effect comes back afterwards.
+    /// </summary>
+    private void ShowWithTestLights(DreamSyncController.TestColor first, Func<DialogFrame> dialog)
+    {
+        if (_config == null || _dreamSync == null) return;
+        var cfg = _config.Ambience.ScreenSync;
         bool wasOn = cfg.Enabled;
         string corsairMode = _config.Corsair.LightSyncMode;
         if (!wasOn)
@@ -359,14 +380,11 @@ public partial class RoomView
             _config.Ambience.GameModeOwnsScreenSync = true; // turned off again at the next start if we don't get to it
         }
         _config.Corsair.LightSyncMode = "dreamview";
-        _dreamSync.Test = new DreamSyncController.TestColor((255, 255, 255), lights[0].Target);
+        _dreamSync.Test = first;
         _dreamSync.UpdateConfig(cfg, _config.Ambience);
         try
         {
-            var dialog = new MatchColorsDialog(Window.GetWindow(this), lights,
-                ScreenCapture.GetMonitorBounds(DisplayMonitorResolver.ResolveScreenSyncMonitorIndex(cfg)),
-                color => _dreamSync.Test = color, () => cfg.Saturation, v => cfg.Saturation = (float)v);
-            dialog.ShowDialog();
+            dialog().ShowDialog();
         }
         finally
         {
@@ -381,7 +399,7 @@ public partial class RoomView
                 RestartRoomEffectAfterScreenSync();
             }
             QueueSave();
-            RebuildRoomTabContent(); // saturation and white balance may have changed
+            RebuildRoomTabContent(); // saturation, white balance or sections may have changed
         }
     }
     private SegmentedControl _cropPicker = null!;
@@ -472,9 +490,35 @@ public partial class RoomView
             ApplyScreenSync();
         };
 
+        var body = new List<UIElement>
+        {
+            parts,
+            SettingLine("Uses", "Content: the picture without the cropped bars.\nFull screen: everything, bars included.\nAmbient: the same as Content for now.", crop),
+        };
+        if (segments > 0 && dev.UseSegmentProtocol)
+        {
+            var variety = new SegmentedControl { AccentColor = ThemeManager.Accent, SizeToText = true };
+            variety.AddSegment("Smooth", LightColorVariety.Smooth);
+            variety.AddSegment("Vivid", LightColorVariety.Vivid);
+            variety.SelectedIndex = dev.ColorVariety == LightColorVariety.Vivid ? 1 : 0;
+            variety.SelectionChanged += (_, _) =>
+            {
+                if (_loading || _config == null || variety.SelectedTag is not LightColorVariety choice) return;
+                dev.ColorVariety = choice;
+                ApplyScreenSync();
+            };
+            var colors = new StackPanel { Orientation = Orientation.Horizontal };
+            var test = UiKit.LinkRow(MaterialIconKind.LedStripVariant, "Test sections", false, () => OpenTestSections(dev), "Find out how many separate colors this light can show");
+            test.Margin = new Thickness(0, 0, 6, 0);
+            colors.Children.Add(test);
+            colors.Children.Add(variety);
+            body.Add(SettingLine("Colors", "Smooth: follows the edge of the screen, with soft changes along the light.\n"
+                + "Vivid: looks further into the screen, and bright, colorful things get their own spot. More colors at once, but busier.", colors));
+        }
+
         var card = BuildLightCard(UiKit.IconTile(GoveeColor, segments > 1 ? MaterialIconKind.LedStripVariant : MaterialIconKind.LightbulbOutline),
-            GoveeName(dev), segments > 0 && dev.UseSegmentProtocol ? $"{segments} segments" : "Single color", UiKit.Captioned("Auto", auto),
-            parts, SettingLine("Uses", "Content: the picture without the cropped bars.\nFull screen: everything, bars included.\nAmbient: the same as Content for now.", crop));
+            GoveeName(dev), segments > 0 && dev.UseSegmentProtocol ? $"{segments} sections" : "Single color", UiKit.Captioned("Auto", auto),
+            body.ToArray());
         // Show on the big screen what this light looks at
         card.MouseEnter += (_, _) => _screenEdgeControl?.Highlight(mapping.UseAutoSpatial ? null : ScreenParts.First(p => p.Side == mapping.Side).Part);
         card.MouseLeave += (_, _) => _screenEdgeControl?.Highlight(null);

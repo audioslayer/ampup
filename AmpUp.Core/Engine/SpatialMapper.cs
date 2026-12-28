@@ -15,7 +15,6 @@ public class SpatialMapper
     private readonly Dictionary<string, (float Start, float End)> _deviceLedPositions = new();
     private readonly Dictionary<string, bool> _deviceReversed = new();
     // Split devices: stores the segment count for the left half (right half = total - left)
-    private readonly Dictionary<string, int> _deviceSplitAt = new();
     private RoomLayout _layout = new();
 
     public bool HasLayout => _layout.Devices.Count > 0;
@@ -28,7 +27,6 @@ public class SpatialMapper
         _layout = layout;
         _deviceLedPositions.Clear();
         _deviceReversed.Clear();
-        _deviceSplitAt.Clear();
         if (layout.Devices.Count == 0) return;
 
         var direction = layout.Direction;
@@ -104,7 +102,6 @@ public class SpatialMapper
                 _deviceLedPositions[dev.DeviceId] = (lStart, lEnd);         // left half
                 _deviceLedPositions[dev.DeviceId + ":R"] = (rStart, rEnd);  // right half
                 _deviceReversed[dev.DeviceId + ":R"] = dev.Reversed ^ autoReverse;
-                _deviceSplitAt[dev.DeviceId] = dev.SegmentCount / 2;
             }
             else
             {
@@ -168,9 +165,9 @@ public class SpatialMapper
         }
 
         // Check if this device is split into L/R halves
-        if (_deviceSplitAt.TryGetValue(deviceId, out int splitAt) &&
-            _deviceLedPositions.TryGetValue(deviceId + ":R", out var posR))
+        if (_deviceLedPositions.TryGetValue(deviceId + ":R", out var posR))
         {
+            int splitAt = segmentCount / 2; // not the layout's own count, which can be older than the light's
             bool reversed = _deviceReversed.TryGetValue(deviceId, out var rev) && rev;
             var colors = new (int R, int G, int B)[segmentCount];
             int rightStart = splitAt;

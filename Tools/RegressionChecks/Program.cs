@@ -949,6 +949,7 @@ using (var obsRgb = new RgbController())
     using var controller = new DreamSyncController(sync, ambience, screen);
     (int R, int G, int B)? last = null;
     int frames = 0;
+    (int R, int G, int B)[] strip = Array.Empty<(int, int, int)>();
     var zones = new System.Collections.Concurrent.ConcurrentQueue<(byte R, byte G, byte B)>();
     controller.OnZoneColors += z => zones.Enqueue(z[0]);
     void Listen(int ms)
@@ -963,6 +964,7 @@ using (var obsRgb = new RgbController())
             var packet = Convert.FromBase64String((string)json["msg"]!["data"]!["pt"]!);
             if (packet[3] == 0xB0) frames++;
             if (packet[3] == 0xB0) last = (packet[6], packet[7], packet[8]);
+            if (packet[3] == 0xB0) strip = Enumerable.Range(0, packet[5]).Select(i => ((int)packet[6 + i * 3], (int)packet[7 + i * 3], (int)packet[8 + i * 3])).ToArray();
         }
     }
     controller.Start();
@@ -1019,7 +1021,67 @@ using (var obsRgb = new RgbController())
     double quick = Arrives(20), calm = Arrives(3);
     Check(quick < 200, $"High sensitivity follows a small change quickly ({quick:F0} ms)");
     Check(calm > quick + 100 && calm < 1500, $"Low sensitivity eases into it, and still ends on the exact color ({calm:F0} ms)");
+
+    // Sections and Vivid: a grey-blue screen with a red sign, three columns in from the left edge
+    (dev.WhiteBalanceR, dev.WhiteBalanceG, dev.WhiteBalanceB) = (100, 100, 100);
+    sync.Sensitivity = 20;
+    sync.ZoneCount = 16;
+    sync.DeviceMappings[0].Side = ZoneSide.LeftVertical;
+    dev.Sku = "H610A";
+    (byte, byte, byte) wall = (90, 100, 120), sign = (230, 20, 20);
+    screen.Paint = (row, col) => col == 3 && row is (2 or 3) ? sign : wall;
+    int Spread() => strip.Max(c => c.R - c.B) - strip.Min(c => c.R - c.B);
+    Listen(900);
+    Check(strip.Length == 24, $"The wall lights get 24 sections ({strip.Length})");
+    var before = strip;
+    int calmSpread = Spread();
+    dev.ColorVariety = LightColorVariety.Vivid;
+    Listen(900);
+    Console.WriteLine("  smooth " + string.Join(" ", before.Take(12)));
+    Console.WriteLine("  vivid  " + string.Join(" ", strip.Take(12)));
+    Check(Spread() > calmSpread + 60, $"Vivid shows a sign further into the screen ({calmSpread} -> {Spread()})");
+    Check(strip[2].R > strip[2].B * 2 && strip[9].B > strip[9].R, $"Only the sections beside it turn red ({strip[2]}, {strip[9]})");
+    screen.Paint = (_, _) => wall;
+    Listen(700);
+    var flat = strip;
+    dev.ColorVariety = LightColorVariety.Smooth;
+    Listen(700);
+    Check(flat.Distinct().Count() == 1 && Math.Abs(flat[0].B - strip[0].B) <= 1, $"One color on the screen stays that color in Vivid ({flat[0]}, {strip[0]})");
+    foreach (var side in Enum.GetValues<ZoneSide>()) // every way to follow the screen
+    foreach (var sku in new[] { "H610A", "H604A" }) // a pair and a single light
+    {
+        screen.Paint = (_, _) => (0, 0, 0);
+        dev.Sku = sku;
+        Listen(200);
+        dev.ColorVariety = LightColorVariety.Vivid;
+        sync.DeviceMappings[0].Side = side;
+        screen.Paint = (row, col) => ((byte)(row * 20), (byte)(col * 15), 60);
+        strip = Array.Empty<(int, int, int)>();
+        Listen(200);
+        Check(strip.Length == (sku == "H610A" ? 24 : 20) && strip.Distinct().Count() > 2, $"Vivid works for {side} on {sku} ({strip.Distinct().Count()} colors)");
+    }
+    dev.Sku = "H610A";
+    dev.Sections = 12;
+    Listen(400);
+    Check(strip.Length == 12 && AmbienceSync.GetUsualSegmentCount(dev) == 24, $"A picked number of sections is used ({strip.Length})");
+    var one = new (byte R, byte G, byte B)[30];
+    one[7] = (255, 255, 255);
+    controller.Test = new DreamSyncController.TestColor(default, dev.Ip) { Sections = one };
+    Listen(500);
+    Check(strip.Length == 30 && strip[7] == (255, 255, 255) && strip.Count(c => c != (0, 0, 0)) == 1, "Test sections lights exactly one section");
+    controller.Test = null;
+    Listen(400);
+    Check(strip.Length == 12, "Back to the screen after the test");
     controller.Stop();
+
+    // A layout saved with another number of sections still lights both halves
+    var layout = new RoomLayout { Devices = { new RoomDevicePlacement { DeviceId = "x", X = 6, Y = 5, Z = 4, LengthFt = 2, SegmentCount = 6, SplitLR = true, SplitGapFt = 6 } } };
+    var mapper = new SpatialMapper();
+    mapper.Recalculate(layout);
+    var leds = new byte[45];
+    for (int i = 0; i < 15; i++) leds[i * 3 + (i < 7 ? 0 : 2)] = 200;
+    var halves = mapper.SampleForDevice("x", leds, 12);
+    Check(halves.Take(6).All(c => c.R > c.B) && halves.Skip(6).All(c => c.B > c.R), "Both halves of a pair are the same size, whatever the layout saved");
 }
 {
     // What the capture makes of a picture
@@ -1105,6 +1167,7 @@ sealed class FakeScreen : AmpUp.Core.Interfaces.IScreenCapture
     public (byte R, byte G, byte B) Color;
     public bool HalfDark;
     public bool Flicker;
+    public Func<int, int, (byte R, byte G, byte B)>? Paint;
     private int _frame;
     public int MonitorCount => 1;
     public (byte R, byte G, byte B)[]? CaptureZones(int monitorIndex, int zoneCount) => Enumerable.Repeat(Color, zoneCount).ToArray();
@@ -1115,7 +1178,7 @@ sealed class FakeScreen : AmpUp.Core.Interfaces.IScreenCapture
         var color = Flicker ? ((byte)0, (byte)0, (byte)(60 + _frame++ % 3 * 60)) : Color;
         for (int row = 0; row < rows; row++)
             for (int col = 0; col < cols; col++)
-                grid[row, col] = HalfDark && row >= rows / 2 ? default : color;
+                grid[row, col] = Paint != null ? Paint(row, col) : HalfDark && row >= rows / 2 ? default : color;
         return grid;
     }
     public void Dispose() { }

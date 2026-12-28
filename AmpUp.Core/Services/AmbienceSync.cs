@@ -1809,6 +1809,13 @@ public class AmbienceSync : IDisposable
     /// </summary>
     public static int GetSegmentCount(GoveeDeviceConfig dev)
     {
+        int usual = GetUsualSegmentCount(dev);
+        return usual > 0 && dev.Sections > 0 ? Math.Min(dev.Sections, 100) : usual;
+    }
+
+    /// <summary>The number for the model, without the one the user picked in "Test sections".</summary>
+    public static int GetUsualSegmentCount(GoveeDeviceConfig dev)
+    {
         var key = (dev.Sku ?? "", dev.Name ?? "");
         if (_segmentCountCache.TryGetValue(key, out int cached)) return cached;
         int count = ComputeSegmentCount(dev);
