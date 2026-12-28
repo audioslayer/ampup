@@ -676,7 +676,7 @@ public partial class RoomView
         var sliders = new StackPanel { Visibility = Visibility.Collapsed, Margin = new Thickness(0, 4, 0, 0) };
         void Add(string name, Color color, int value, Action<int> set)
         {
-            var slider = MakeSlider(50, 100, value);
+            var slider = MakeSlider(AmpUp.Core.Engine.LightColorMatch.MinWhite, 100, value);
             slider.AccentColor = color;
             var number = MakeValueText($"{(int)slider.Value}%");
             var debounce = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(300) };

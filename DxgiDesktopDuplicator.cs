@@ -106,12 +106,20 @@ internal sealed class DxgiDesktopDuplicator : IDisposable
                         D3D11.D3D11CreateDevice(adapter, DriverType.Unknown, DeviceCreationFlags.BgraSupport,
                             fl, out _device, out _context).CheckError();
 
-                        // NOTE: do NOT use IDXGIOutput5.DuplicateOutput1 — Vortice 3.6.2's binding
-                        // AccessViolates (uncatchable, kills the process). Plain DuplicateOutput already
-                        // returns FP16 scRGB on HDR desktops, which the tone-map path below handles.
+                        // On an HDR desktop plain DuplicateOutput hands out 8-bit surfaces where everything
+                        // above 80 nits is cut off: grey turns white and orange turns yellow. Ask for the
+                        // real HDR picture there.
                         string api = "DuplicateOutput";
-                        using (var output1 = output.QueryInterface<IDXGIOutput1>())
+                        if (IsHdrOutput(output))
+                        {
+                            api = "DuplicateOutput1";
+                            _duplication = DuplicateHdr(output, _device!);
+                        }
+                        else
+                        {
+                            using var output1 = output.QueryInterface<IDXGIOutput1>();
                             _duplication = output1.DuplicateOutput(_device);
+                        }
 
                         var dd = _duplication.Description;
                         var fmt = dd.ModeDescription.Format;
@@ -144,6 +152,39 @@ internal sealed class DxgiDesktopDuplicator : IDisposable
         }
 
         throw new InvalidOperationException($"no DXGI output matches {_deviceName}");
+    }
+
+    private static bool IsHdrOutput(IDXGIOutput output)
+    {
+        using var output6 = output.QueryInterfaceOrNull<IDXGIOutput6>();
+        return output6 != null && output6.Description1.ColorSpace == ColorSpaceType.RgbFullG2084NoneP2020;
+    }
+
+    /// <summary>
+    /// IDXGIOutput5.DuplicateOutput1 for FP16 surfaces, called through the vtable: Vortice 3.6.2's own
+    /// binding crashes the process. Throws when it isn't possible, and the caller then uses GDI, which
+    /// Windows converts to correct SDR colors.
+    /// </summary>
+    private static unsafe IDXGIOutputDuplication DuplicateHdr(IDXGIOutput output, ID3D11Device device)
+    {
+        const int Slot = 26; // IUnknown 3, IDXGIObject 4, IDXGIOutput 12, Output1 4, Output2 1, Output3 1, Output4 1
+        using var output5 = output.QueryInterface<IDXGIOutput5>();
+        uint format = (uint)Format.R16G16B16A16_Float;
+        IntPtr result = IntPtr.Zero;
+        var call = (delegate* unmanaged[Stdcall]<IntPtr, IntPtr, uint, uint, uint*, IntPtr*, int>)(*(void***)output5.NativePointer)[Slot];
+        int hr = call(output5.NativePointer, device.NativePointer, 0, 1, &format, &result);
+        if (hr < 0 || result == IntPtr.Zero) throw new COMException("DuplicateOutput1 failed", hr);
+        return new IDXGIOutputDuplication(result);
+    }
+
+    // The "SDR content brightness" slider in Windows can move while we capture
+    private long _whiteCheckTick;
+    private void RefreshSdrWhite()
+    {
+        long now = Environment.TickCount64;
+        if (now - _whiteCheckTick < 10_000) return;
+        _whiteCheckTick = now;
+        if (QuerySdrWhiteNits(_deviceName) is float nits) _hdrScale = 80f / nits;
     }
 
     private void CreateTextures(uint w, uint h)
@@ -283,6 +324,7 @@ internal sealed class DxgiDesktopDuplicator : IDisposable
                     long srcPitch = (long)mapped.RowPitch;
                     if (_isHdr)
                     {
+                        RefreshSdrWhite();
                         ToneMapRows(src, srcPitch, dst, bd.Stride);
                     }
                     else

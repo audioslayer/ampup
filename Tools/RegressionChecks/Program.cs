@@ -900,4 +900,91 @@ using (var obsRgb = new RgbController())
     foreach (var gesture in new[] { "tap", "double", "hold" })
         Check(typed.TryGetValue(gesture, out var got) && got == "type_text:hello", $"Type text gets its text on {gesture}");
 }
+{
+    // Match colors: what each light is sent for a color on the screen
+    Check(LightColorMatch.Apply((200, 200, 200)) == ((byte)200, (byte)200, (byte)200), "An unmatched light shows grey as it is");
+    var orange = LightColorMatch.Apply((255, 128, 0));
+    Check(orange.R == 255 && orange.G is > 85 and < 95 && orange.B == 0, $"An unmatched light shows orange as before ({orange})");
+    Check(LightColorMatch.Apply((255, 128, 0), depth: 2.2f).G < orange.G, "More color depth makes orange redder");
+    Check(LightColorMatch.Apply((64, 64, 64), dim: 2f).R < 20 && LightColorMatch.Apply((255, 255, 255), dim: 2f).R == 255, "Dim curve darkens dark colors only");
+    Check(LightColorMatch.Scale((200, 100, 50), 2f) == ((byte)255, (byte)128, (byte)64), "Brighter keeps the hue instead of clipping");
+    bool roundTrip = true, oneFull = true;
+    foreach (double w in new[] { -1, -0.5, 0, 0.3, 1 })
+        foreach (double t in new[] { -1, -0.4, 0, 0.6, 1 })
+        {
+            var white = LightColorMatch.WhiteFor(w, t);
+            var (w2, t2) = LightColorMatch.FindWhite(white.R, white.G, white.B);
+            var again = LightColorMatch.WhiteFor(w2, t2);
+            roundTrip &= Math.Abs(again.R - white.R) <= 1 && Math.Abs(again.G - white.G) <= 1 && Math.Abs(again.B - white.B) <= 1;
+            oneFull &= Math.Max(white.R, Math.Max(white.G, white.B)) == 100 && Math.Min(white.R, Math.Min(white.G, white.B)) >= 30;
+        }
+    Check(roundTrip, "White sliders come back where they were");
+    Check(oneFull, "White balance always leaves one channel full");
+    var old = Newtonsoft.Json.JsonConvert.DeserializeObject<GoveeDeviceConfig>("{\"Name\":\"Old\",\"WhiteBalanceB\":80}")!;
+    Check(old.ColorDepth == 1.5f && old.DimCurve == 1f && old.WhiteBalanceB == 80, "Older settings keep their look");
+
+    // Screen Sync end to end: a stand-in light on this PC reads the packets
+    using var lamp = new System.Net.Sockets.UdpClient(new System.Net.IPEndPoint(System.Net.IPAddress.Loopback, 4003));
+    var dev = new GoveeDeviceConfig { Ip = "127.0.0.1", Sku = "H6056", Name = "Bars", BrightnessScale = 100, SyncWithAmpUp = true, PoweredOn = true, UseSegmentProtocol = true };
+    var ambience = new AmbienceConfig { GoveeEnabled = true, GoveeDevices = { dev } };
+    var sync = new ScreenSyncConfig { Enabled = true, Saturation = 1f, TargetFps = 30, ZoneCount = 8, CropMode = ScreenSyncCropMode.Off, DeviceMappings = { new ZoneDeviceMapping { DeviceIp = dev.Ip } } };
+    var screen = new FakeScreen { Color = (0, 0, 200) };
+    using var controller = new DreamSyncController(sync, ambience, screen);
+    (int R, int G, int B)? last = null;
+    var zones = new System.Collections.Concurrent.ConcurrentQueue<(byte R, byte G, byte B)>();
+    controller.OnZoneColors += z => zones.Enqueue(z[0]);
+    void Listen(int ms)
+    {
+        var until = DateTime.UtcNow.AddMilliseconds(ms);
+        while (DateTime.UtcNow < until)
+        {
+            if (lamp.Available == 0) { Thread.Sleep(5); continue; }
+            var from = new System.Net.IPEndPoint(System.Net.IPAddress.Any, 0);
+            var json = Newtonsoft.Json.Linq.JObject.Parse(System.Text.Encoding.UTF8.GetString(lamp.Receive(ref from)));
+            if ((string?)json["msg"]!["cmd"] != "razer") continue;
+            var packet = Convert.FromBase64String((string)json["msg"]!["data"]!["pt"]!);
+            if (packet[3] == 0xB0) last = (packet[6], packet[7], packet[8]);
+        }
+    }
+    controller.Start();
+    Listen(900);
+    Check(last is { R: 0, G: 0, B: > 190 and < 210 }, $"Screen Sync sends the screen's color ({last})");
+    controller.Test = new DreamSyncController.TestColor((255, 255, 255), dev.Ip);
+    (dev.WhiteBalanceR, dev.WhiteBalanceG, dev.WhiteBalanceB) = (100, 80, 60);
+    Listen(900);
+    Check(last is { R: 255, G: >= 202 and <= 206, B: >= 151 and <= 155 }, $"Matching white reaches the light while a test color shows ({last})");
+    controller.Test = new DreamSyncController.TestColor((255, 255, 255), "192.0.2.9");
+    Listen(900);
+    Check(last is (0, 0, 0), $"Other lights go dark while one is matched ({last})");
+    controller.Test = null;
+    Listen(900);
+    Check(last is { R: 0, G: 0, B: > 110 and < 126 }, $"Back to the screen, with the matched white ({last})");
+    screen.Color = (6, 6, 9);
+    Listen(900);
+    Check(last is (0, 0, 0), $"Near-black goes dark, also at 1.0x saturation ({last})");
+    screen.Color = (0, 0, 200);
+    screen.HalfDark = true;
+    Listen(400);
+    var mixed = zones.Last();
+    Check(mixed.B is > 135 and < 148, $"Half bright, half dark averages as light does ({mixed})");
+    controller.Stop();
+}
 Console.WriteLine($"{passed} regression checks passed.");
+
+sealed class FakeScreen : AmpUp.Core.Interfaces.IScreenCapture
+{
+    public (byte R, byte G, byte B) Color;
+    public bool HalfDark;
+    public int MonitorCount => 1;
+    public (byte R, byte G, byte B)[]? CaptureZones(int monitorIndex, int zoneCount) => Enumerable.Repeat(Color, zoneCount).ToArray();
+    public (byte R, byte G, byte B)[]? CaptureZones(int monitorIndex, int zoneCount, bool cropBlackBars) => CaptureZones(monitorIndex, zoneCount);
+    public (byte R, byte G, byte B)[,]? CaptureZoneGrid(int monitorIndex, int cols, int rows, ContentBounds? crop)
+    {
+        var grid = new (byte R, byte G, byte B)[rows, cols];
+        for (int row = 0; row < rows; row++)
+            for (int col = 0; col < cols; col++)
+                grid[row, col] = HalfDark && row >= rows / 2 ? default : Color;
+        return grid;
+    }
+    public void Dispose() { }
+}

@@ -5,6 +5,8 @@ using System.Windows.Media;
 using System.Windows.Shapes;
 using System.Windows.Threading;
 using AmpUp.Controls;
+using AmpUp.Core.Engine;
+using AmpUp.Core.Services;
 using Material.Icons;
 
 namespace AmpUp.Views;
@@ -298,9 +300,13 @@ public partial class RoomView
             row.ToolTip = tooltip;
             return row;
         }
+        var match = UiKit.LinkRow(MaterialIconKind.EyedropperVariant, "Match colors to the screen", true, OpenMatchColors, "Adjust each light until it looks like your screen");
+        match.HorizontalAlignment = HorizontalAlignment.Left;
+        match.Margin = new Thickness(-6, 0, 0, 2);
         var look = new List<UIElement>
         {
-            Slider("Saturation", "How strong the captured colors look", 50, 300, (int)(cfg.Saturation * 100), v => $"{v / 100:F1}×", v =>
+            match,
+            Slider("Saturation", "How strong the captured colors look. 1.0× matches the screen.", 50, 300, (int)(cfg.Saturation * 100), v => $"{v / 100:F1}×", v =>
             {
                 _config!.Ambience.ScreenSync.Saturation = (float)(v / 100.0);
                 ApplyScreenSync();
@@ -323,6 +329,61 @@ public partial class RoomView
         return panel;
     }
 
+    /// <summary>
+    /// Opens "Match colors". It needs Screen Sync to reach the lights, so that runs meanwhile, borrowed the
+    /// way Game Mode does it: the room effect comes back afterwards.
+    /// </summary>
+    private void OpenMatchColors()
+    {
+        if (_config == null || _dreamSync == null) return;
+        var cfg = _config.Ambience.ScreenSync;
+        var lights = new List<MatchColorsDialog.MatchLight>();
+        if (_config.Ambience.GoveeEnabled)
+            foreach (var dev in _config.Ambience.GoveeDevices)
+                if (!string.IsNullOrWhiteSpace(dev.Ip) && dev.PoweredOn && dev.SyncWithAmpUp && cfg.DeviceMappings.Any(m => m.DeviceIp == dev.Ip))
+                    lights.Add(new(GoveeName(dev), dev.Ip, dev, RoomDevicePicture.ShapeFor(dev)));
+        if (_config.Corsair.Enabled && _corsairSync?.IsAvailable == true)
+            lights.Add(new("Corsair iCUE", DreamSyncController.CorsairTarget, _config.Corsair, RoomDeviceShape.LinkHub));
+        if (lights.Count == 0)
+        {
+            GlassDialog.ShowInfo("Turn on a Govee light on your network, or Corsair iCUE, first.", "No lights to match", Window.GetWindow(this));
+            return;
+        }
+
+        bool wasOn = cfg.Enabled;
+        string corsairMode = _config.Corsair.LightSyncMode;
+        if (!wasOn)
+        {
+            StopRoomPatternForScreenSync();
+            cfg.Enabled = true;
+            _config.Ambience.GameModeOwnsScreenSync = true; // turned off again at the next start if we don't get to it
+        }
+        _config.Corsair.LightSyncMode = "dreamview";
+        _dreamSync.Test = new DreamSyncController.TestColor((255, 255, 255), lights[0].Target);
+        _dreamSync.UpdateConfig(cfg, _config.Ambience);
+        try
+        {
+            var dialog = new MatchColorsDialog(Window.GetWindow(this), lights,
+                ScreenCapture.GetMonitorBounds(DisplayMonitorResolver.ResolveScreenSyncMonitorIndex(cfg)),
+                color => _dreamSync.Test = color, () => cfg.Saturation, v => cfg.Saturation = (float)v);
+            dialog.ShowDialog();
+        }
+        finally
+        {
+            _dreamSync.Test = null;
+            _config.Corsair.LightSyncMode = corsairMode;
+            if (!wasOn)
+            {
+                _config.Ambience.GameModeOwnsScreenSync = false;
+                cfg.Enabled = false;
+                _dreamSync.UpdateConfig(cfg, _config.Ambience);
+                _sync?.ClearAllSegmentTracking();
+                RestartRoomEffectAfterScreenSync();
+            }
+            QueueSave();
+            RebuildRoomTabContent(); // saturation and white balance may have changed
+        }
+    }
     private SegmentedControl _cropPicker = null!;
 
     // ── Which light follows which part ────────────────────────────────

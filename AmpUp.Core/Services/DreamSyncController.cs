@@ -180,6 +180,26 @@ public class DreamSyncController : IDisposable
     // Raised each frame with the 2D zone grid — used by ScreenEdgeControl for spatial preview
     public event Action<(byte R, byte G, byte B)[,], int, int>? OnZoneGrid;
 
+    /// <summary>A plain color instead of the screen, for matching lights to it.</summary>
+    /// <param name="Target">Govee IP or <see cref="CorsairTarget"/>; the others go dark. Null = all.</param>
+    public sealed record TestColor((byte R, byte G, byte B) Color, string? Target, float Saturation = 1f)
+    {
+        public bool Lights(string target) => Target == null || Target == target;
+    }
+    public const string CorsairTarget = "corsair";
+
+    private volatile TestColor? _test;
+    /// <summary>Set to show a test color while Screen Sync runs; null goes back to the screen.</summary>
+    public TestColor? Test { get => _test; set => _test = value; }
+
+    private static (byte R, byte G, byte B)[,] FillGrid((byte R, byte G, byte B) color, int cols, int rows)
+    {
+        var grid = new (byte R, byte G, byte B)[rows, cols];
+        for (int row = 0; row < rows; row++)
+            for (int col = 0; col < cols; col++) grid[row, col] = color;
+        return grid;
+    }
+
     // Status text for UI display (e.g. "Syncing at 30fps" / "Stopped")
     public string Status { get; private set; } = "Stopped";
 
@@ -338,12 +358,15 @@ public class DreamSyncController : IDisposable
             try
             {
                 // Determine content crop bounds
-                ContentBounds? contentCrop = ResolveCrop(cfg);
+                var test = _test;
+                ContentBounds? contentCrop = test != null ? null : ResolveCrop(cfg);
+                float saturation = test?.Saturation ?? cfg.Saturation;
 
                 // Try 2D grid capture first (preferred — enables spatial mapping)
                 int gridCols = cfg.ZoneCount;
                 int gridRows = GridRows;
-                var grid = _capture.CaptureZoneGrid(ResolveMonitorIndex(cfg), gridCols, gridRows, contentCrop);
+                var grid = test != null ? FillGrid(test.Color, gridCols, gridRows)
+                    : _capture.CaptureZoneGrid(ResolveMonitorIndex(cfg), gridCols, gridRows, contentCrop);
 
                 // Flat zone array (for legacy path + UI preview)
                 (byte R, byte G, byte B)[]? zones = null;
@@ -398,7 +421,7 @@ public class DreamSyncController : IDisposable
                     for (int i = 0; i < zones.Length; i++)
                     {
                         var (r, g, b) = zones[i];
-                        zones[i] = BoostSaturation(r, g, b, cfg.Saturation);
+                        zones[i] = BoostSaturation(r, g, b, saturation);
                     }
 
                     // Also boost saturation on the 2D grid if available
@@ -408,7 +431,7 @@ public class DreamSyncController : IDisposable
                             for (int col = 0; col < gridCols; col++)
                             {
                                 var (r, g, b) = grid[row, col];
-                                grid[row, col] = BoostSaturation(r, g, b, cfg.Saturation);
+                                grid[row, col] = BoostSaturation(r, g, b, saturation);
                             }
                     }
 
@@ -428,7 +451,7 @@ public class DreamSyncController : IDisposable
                     // Dynamic brightness: react to the game getting brighter/darker relative to
                     // what it has been doing (explosions / flashes punch up, dark rooms drop).
                     // Applied after the preview so the UI still shows the real screen colours.
-                    if (grid != null)
+                    if (grid != null && test == null)
                     {
                         float dyn = UpdateDynamicBrightness(grid, gridCols, gridRows, delayMs);
                         if (Math.Abs(dyn - 1f) > 0.01f)
@@ -568,14 +591,15 @@ public class DreamSyncController : IDisposable
                                     segColors = MapZonesToSegments(effectiveZones, segCount, mapping.Side);
                                 }
 
+                                if (test?.Lights(mapping.DeviceIp) == false) Array.Clear(segColors);
                                 segColors = SmoothColors(mapping.DeviceIp, segColors);
 
                                 int brightnessScale = AmbienceSync.FrameBrightness(dev, true);
                                 for (int s = 0; s < segColors.Length; s++)
-                                    segColors[s] = ApplyWhiteBalance(ApplyBrightness(LedChromaGamma(segColors[s]), brightnessScale), dev);
+                                    segColors[s] = ApplyBrightness(LightColorMatch.Apply(segColors[s], dev), brightnessScale);
 
                                 // Delta check across all segments
-                                if (SegmentColorsChanged(mapping.DeviceIp, segColors, ChangeDeadband(cfg.Sensitivity)))
+                                if (SegmentColorsChanged(mapping.DeviceIp, segColors, test != null ? 0 : ChangeDeadband(cfg.Sensitivity)))
                                 {
                                     _lastSegmentColors[mapping.DeviceIp] = segColors;
                                     SendSegmentColors(mapping.DeviceIp, segColors);
@@ -586,13 +610,18 @@ public class DreamSyncController : IDisposable
                                 // ── Single-color fallback (colorwc) ──
                                 var effectiveZones = (mapping.CropMode == DeviceCropMode.FullScreen && fullScreenZones != null)
                                     ? fullScreenZones : zones;
-                                var color = (mapping.Side == ZoneSide.Top || mapping.Side == ZoneSide.Bottom) && grid != null
+                                // "Auto" follows where the light stands in the room, like lights with segments do
+                                var spot = mapping.UseAutoSpatial && grid != null ? spatialMapper?.GetRegion(mapping.DeviceIp) : null;
+                                var color = spot.HasValue
+                                    ? AverageRegion(grid!, gridCols, gridRows, spot.Value)
+                                    : (mapping.Side == ZoneSide.Top || mapping.Side == ZoneSide.Bottom) && grid != null
                                     ? AverageRegion(grid, gridCols, gridRows, EdgeRegion(mapping.Side, gridRows))
                                     : SampleColorForSide(effectiveZones, effectiveZones.Length, mapping.Side);
+                                if (test?.Lights(mapping.DeviceIp) == false) color = default;
                                 color = SmoothColors(mapping.DeviceIp, new[] { color })[0];
-                                color = ApplyWhiteBalance(ApplyBrightness(LedChromaGamma(color), AmbienceSync.FrameBrightness(dev, false)), dev);
+                                color = ApplyBrightness(LightColorMatch.Apply(color, dev), AmbienceSync.FrameBrightness(dev, false));
 
-                                int sensitivity = ChangeDeadband(cfg.Sensitivity);
+                                int sensitivity = test != null ? 0 : ChangeDeadband(cfg.Sensitivity);
                                 if (_lastSent.TryGetValue(mapping.DeviceIp, out var prev))
                                 {
                                     int dr = Math.Abs(color.R - prev.R);
@@ -651,14 +680,14 @@ public class DreamSyncController : IDisposable
         var result = new (byte R, byte G, byte B)[cols];
         for (int c = 0; c < cols; c++)
         {
-            int r = 0, g = 0, b = 0;
+            float r = 0, g = 0, b = 0; // in linear light, or a bright spot next to a dark one comes out muddy
             for (int row = 0; row < rows; row++)
             {
-                r += grid[row, c].R;
-                g += grid[row, c].G;
-                b += grid[row, c].B;
+                r += Lin(grid[row, c].R);
+                g += Lin(grid[row, c].G);
+                b += Lin(grid[row, c].B);
             }
-            result[c] = ((byte)(r / rows), (byte)(g / rows), (byte)(b / rows));
+            result[c] = (UnLin(r / rows), UnLin(g / rows), UnLin(b / rows));
         }
         return result;
     }
@@ -861,36 +890,19 @@ public class DreamSyncController : IDisposable
     }
 
     /// <summary>
-    /// LEDs are linear emitters, so small secondary channels that barely show on a monitor glow
-    /// strongly on a light (screen red ≈ 220,40,50 turns pink). Apply gamma to each channel
-    /// RELATIVE to the strongest one: the dominant channel keeps its level (no dimming) while the
-    /// minor channels drop the way they would on a display. Greys/whites are unaffected.
-    /// </summary>
-    // 1.5, not a full display gamma (2.2): 2.2 crushed the green in orange so orange walls
-    // showed as red. 1.5 still strips most of the tint that made reds pink.
-    private const float LedChromaGammaExp = 1.5f;
-    private static (byte R, byte G, byte B) LedChromaGamma((byte R, byte G, byte B) c)
-    {
-        int max = Math.Max(c.R, Math.Max(c.G, c.B));
-        if (max == 0) return c;
-        float m = max;
-        byte F(byte v) => (byte)Math.Clamp(MathF.Pow(v / m, LedChromaGammaExp) * m + 0.5f, 0f, 255f);
-        return (F(c.R), F(c.G), F(c.B));
-    }
-
-    private static (byte R, byte G, byte B) ApplyWhiteBalance((byte R, byte G, byte B) c, GoveeDeviceConfig dev)
-    {
-        int wr = Math.Clamp(dev.WhiteBalanceR, 0, 100), wg = Math.Clamp(dev.WhiteBalanceG, 0, 100),
-            wb = Math.Clamp(dev.WhiteBalanceB, 0, 100);
-        if (wr == 100 && wg == 100 && wb == 100) return c;
-        return ((byte)(c.R * wr / 100), (byte)(c.G * wg / 100), (byte)(c.B * wb / 100));
-    }
-
-    /// <summary>
     /// Apply HSV saturation multiplier to an RGB color. Clamps to 0-255.
     /// </summary>
     private static (byte R, byte G, byte B) BoostSaturation(byte r, byte g, byte b, float saturation)
     {
+        // Near-black goes dark instead of glowing: dark game scenes carry a faint blue/grey tint.
+        // Fades out between 8% and 3%, so a dark scene doesn't flicker around one cut-off.
+        float peak = Math.Max(r, Math.Max(g, b)) / 255f;
+        if (peak <= 0.03f) return (0, 0, 0);
+        if (peak < 0.08f)
+        {
+            float keep = (peak - 0.03f) / 0.05f;
+            return ((byte)(r * keep), (byte)(g * keep), (byte)(b * keep));
+        }
         if (Math.Abs(saturation - 1.0f) < 0.01f) return (r, g, b);
 
         // RGB → HSV
@@ -909,10 +921,6 @@ public class DreamSyncController : IDisposable
             h /= 6;
             if (h < 0) h += 1;
         }
-
-        // Near-black: go dark instead of glowing. Dark game scenes carry a faint blue/grey
-        // tint that the saturation boost used to turn into a solid blue room.
-        if (v < 0.05f) return (0, 0, 0);
 
         // Fade the boost in with brightness so dim, nearly-neutral colours aren't pushed
         // into a strong hue; full boost from ~35% value up.
@@ -1261,14 +1269,7 @@ public class DreamSyncController : IDisposable
         return _dynFactor;
     }
 
-    private static (byte R, byte G, byte B) ScaleColor((byte R, byte G, byte B) c, float f)
-    {
-        // Cap the boost so the brightest channel just reaches 255 — clipping channels
-        // independently would shift the hue (orange → yellow).
-        int max = Math.Max(c.R, Math.Max(c.G, c.B));
-        if (max > 0) f = Math.Min(f, 255f / max);
-        return ((byte)(c.R * f + 0.5f), (byte)(c.G * f + 0.5f), (byte)(c.B * f + 0.5f));
-    }
+    private static (byte R, byte G, byte B) ScaleColor((byte R, byte G, byte B) c, float f) => LightColorMatch.Scale(c, f);
 
     // Per-device smoothed colour state (linear light, 0-1). Only touched from the capture thread.
     private readonly Dictionary<string, float[]> _smoothState = new();

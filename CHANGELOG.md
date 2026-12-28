@@ -8,6 +8,16 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased] - 2.0.1
 
+### Added
+- **Match colors** (Room > Screen Sync): match each Govee light and Corsair iCUE to your screen by eye. The dialog shows white, orange and a dark color, only the light you're matching is lit, and simple sliders (cooler to warmer, redder to yellower, darker to brighter) bring it closer. A last step shows colors on all lights together, with the saturation next to them.
+
+### Fixed
+- **Screen Sync and Game Mode on HDR monitors** saw an overexposed picture: grey was read as white, orange as yellow and dark green as bright green. They now read the real HDR picture. If you turned Saturation up to make up for it, try it closer to 1.0×.
+- Game Mode stays on when you click a window on another monitor while the game is still fullscreen.
+- Screen Sync: Corsair, Turn Up and Home Assistant lights get the same color correction as Govee lights, so they match better, and bright colors no longer change hue on Corsair.
+- Screen Sync: single-color lights such as bulbs follow **Auto** (their place in the room) like other lights do.
+- Screen Sync: near-black scenes go dark also at 1.0× saturation, and no longer flicker around the cut-off.
+
 ## [2.0.0] - 2026-12-23
 
 The biggest update yet: every page is redesigned around your actual hardware. Your Turn Up and N3 are drawn on screen with their real lights, keys and knob positions, and you click them to change things.

@@ -81,7 +81,7 @@ public class GroupDevice
     public string Action { get; set; } = "toggle"; // "toggle" | "on" | "off" — for HA entities
 }
 
-public class CorsairConfig
+public class CorsairConfig : AmpUp.Core.Engine.ILightColorMatch
 {
     public bool Enabled { get; set; } = false;
     public bool FanEnabled { get; set; } = false;
@@ -95,6 +95,12 @@ public class CorsairConfig
     public string StaticColor { get; set; } = "#00E676";
     public string SelectedMural { get; set; } = "";
     public bool SyncToGlobal { get; set; } = true; // Corsair follows Global tab effects
+    // Screen Sync color matching (Room > Screen Sync > Match colors)
+    public int WhiteBalanceR { get; set; } = 100;
+    public int WhiteBalanceG { get; set; } = 100;
+    public int WhiteBalanceB { get; set; } = 100;
+    public float ColorDepth { get; set; } = AmpUp.Core.Engine.LightColorMatch.DefaultDepth;
+    public float DimCurve { get; set; } = AmpUp.Core.Engine.LightColorMatch.DefaultDim;
 }
 
 public class SignalRgbConfig
@@ -864,7 +870,7 @@ public class HALightConfig
     public int WhiteBalanceB { get; set; } = 100;
 }
 
-public class GoveeDeviceConfig
+public class GoveeDeviceConfig : AmpUp.Core.Engine.ILightColorMatch
 {
     public string Ip { get; set; } = "";
     public string Name { get; set; } = "";
@@ -883,6 +889,8 @@ public class GoveeDeviceConfig
     public int WhiteBalanceR { get; set; } = 100;
     public int WhiteBalanceG { get; set; } = 100;
     public int WhiteBalanceB { get; set; } = 100;
+    public float ColorDepth { get; set; } = AmpUp.Core.Engine.LightColorMatch.DefaultDepth;
+    public float DimCurve { get; set; } = AmpUp.Core.Engine.LightColorMatch.DefaultDim;
     /// <summary>Optional explicit Screen Sync wiring: which segment ranges follow which screen
     /// edge, in which direction. Overrides side/spatial mapping when set (e.g. a rope bent into
     /// an upside-down U: right leg = right edge, top = top edge, left leg = left edge).</summary>

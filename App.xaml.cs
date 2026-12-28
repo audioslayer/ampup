@@ -373,10 +373,17 @@ public partial class App : Application
                 frame[i * 3 + 1] = zone.G;
                 frame[i * 3 + 2] = zone.B;
             }
+            var test = _dreamSync?.Test; // while lights are matched, only the chosen one is lit
+
+            // These are lights too: without this, weak channels wash the color out
+            var forLeds = new byte[45];
+            if (test == null || test.Target == null)
+                for (int i = 0; i < 45; i += 3)
+                    (forLeds[i], forLeds[i + 1], forLeds[i + 2]) = LightColorMatch.Apply((frame[i], frame[i + 1], frame[i + 2]));
 
             // Forward to Turn Up hardware LEDs when enabled
             if (_config.Ambience.ScreenSync.SyncToTurnUp)
-                _rgb.SetScreenSyncColors(frame);
+                _rgb.SetScreenSyncColors(forLeds);
 
             // Forward to Corsair when in dreamview mode
             if (_corsairSync?.IsAvailable == true && _config.Corsair.Enabled
@@ -384,8 +391,10 @@ public partial class App : Application
             {
                 float boost = _config.Corsair.LightBrightness / 100f;
                 var boosted = new byte[45];
-                for (int i = 0; i < 45; i++)
-                    boosted[i] = (byte)Math.Min(frame[i] * boost, 255);
+                if (test?.Lights(DreamSyncController.CorsairTarget) != false)
+                    for (int i = 0; i < 45; i += 3)
+                        (boosted[i], boosted[i + 1], boosted[i + 2]) = LightColorMatch.Scale(
+                            LightColorMatch.Apply((frame[i], frame[i + 1], frame[i + 2]), _config.Corsair), boost);
                 _corsairSync.SyncColors(boosted);
             }
 
@@ -402,9 +411,9 @@ public partial class App : Application
                     int sr = 0, sg = 0, sb = 0;
                     for (int i = 0; i < 15; i++)
                     {
-                        sr += frame[i * 3];
-                        sg += frame[i * 3 + 1];
-                        sb += frame[i * 3 + 2];
+                        sr += forLeds[i * 3];
+                        sg += forLeds[i * 3 + 1];
+                        sb += forLeds[i * 3 + 2];
                     }
                     foreach (var light in haLights)
                         _haLights.Submit(light, (byte)(sr / 15), (byte)(sg / 15), (byte)(sb / 15));
@@ -2730,6 +2739,7 @@ public partial class App : Application
     // ── Game Mode ─────────────────────────────────────────────────────
 
     private long _gameModeLastChangeMs;
+    private IntPtr _gameModeWindow;
 
     // Browsers and video players: fullscreen YouTube/Netflix/etc. shouldn't count as a game.
     private static HashSet<string> VideoProcesses => VideoWindowDetector.VideoProcesses;
@@ -2773,9 +2783,15 @@ public partial class App : Application
         }
         catch { }
 
+        // Clicking something on another screen (chat, a browser) isn't leaving the game
+        if (!isFullscreen && _gameModeActive
+            && NativeMethods.IsStillFullscreen(_gameModeWindow, DisplayMonitorResolver.ResolveScreenSyncMonitorIndex(_config.Ambience.ScreenSync)))
+            isFullscreen = true;
+
         if (isFullscreen && !_gameModeActive)
         {
             _gameModeActive = true;
+            _gameModeWindow = NativeMethods.GetForegroundWindow();
             _gameModeLastChangeMs = nowMs;
             _gameModePrevCorsairMode = _config.Corsair.LightSyncMode;
 

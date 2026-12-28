@@ -60,6 +60,9 @@ internal static class NativeMethods
     internal static extern bool IsIconic(IntPtr hWnd);
 
     [DllImport("user32.dll")]
+    internal static extern bool IsWindowVisible(IntPtr hWnd);
+
+    [DllImport("user32.dll")]
     internal static extern void SwitchToThisWindow(IntPtr hWnd, bool turnOn);
 
     [DllImport("user32.dll")]
@@ -103,6 +106,22 @@ internal static class NativeMethods
         uint style = (uint)GetWindowLongPtr(hwnd, GWL_STYLE);
         bool hasCaption = (style & WS_CAPTION) == WS_CAPTION;
         return !hasCaption;
+    }
+
+    /// <summary>
+    /// True while <paramref name="hwnd"/> still covers the monitor and the user only went to a window
+    /// on another monitor. False once it's closed, minimized, or something else is in front of it.
+    /// </summary>
+    internal static bool IsStillFullscreen(IntPtr hwnd, int monitorIndex)
+    {
+        var all = System.Windows.Forms.Screen.AllScreens;
+        if (hwnd == IntPtr.Zero || monitorIndex < 0 || monitorIndex >= all.Length) return false;
+        if (!IsWindowVisible(hwnd) || IsIconic(hwnd) || !GetWindowRect(hwnd, out var rect)) return false;
+        var bounds = all[monitorIndex].Bounds;
+        if (rect.Left > bounds.Left || rect.Top > bounds.Top || rect.Right < bounds.Right || rect.Bottom < bounds.Bottom) return false;
+        var front = GetForegroundWindow();
+        return front == hwnd || (front != IntPtr.Zero
+            && System.Windows.Forms.Screen.FromHandle(front).DeviceName != all[monitorIndex].DeviceName);
     }
 
     internal const int GWL_EXSTYLE = -20;
