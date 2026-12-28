@@ -55,6 +55,19 @@ public sealed class MusicReactiveRenderer
     private float _kick, _kickTarget, _snare, _snareTarget;
     private float _loudness, _calm = 1f, _sinceKick = 10f;
     private float _shift, _shiftTarget; // color travel, in LEDs
+    private float _dropHue = 200f, _dropFrom = 200f, _dropMix = 1f;
+    private float _flow;
+    private int _side = 1;
+    private readonly float[] _sides = new float[2], _sideTargets = new float[2];
+    private float _energy, _burst, _quiet;
+
+    private sealed class Comet
+    {
+        public float At, Strength, Hue;
+        public int Way;
+    }
+
+    private readonly List<Comet> _comets = new();
 
     /// <param name="frame">45 bytes: 15 LEDs × RGB from the room effect.</param>
     /// <param name="beat">Latest reading from <see cref="BeatTracker"/>.</param>
@@ -90,12 +103,12 @@ public sealed class MusicReactiveRenderer
             _sinceKick = 0f;
             _kickTarget = 0.45f + 0.55f * beat.Kick.Strength;
             _shiftTarget += bassOnly ? 2.5f : 0.8f + tempo * 2f;
-            if (style == MusicReactiveStyle.Waves) Launch(_kickTarget, inward: false);
+            OnKick(style, _kickTarget);
         }
         if (_snareGate.Accept(beat.Snare, minStrength, gap * 1.5f) && !bassOnly)
         {
             _snareTarget = 0.45f + 0.55f * beat.Snare.Strength;
-            Launch(_snareTarget, inward: style == MusicReactiveStyle.Waves);
+            if (style is MusicReactiveStyle.Groove or MusicReactiveStyle.Waves) Launch(_snareTarget, inward: style == MusicReactiveStyle.Waves);
         }
         if (_hatGate.Accept(beat.Hat, minStrength, gap * 0.7f) && !bassOnly)
             _sparkle[_random.Next(Leds)] = 0.4f + 0.6f * beat.Hat.Strength;
@@ -107,6 +120,8 @@ public sealed class MusicReactiveRenderer
             ? _calm * MathF.Exp(-dt / 0.3f)
             : _calm + (1f - _calm) * Ease(dt, 1.6f);
 
+        AdvanceStyle(style, beat, tempo, dt);
+
         // No kick for a while (vocals, acoustic, breakdowns): let the snare band lead instead
         float lead = Math.Clamp((_sinceKick - 1f) / 1.5f, 0f, 1f);
         float punch = bassOnly ? _kick : Math.Max(_kick, _snare * lead);
@@ -116,9 +131,15 @@ public sealed class MusicReactiveRenderer
         for (int led = 0; led < Leds; led++)
         {
             float wave = WaveAt(led);
+            var (comet, cometHue) = CometAt(led);
             float hit = style switch
             {
                 MusicReactiveStyle.BassFlash => punch,
+                // Paint that keeps running through the room between the drops
+                MusicReactiveStyle.ColorDrop => 0.30f + punch * 0.45f + _snare * 0.15f + 0.30f * MathF.Sin(led * 0.85f - _flow),
+                MusicReactiveStyle.PingPong => SideAt(led) + _snare * 0.55f * MathF.Exp(-MathF.Pow((led - Center) / 2.6f, 2f)),
+                MusicReactiveStyle.Comets => comet + _snare * 0.18f,
+                MusicReactiveStyle.Energy => EnergyAt(led) * (0.55f + 0.45f * punch) + _burst,
                 MusicReactiveStyle.Waves => punch * 0.12f + wave * 0.90f,
                 _ => punch * 0.65f + wave * 0.45f,
             };
@@ -128,15 +149,99 @@ public sealed class MusicReactiveRenderer
 
             // Waves carry a different color with them instead of only being brighter
             var (r, g, b) = settings.MultiColor
-                ? LedColor.Hue((led + _shift) * 17f + wave * depth * 70f)
-                : EffectColor(frame, led + _shift, hit);
+                ? LedColor.Hue(style switch
+                {
+                    MusicReactiveStyle.ColorDrop => Drop() + (led - Center) * 16f + 26f * MathF.Sin(led * 0.55f + _flow), // one mood, not one flat color
+                    MusicReactiveStyle.PingPong => (led < Center ? 320f : 190f) + _shift * 9f + led * 9f,
+                    MusicReactiveStyle.Comets => comet > 0.05f ? cometHue : (led + _shift) * 17f,
+                    // Blue while it's quiet, over violet and red to gold when it's all in
+                    MusicReactiveStyle.Energy => 215f + _energy * 180f + MathF.Abs(led - Center) * 25f,
+                    _ => (led + _shift) * 17f + wave * depth * 70f,
+                })
+                : EffectColor(frame, style == MusicReactiveStyle.ColorDrop ? led * 0.35f + Drop() / 24f : led + _shift, hit);
 
-            float white = 255f * _sparkle[led] * depth * 0.30f;
+            float white = 255f * depth * (_sparkle[led] * 0.30f + (style == MusicReactiveStyle.Comets ? comet * comet * comet * 0.35f : _burst * 0.35f));
             output[led * 3] = LedColor.ToByte(r * bright + white);
             output[led * 3 + 1] = LedColor.ToByte(g * bright + white);
             output[led * 3 + 2] = LedColor.ToByte(b * bright + white);
         }
         return output;
+    }
+
+    private void OnKick(MusicReactiveStyle style, float strength)
+    {
+        switch (style)
+        {
+            case MusicReactiveStyle.Waves:
+                Launch(strength, inward: false);
+                break;
+            case MusicReactiveStyle.ColorDrop:
+                _dropFrom = Drop();
+                _dropHue = _dropFrom + 137.5f; // the golden angle: never close to one of the last colors
+                _dropMix = 0f;
+                break;
+            case MusicReactiveStyle.PingPong:
+                _side = 1 - _side;
+                _sideTargets[_side] = strength;
+                break;
+            case MusicReactiveStyle.Comets:
+                _side = 1 - _side;
+                if (_comets.Count >= 4) _comets.RemoveAt(0);
+                _comets.Add(new Comet { At = _side == 0 ? -1f : Leds, Way = _side == 0 ? 1 : -1, Strength = strength, Hue = _shiftTarget * 40f });
+                break;
+            case MusicReactiveStyle.Energy when _quiet > 0.8f && _energy > 0.12f:
+                _burst = 0.9f; // the bass is back after a break
+                break;
+        }
+    }
+
+    private void AdvanceStyle(MusicReactiveStyle style, BeatSnapshot beat, float tempo, float dt)
+    {
+        _flow = (_flow + dt * tempo * 8f) % MathF.Tau;
+        _dropMix += (1f - _dropMix) * Ease(dt, 0.05f / Math.Max(tempo, 0.2f) * 0.45f);
+        for (int i = 0; i < 2; i++) Follow(ref _sides[i], ref _sideTargets[i], dt, 0.012f / tempo, 0.26f / tempo);
+        for (int i = _comets.Count - 1; i >= 0; i--)
+        {
+            _comets[i].At += _comets[i].Way * dt * 34f * tempo;
+            if (_comets[i].At is >= -2f and <= Leds + 1f) continue;
+            // Bounces off the wall, a little weaker each time
+            _comets[i].Way = _comets[i].At < 0f ? 1 : -1;
+            _comets[i].At += _comets[i].Way * 2f;
+            _comets[i].Strength *= 0.6f;
+            if (_comets[i].Strength < 0.12f) _comets.RemoveAt(i);
+        }
+        _quiet = beat.Low > 0.25f ? 0f : _quiet + dt;
+        _burst *= MathF.Exp(-dt / 0.35f);
+        // Builds over seconds, holds through short breaks
+        float full = beat.Playing ? Math.Clamp(beat.Low * 0.45f + beat.Mid * 0.55f + beat.High * 0.35f, 0f, 1f) : 0f;
+        _energy += (full - _energy) * Ease(dt, (full > _energy ? 2.2f : 3.5f) * 0.45f / tempo);
+    }
+
+    private float Drop() => _dropFrom + (_dropHue - _dropFrom) * _dropMix;
+
+    /// <summary>One half of the room, with a soft edge across the middle.</summary>
+    private float SideAt(int led)
+    {
+        float right = Math.Clamp((led - Center) / 3f * 0.5f + 0.5f, 0f, 1f);
+        return Math.Clamp(_sides[0] * (1f - right) + _sides[1] * right, 0f, 1f);
+    }
+
+    private (float Level, float Hue) CometAt(int led)
+    {
+        float level = 0f, hue = 0f;
+        foreach (var comet in _comets)
+        {
+            float behind = (comet.At - led) * comet.Way;
+            float glow = comet.Strength * (behind < 0f ? MathF.Exp(-behind * behind / 0.5f) : MathF.Exp(-behind / 2.6f));
+            if (glow > level) (level, hue) = (glow, comet.Hue + behind * 9f);
+        }
+        return (level, hue);
+    }
+
+    private float EnergyAt(int led)
+    {
+        float reach = 1.2f + _energy * (Center + 2f);
+        return Math.Clamp(reach - Math.Abs(led - Center), 0f, 1f) * (0.55f + 0.45f * _energy);
     }
 
     private void Advance(float dt, float tempo, bool bassOnly)

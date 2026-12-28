@@ -63,12 +63,40 @@ public static class VuFillOptions
     private static readonly VuFillOption Sparkle = Strength("SPARKLE", "Adds a white glint to the peak dot on every beat.", true);
     private static readonly VuFillOption Bloom = Strength("BLOOM", "How bright the wave is that spreads out from the middle on every beat.", false);
 
+    private static readonly VuFillOption Flow = new("TAIL",
+        "How much of the last moments stays on the light: a short burst, or a long river.",
+        new[] { ("Short", new[] { 25 }), ("Medium", new[] { 65 }), ("Long", new[] { 100 }) },
+        c => new[] { c.VuTrailLength },
+        (c, v) => c.VuTrailLength = v[0]);
+
+    private static readonly VuFillOption Blocks = new("BLOCKS",
+        "How many blocks light up on a strong beat.",
+        new[] { ("One", new[] { 1 }), ("Some", new[] { 3 }), ("Most", new[] { 5 }) },
+        c => new[] { c.VuDropDensity },
+        (c, v) => c.VuDropDensity = v[0]);
+
+    private static readonly VuFillOption Water = new("WATER",
+        "How long the ripples keep running before the water is still again.",
+        new[] { ("Calms fast", new[] { 25 }), ("Normal", new[] { 65 }), ("Restless", new[] { 100 }) },
+        c => new[] { c.VuTrailLength },
+        (c, v) => c.VuTrailLength = v[0]);
+
+    private static readonly VuFillOption Sparks = Strength("SPARKS", "How bright it flashes where bass and high notes meet.", true);
+
+    /// <summary>Modes that run along every light by themselves, instead of once through the room.</summary>
+    public static bool RepeatsOnEachLight(VuFillMode mode) =>
+        mode is VuFillMode.Rainfall or VuFillMode.Drip or VuFillMode.River or VuFillMode.HeadOn or VuFillMode.Ripples;
+
     public static IReadOnlyList<VuFillOption> For(VuFillMode mode) => mode switch
     {
         // No QUIET SOUNDS for the two beat-launched modes: Sensitivity decides which beats count, the gate barely shows
         VuFillMode.Rainfall => new[] { ReactsTo, Movement, Raindrops, Trails, RoomFlash },
         VuFillMode.Pulse => new[] { ReactsTo, Movement, Bloom },
         VuFillMode.Drip => new[] { ReactsTo, Movement, QuietSounds, PeakDot, Sparkle },
+        VuFillMode.River => new[] { Flow },
+        VuFillMode.HeadOn => new[] { Movement, QuietSounds, Sparks },
+        VuFillMode.Pads => new[] { ReactsTo, Movement, Blocks },
+        VuFillMode.Ripples => new[] { ReactsTo, Water },
         _ => new[] { Movement, QuietSounds },
     };
 }

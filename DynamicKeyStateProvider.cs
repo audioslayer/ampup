@@ -117,8 +117,10 @@ internal static partial class DynamicKeyStateProvider
     {
         if (key.DisplayType != AmpUp.Core.Models.DisplayKeyType.DynamicState) return;
         string current = key.DynamicStateSource ?? "";
-        if (current.Length > 0 && !IsBoundSource(current)) return;
         if (button == null) return;
+        // A plain "VU Fill" key that got one mode has to follow that mode from now on
+        bool plainMode = current is "room_vu_fill" or "room_music_reactive" && current == button.Action;
+        if (current.Length > 0 && !IsBoundSource(current) && !plainMode) return;
         string derived = DeriveSource(button);
         if (derived != current)
             key.DynamicStateSource = derived;
@@ -305,9 +307,13 @@ internal static partial class DynamicKeyStateProvider
             case "pocketcasts_skip_back":
             case "pocketcasts_skip_forward":
                 return "pocketcasts_playing";
-            case "room_screen_sync":
             case "room_vu_fill":
+                return string.IsNullOrWhiteSpace(path) ? action : VuFillPrefix + path.Trim();
             case "room_music_reactive":
+                return string.IsNullOrWhiteSpace(path) ? action : MusicPrefix + path.Trim();
+            case "room_light":
+                return RoomLightPrefix + AmpUp.Services.RoomKeyChoices.KelvinOf(path);
+            case "room_screen_sync":
             case "room_game_mode":
                 return action;
             case "room_toggle":
@@ -335,9 +341,19 @@ internal static partial class DynamicKeyStateProvider
         return string.Join("\n", lines);
     }
 
+    /// <summary>True when a light that room effects can reach is on. Unlike <see cref="AreRoomLightsOn"/> this leaves
+    /// out lights kept away from the room effects, and Corsair when there is none.</summary>
+    internal static bool IsRoomLit(bool hasCorsair)
+    {
+        var cfg = App.Config;
+        if (cfg == null) return false;
+        return cfg.Ambience.GoveeDevices.Any(d => d.SyncWithAmpUp && d.PoweredOn)
+            || (hasCorsair && cfg.Corsair.Enabled && !string.Equals(cfg.Corsair.LightSyncMode, "off", StringComparison.OrdinalIgnoreCase));
+    }
+
     /// <summary>True when any room light (Govee LAN/Cloud or Corsair)
     /// is currently in a powered-on state.</summary>
-    private static bool AreRoomLightsOn()
+    internal static bool AreRoomLightsOn()
     {
         var app = System.Windows.Application.Current as App;
         if (app == null) return false;

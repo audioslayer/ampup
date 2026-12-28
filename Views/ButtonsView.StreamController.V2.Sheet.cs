@@ -910,7 +910,8 @@ public partial class ButtonsView
             "switch_profile" => No(profile) && No(b.ProfileName),
             "multi_action" => b.ActionSequence.Count == 0,
             "toggle_action" => b.ToggleActionA is null or "" or "none" && b.ToggleActionB is null or "" or "none",
-            "signalrgb_effect_cycle" or "signalrgb_restore" or "mute_app_group" or "add_active_app_to_group" => false, // work without a choice
+            "signalrgb_effect_cycle" or "signalrgb_restore" or "mute_app_group" or "add_active_app_to_group"
+                or "room_vu_fill" or "room_music_reactive" or "room_light" => false, // work without a choice
             _ => No(path),
         };
         return missing && V2SetupLabels(action) is { } text ? (text.Missing, text.Choose) : null;
@@ -927,6 +928,9 @@ public partial class ButtonsView
         "switch_profile" => ("No profile chosen yet", "Choose profile", "Change profile"),
         "group_toggle" => ("No group chosen yet", "Choose group", "Change group"),
         "room_effect" or "signalrgb_effect" => ("No effect chosen yet", "Choose effect", "Change effect"),
+        "room_vu_fill" => ("", "", "Change mode"),
+        "room_music_reactive" => ("", "", "Change style"),
+        "room_light" => ("", "", "Change white"),
         "signalrgb_effect_cycle" => ("", "", "Choose effects"),
         "signalrgb_restore" => ("", "", "Backup effect"),
         "mute_app_group" or "add_active_app_to_group" => ("", "", "Change knob"),
@@ -1233,7 +1237,15 @@ public partial class ButtonsView
         var oldLook = before == null ? default : V2AutoLook(before.Action, before.FolderName);
 
         string? group = value.StartsWith(V2GroupPrefix, StringComparison.Ordinal) ? value[V2GroupPrefix.Length..] : null;
-        _v2ActionPicker.Choose(space != null ? "open_folder" : group != null ? "group_toggle" : value);
+        string action = space != null ? "open_folder" : group != null ? "group_toggle" : value;
+        // An effect's name means nothing to VU Fill and the other way round
+        if (before != null && GetGestureAction(before) is var was && was != action
+            && (Services.RoomKeyChoices.Has(was) || Services.RoomKeyChoices.Has(action)))
+        {
+            SetGesturePath(before, "");
+            if (_scPathBox != null) SetTextBoxValue(_scPathBox, "");
+        }
+        _v2ActionPicker.Choose(action);
         var button = GetOrCreateSelectedV2Button();
         if (button == null) return;
         if (space != null) SetGestureFolderName(button, space);

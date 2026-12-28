@@ -26,6 +26,7 @@ public partial class ButtonsView
     private Border? _v2HaCard;
     private Border? _v2GoveeCard;
     private Border? _v2RoomEffectCard;
+    private TextBlock? _v2RoomEffectCardLabel;
     private Border? _v2SignalRgbEffectCard;
     private Border? _v2SignalRgbCycleCard;
     private Border? _v2KnobCard;
@@ -74,7 +75,7 @@ public partial class ButtonsView
         _v2GoveeCard = MakeV2SectionCard("Govee device", out _, _scGoveePanel);
         _v2ActionFieldsPanel.Children.Add(_v2GoveeCard);
 
-        _v2RoomEffectCard = MakeV2SectionCard("Room effect", out _, _scRoomEffectPanel);
+        _v2RoomEffectCard = MakeV2SectionCard("Room effect", out _v2RoomEffectCardLabel, _scRoomEffectPanel);
         _v2ActionFieldsPanel.Children.Add(_v2RoomEffectCard);
 
         _v2SignalRgbEffectCard = MakeV2SectionCard("SignalRGB effect", out _, _scSignalRgbEffectPanel);
@@ -198,8 +199,14 @@ public partial class ButtonsView
         SetCardVisible(_v2GoveeCard, action is "govee_toggle" or "govee_color");
         if (action is "govee_toggle" or "govee_color")
             RefreshGoveePickerItems();
-        SetCardVisible(_v2RoomEffectCard, action == "room_effect");
-        if (action == "room_effect") RefreshRoomEffectPickerItems();
+        bool roomChoice = Services.RoomKeyChoices.Has(action);
+        SetCardVisible(_v2RoomEffectCard, roomChoice);
+        if (roomChoice)
+        {
+            RefreshRoomEffectPickerItems(action);
+            if (_v2RoomEffectCardLabel != null)
+                _v2RoomEffectCardLabel.Text = action switch { "room_vu_fill" => "Mode", "room_music_reactive" => "Style", "room_light" => "White", _ => "Room effect" };
+        }
         SetCardVisible(_v2SignalRgbEffectCard, action == "signalrgb_effect");
         if (action == "signalrgb_effect") RefreshSignalRgbEffectPickerItems(GetCurrentGesturePath());
         SetCardVisible(_v2SignalRgbCycleCard, action == "signalrgb_effect_cycle");

@@ -384,7 +384,7 @@ public partial class ButtonsView
             return combo.GetOptions(action).FirstOrDefault(o => o.Tag == combo.SelectedSubTag)?.Display ?? "";
         string path = GetTextBoxValue(TuPathBox(i, g));
         if (action is "launch_exe" or "close_program" or "mute_program") return AppPathPicker.NameFor(path);
-        if (action == "room_effect") return SpacedName(path);
+        if (Services.RoomKeyChoices.For(action) is { } room) return room.FirstOrDefault(c => c.Tag == path).Name ?? "";
         return TuSetupLabels(action) != null && action is not ("cycle_output" or "cycle_input" or "system_power" or "mute_mic") ? path : "";
     }
 
@@ -460,6 +460,9 @@ public partial class ButtonsView
                 "ha_scene" => "Scene",
                 "signalrgb_effect_cycle" => "Add an effect",
                 "signalrgb_effect" or "signalrgb_restore" or "room_effect" => "Effect",
+                "room_vu_fill" => "Mode",
+                "room_music_reactive" => "Style",
+                "room_light" => "White",
                 "ha_color" or "ha_color_temp" or "govee_toggle" or "govee_color" => "Light",
                 "mute_mic" => "Microphone",
                 _ => "Device",
@@ -467,10 +470,10 @@ public partial class ButtonsView
             _tuFillingChoices = true;
             _tuChoice.ClearItems();
             foreach (var o in options) _tuChoice.AddItem(o.Display, o.Tag);
-            string? now = action == "room_effect" ? GetTextBoxValue(TuPathBox(_tuButton, _tuGesture))
+            string? now = Services.RoomKeyChoices.Has(action) ? GetTextBoxValue(TuPathBox(_tuButton, _tuGesture))
                 : action == "signalrgb_effect_cycle" ? null
                 : action == "mute_mic" && string.IsNullOrEmpty(combo.SelectedSubTag) ? "default" : combo.SelectedSubTag;
-            int at = string.IsNullOrEmpty(now) ? -1 : options.FindIndex(o => o.Tag == now);
+            int at = string.IsNullOrEmpty(now) && action is not ("room_vu_fill" or "room_music_reactive") ? -1 : options.FindIndex(o => o.Tag == (now ?? ""));
             if (at < 0 && !string.IsNullOrEmpty(now))
             {
                 // Unplugged, or its integration is off: keep showing that something is set.
@@ -490,13 +493,10 @@ public partial class ButtonsView
         _tuNoOptions.Text = action == "none" ? "Nothing is set yet. Pick an action in the bar below." : "This action has nothing else to set.";
     }
 
-    /// <summary>"PositionFill" as "Position Fill".</summary>
-    private static string SpacedName(string name) => System.Text.RegularExpressions.Regex.Replace(name, "(?<=[a-z0-9])(?=[A-Z])", " ");
-
     private List<ActionPicker.SubItem>? TuOptions(string action)
     {
-        if (action == "room_effect")
-            return Enum.GetValues<LightEffect>().Select(e => new ActionPicker.SubItem(SpacedName(e.ToString()), e.ToString())).ToList();
+        if (Services.RoomKeyChoices.For(action) is { } room)
+            return room.Select(c => new ActionPicker.SubItem(c.Name, c.Tag)).ToList();
         // The white toggle works on the whole room now.
         if (action == "govee_white_toggle" || !TuCombo(_tuButton, _tuGesture).HasOptions(action)) return null;
         return TuCombo(_tuButton, _tuGesture).GetOptions(action);
@@ -509,7 +509,7 @@ public partial class ButtonsView
         var path = TuPathBox(_tuButton, _tuGesture);
         string action = combo.SelectedValue;
         _loading = true;
-        if (action == "room_effect") SetTextBoxValue(path, tag);
+        if (Services.RoomKeyChoices.Has(action)) SetTextBoxValue(path, tag);
         else if (action == "signalrgb_effect_cycle")
         {
             var names = SplitSignalRgbEffectNames(GetTextBoxValue(path));

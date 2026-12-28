@@ -410,6 +410,9 @@ public enum LightEffect
     ObsLive,
     /// <summary>Official Turn Up "Position Blend": all 3 LEDs lit, Left color sweeps across as the knob rises.</summary>
     BlendSweep,
+    // Room scenes (Engine/RoomScenes.cs); keep Synthwave first and Toxic last
+    Synthwave, NeonCity, StormFront, GlowTide, FusionCore, Hologram, InkDrop, MoltenGold,
+    NeonRain, CrystalCave, Sakura, Circuit, Clash, MidnightDrive, Jellyfish, Toxic,
 }
 
 public class N3Config
@@ -606,6 +609,10 @@ public enum VuFillMode
     Pulse,        // Bass Bloom — center-out bass waves
     Spectrum,     // Prism EQ — one logarithmic frequency band per segment
     Drip,         // Gravimeter — gravity-driven fill with a falling peak dot
+    River,        // Sound River — the sound of the last second flowing along each light
+    HeadOn,       // Head-On — bass from one end, high notes from the other, sparks where they meet
+    Pads,         // Beat Pads — beats light blocks around the room
+    Ripples,      // Ripples — beats dropped into water, with real reflections
 }
 
 /// <summary>Room lighting that follows the sound.</summary>
@@ -616,6 +623,10 @@ public enum MusicReactiveStyle
     BassFlash,    // The whole room flashes on each bass hit and ignores everything else
     Groove,       // Kick punches the whole room, snares ripple out, hats sparkle
     Waves,        // Dark room; kicks roll outward and snares roll back in
+    ColorDrop,    // Every kick swaps the room to a new color
+    PingPong,     // Kicks alternate between the two sides, snares light the middle
+    Comets,       // Kicks launch comets from alternating ends
+    Energy,       // The room fills and heats up as the song builds, and bursts on the drop
 }
 
 public enum ProfileTransition

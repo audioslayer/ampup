@@ -330,7 +330,8 @@ public class AmbienceSync : IDisposable
         AmbienceConfig cfg,
         bool allowNativeSegmentEffects = true,
         bool forceMirrorPerDevice = false,
-        bool preserveSegmentOrder = false)
+        bool preserveSegmentOrder = false,
+        RoomScene? scene = null)
     {
         if (_disposed || !cfg.GoveeEnabled || cfg.GoveeDevices.Count == 0) return;
         if (_syncSuspended) return;
@@ -346,7 +347,24 @@ public class AmbienceSync : IDisposable
         }
         if (activeDevices.Count == 0) return;
 
-        if (!forceMirrorPerDevice && cfg.SpatialSync && _spatialMapper != null && _spatialMapper.HasLayout)
+        if (scene is { } playing)
+        {
+            // Scenes are pictures: every section asks for its own spot instead of sharing the 15 LEDs
+            int all = activeDevices.Sum(d => d.Zones), first = 0;
+            foreach (var (device, zones) in activeDevices)
+            {
+                var spots = SceneSpots(device, zones, first, all, cfg.SpatialSync);
+                first += zones;
+                var colors = new (int R, int G, int B)[zones];
+                for (int i = 0; i < zones; i++)
+                {
+                    var (r, g, b) = RoomScenes.At(playing.Effect, spots[i].X, spots[i].Y, playing.Time);
+                    colors[i] = ApplySettings(r, g, b, cfg);
+                }
+                SendDeviceFrame(device, colors, zones > 1 && device.UseSegmentProtocol);
+            }
+        }
+        else if (!forceMirrorPerDevice && cfg.SpatialSync && _spatialMapper != null && _spatialMapper.HasLayout)
         {
             // ── Room Layout spatial mode: use 3D positions for color mapping ──
             foreach (var (device, zones) in activeDevices)
@@ -446,6 +464,21 @@ public class AmbienceSync : IDisposable
                 }
             }
         }
+    }
+
+    /// <summary>Where a light's sections sit in a scene: by the room layout, else one after the other, or the
+    /// whole scene on every light when the room isn't split across them.</summary>
+    private (float X, float Y)[] SceneSpots(GoveeDeviceConfig device, int zones, int first, int all, bool split)
+    {
+        if (split && _spatialMapper is { HasLayout: true } mapper)
+            return mapper.SpotsOf(mapper.GetDevicePosition(device.Ip) != null ? device.Ip : device.DeviceId, zones);
+        var spots = new (float X, float Y)[zones];
+        for (int i = 0; i < zones; i++)
+        {
+            float along = zones > 1 ? i / (float)(zones - 1) : 0.5f;
+            spots[i] = (split && all > 1 ? (first + i) / (float)(all - 1) : along, along);
+        }
+        return spots;
     }
 
     /// <summary>

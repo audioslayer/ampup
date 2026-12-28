@@ -1823,25 +1823,27 @@ public partial class ButtonsView
         picker.SelectionChanged += (_, _) =>
         {
             if (_loading || _config == null) return;
-            if (picker.SelectedIndex < 0 || picker.SelectedTag is not string effect
-                || string.IsNullOrEmpty(effect)) return;
+            if (picker.SelectedIndex < 0 || picker.SelectedTag is not string effect) return;
             var list = GetOwningButtonList();
             var btn = list.FirstOrDefault(b => b.Idx == _scSelectedButtonIdx);
             if (btn == null) return;
-            btn.Path = effect;
+            SetGesturePath(btn, effect);
+            SetTextBoxValue(_scPathBox, effect); // the save reads it back from here
             QueueSave();
         };
         panel.Children.Add(picker);
         return (panel, picker);
     }
 
-    /// <summary>Re-populate the Room Effect picker with every LightEffect.</summary>
-    private void RefreshRoomEffectPickerItems()
+    /// <summary>Fill the picker with what this action can be set to: effects, music styles, VU Fill modes or whites.</summary>
+    private void RefreshRoomEffectPickerItems(string? action)
     {
         if (_scRoomEffectPicker == null) return;
         _scRoomEffectPicker.ClearItems();
-        foreach (var val in Enum.GetValues<LightEffect>())
-            _scRoomEffectPicker.AddItem(val.ToString(), val.ToString());
+        foreach (var (name, tag) in Services.RoomKeyChoices.For(action) ?? new())
+            _scRoomEffectPicker.AddItem(name, tag);
+        // "Last used" is a choice too, so a key without one doesn't look unfinished
+        if (action != "room_effect" && string.IsNullOrEmpty(GetCurrentGesturePath())) _scRoomEffectPicker.SelectedIndex = 0;
     }
 
     /// <summary>
@@ -2663,7 +2665,7 @@ public partial class ButtonsView
             ? (gPath.Contains('|') ? gPath.Split('|')[0] : gPath)
             : null;
 
-        string? pendingRoomEffect = (gAction == "room_effect" && !string.IsNullOrEmpty(gPath))
+        string? pendingRoomEffect = (Services.RoomKeyChoices.Has(gAction) && !string.IsNullOrEmpty(gPath))
             ? gPath : null;
         string? pendingSignalRgbEffect = (gAction == "signalrgb_effect" && !string.IsNullOrEmpty(gPath))
             ? gPath : null;
@@ -2932,9 +2934,9 @@ public partial class ButtonsView
         }
         if (_scRoomEffectPanel != null)
         {
-            bool showRoom = action == "room_effect";
+            bool showRoom = Services.RoomKeyChoices.Has(action);
             _scRoomEffectPanel.Visibility = showRoom ? Visibility.Visible : Visibility.Collapsed;
-            if (showRoom) RefreshRoomEffectPickerItems();
+            if (showRoom) RefreshRoomEffectPickerItems(action);
         }
         if (_scSignalRgbEffectPanel != null)
         {
@@ -3067,9 +3069,10 @@ public partial class ButtonsView
                 SetGesturePath(button, haEntityId);
             }
         }
-        else if (uiAction == "room_effect"
+        else if (Services.RoomKeyChoices.Has(uiAction)
                  && _scRoomEffectPicker != null
-                 && _scRoomEffectPicker.SelectedTag is string roomEffect && !string.IsNullOrEmpty(roomEffect))
+                 && _scRoomEffectPicker.SelectedIndex >= 0
+                 && _scRoomEffectPicker.SelectedTag is string roomEffect)
         {
             SetGesturePath(button, roomEffect);
         }
@@ -3534,6 +3537,12 @@ public partial class ButtonsView
             case "signalrgb_effect":
                 if (!string.IsNullOrWhiteSpace(btn.Path))
                     return $"{baseLabel} › {btn.Path}";
+                break;
+            case "room_vu_fill":
+            case "room_music_reactive":
+            case "room_light":
+                if (Services.RoomKeyChoices.For(btn.Action)!.FirstOrDefault(c => c.Tag == btn.Path) is { Name: { } chosen, Tag.Length: > 0 })
+                    return $"{baseLabel} › {chosen}";
                 break;
             case "signalrgb_effect_cycle":
                 int count = ParseSignalRgbEffectList(btn.Path).Count;

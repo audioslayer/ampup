@@ -14,13 +14,14 @@ internal static partial class DynamicKeyStateProvider
 {
     public const string RoomEffectPrefix = "room_effect:";
     public const string GoveeOnPrefix = "govee_on:";
+    private const string VuFillPrefix = "room_vu_fill:", MusicPrefix = "room_music_reactive:", RoomLightPrefix = "room_light:";
     private const string AppOpen = "app_open:", AppMuted = "app_muted:", DeviceMuted = "device_muted:", DeviceInUse = "device_in_use:",
         ProfileActive = "profile:", ObsScene = "obs_scene:", ObsMuted = "obs_muted:", StripMuted = "vm_strip_muted:", BusMuted = "vm_bus_muted:";
 
     private const string PocketCasts = "pocket casts"; // its process name
 
     private static readonly string[] BoundPrefixes =
-        { RoomEffectPrefix, GoveeOnPrefix, AppOpen, AppMuted, DeviceMuted, DeviceInUse, ProfileActive, ObsScene, ObsMuted, StripMuted, BusMuted };
+        { RoomEffectPrefix, GoveeOnPrefix, VuFillPrefix, MusicPrefix, RoomLightPrefix, AppOpen, AppMuted, DeviceMuted, DeviceInUse, ProfileActive, ObsScene, ObsMuted, StripMuted, BusMuted };
 
     /// <summary>Where Spaces are looked up; tests put their own here.</summary>
     internal static Func<AppConfig?> Settings = () => App.Config;
@@ -103,6 +104,17 @@ internal static partial class DynamicKeyStateProvider
         {
             case RoomEffectPrefix: return IsRoomEffectPlaying(name);
             case GoveeOnPrefix: return IsGoveeDeviceOn(name);
+            case VuFillPrefix:
+                return (System.Windows.Application.Current as App)?.MainWindowRoomView?.IsVuFillOn == true
+                    && string.Equals(App.Config?.Ambience.VuFillMode.ToString(), name, StringComparison.OrdinalIgnoreCase)
+                    && AreRoomLightsOn();
+            case MusicPrefix:
+                return (System.Windows.Application.Current as App)?.MainWindowRoomView?.IsMusicReactiveOn == true
+                    && string.Equals(App.Config?.Ambience.MusicStyle.ToString(), name, StringComparison.OrdinalIgnoreCase)
+                    && AreRoomLightsOn();
+            case RoomLightPrefix:
+                return IsRoomEffectPlaying("__temperature__")
+                    && (System.Windows.Application.Current as App)?.MainWindowRoomView is not ({ IsVuFillOn: true } or { IsMusicReactiveOn: true }) && App.Config?.Ambience.RoomTemperatureKelvin.ToString() == name;
             case AppOpen: return IsAppOpen(name);
             case AppMuted: return Recent(source, () => IsAppMuted(name));
             case DeviceMuted: return Recent(source, () => IsDeviceMuted(name));

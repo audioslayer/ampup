@@ -294,6 +294,24 @@ namespace AmpUp.Controls
             { LightEffect.Shimmer,          Color.FromRgb(0xFF, 0xF5, 0x9D) }, // soft gold
             { LightEffect.SpotsFade,        Color.FromRgb(0x69, 0xF0, 0xAE) }, // mint spots
             { LightEffect.StreamDual,       Color.FromRgb(0x44, 0x8A, 0xFF) }, // electric blue
+
+            // Room scenes (RoomScenes.cs): they always play in their own colors, these are for icons
+            { LightEffect.Synthwave,        Color.FromRgb(0xFF, 0x2D, 0x95) },
+            { LightEffect.NeonCity,         Color.FromRgb(0x00, 0xDC, 0xFF) },
+            { LightEffect.StormFront,       Color.FromRgb(0x5C, 0x7C, 0xFF) },
+            { LightEffect.GlowTide,         Color.FromRgb(0x00, 0xE5, 0xD0) },
+            { LightEffect.FusionCore,       Color.FromRgb(0x2E, 0x9B, 0xFF) },
+            { LightEffect.Hologram,         Color.FromRgb(0xB1, 0x6C, 0xFF) },
+            { LightEffect.InkDrop,          Color.FromRgb(0xFF, 0x3D, 0x7A) },
+            { LightEffect.MoltenGold,       Color.FromRgb(0xFF, 0xB4, 0x28) },
+            { LightEffect.NeonRain,         Color.FromRgb(0xA0, 0x4C, 0xFF) },
+            { LightEffect.CrystalCave,      Color.FromRgb(0x4C, 0xC9, 0xFF) },
+            { LightEffect.Sakura,           Color.FromRgb(0xFF, 0x7E, 0xB0) },
+            { LightEffect.Circuit,          Color.FromRgb(0x00, 0xD7, 0xFF) },
+            { LightEffect.Clash,            Color.FromRgb(0xFF, 0x3B, 0x30) },
+            { LightEffect.MidnightDrive,    Color.FromRgb(0xFF, 0x8A, 0x2A) },
+            { LightEffect.Jellyfish,        Color.FromRgb(0xE0, 0x5C, 0xFF) },
+            { LightEffect.Toxic,            Color.FromRgb(0x9C, 0xFF, 0x1E) },
         };
 
         // ── Constructor ──────────────────────────────────────────────────
@@ -397,6 +415,22 @@ namespace AmpUp.Controls
             {
                 AddCategory(mainPanel, "Scenes", new[]
                 {
+                    (LightEffect.Synthwave,      "",    "Synthwave", false),
+                    (LightEffect.Hologram,       "",    "Hologram",  false),
+                    (LightEffect.GlowTide,       "",    "Glow Tide", false),
+                    (LightEffect.InkDrop,        "",    "Ink Drop",  false),
+                    (LightEffect.MoltenGold,     "",    "Molten Gold", false),
+                    (LightEffect.StormFront,     "",    "Storm Front", false),
+                    (LightEffect.NeonCity,       "",    "Neon City", false),
+                    (LightEffect.FusionCore,     "",    "Fusion Core", false),
+                    (LightEffect.NeonRain,       "",    "Neon Rain", false),
+                    (LightEffect.CrystalCave,    "",    "Crystal Cave", false),
+                    (LightEffect.Sakura,         "",    "Sakura",    false),
+                    (LightEffect.Circuit,        "",    "Circuit",   false),
+                    (LightEffect.Clash,          "",    "Clash",     false),
+                    (LightEffect.MidnightDrive,  "",    "Night Drive", false),
+                    (LightEffect.Jellyfish,      "",    "Jellyfish", false),
+                    (LightEffect.Toxic,          "",    "Toxic",     false),
                     (LightEffect.Scanner,        "▬",   "Scanner",  false),
                     (LightEffect.MeteorRain,     "☄",   "Meteor",   false),
                     (LightEffect.ColorWave,      "≋",   "Wave",     false),

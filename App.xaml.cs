@@ -207,17 +207,6 @@ public partial class App : Application
     {
         base.OnStartup(e);
 
-        // Hidden dev CLI: export FX Space icon pack and exit. Run from the
-        // build output dir — writes to ../../../Icons so the PNGs end up in
-        // the source tree ready to commit. Skips mutex + window startup.
-        if (e.Args.Length > 0 && e.Args[0] == "--export-fx-icons")
-        {
-            try { ExportFxIconsAndExit(); }
-            catch (Exception ex) { Console.Error.WriteLine(ex); }
-            Shutdown();
-            return;
-        }
-
         // Global crash handlers — wire up before anything else
         DispatcherUnhandledException += (_, ex) =>
         {
@@ -439,6 +428,7 @@ public partial class App : Application
         _buttons.OnSpotifyLikeToggle   += () => { _ = _spotify?.ToggleLikeAsync(); };
         _buttons.OnRoomEffectSet += HandleRoomEffectSet;
         _buttons.OnLightingModeToggle += HandleLightingModeToggle;
+        _buttons.OnRoomLight += HandleRoomLight;
         _buttons.OnGoveeDeviceToggle += HandleGoveeDeviceToggle;
         _buttons.OnGroupToggle += HandleGroupToggle;
         _buttons.OnScPageChange += HandleScPageChange;
@@ -2841,8 +2831,8 @@ public partial class App : Application
             if (!_config.Ambience.ScreenSync.Enabled)
                 _mainWindow?.GetRoomView()?.RestartRoomEffectAfterScreenSync();
 
-            // Only restore Corsair if we changed it
-            if (_config.Corsair.Enabled && _gameModePrevCorsairMode != "dreamview")
+            // Only restore Corsair if we changed it, and the user hasn't picked something else since
+            if (_mainWindow?.GetRoomView()?.ChoseDuringGame != true && _config.Corsair.Enabled && _gameModePrevCorsairMode != "dreamview")
                 _config.Corsair.LightSyncMode = _gameModePrevCorsairMode;
         }
     }
@@ -4097,7 +4087,11 @@ public partial class App : Application
         {
             try
             {
-                _mainWindow?.GetRoomView()?.ToggleLightingMode(mode);
+                // A key for one music mode lights a dark room, like the effect keys
+                bool dark = mode.StartsWith("room_vu_fill:") || mode.StartsWith("room_music_reactive:");
+                dark = dark && _config != null && !DynamicKeyStateProvider.IsRoomLit(HasCorsairLights);
+                if (dark) TurnRoomLightsOn();
+                _mainWindow?.GetRoomView()?.ToggleLightingMode(mode, keepOn: dark);
             }
             catch (Exception ex) { Logger.Log($"HandleLightingModeToggle({mode}) failed: {ex.Message}"); }
             RefreshStreamControllerDynamicStateVisuals();
@@ -4129,6 +4123,72 @@ public partial class App : Application
         RefreshStreamControllerDynamicStateVisuals();
     }
 
+    /// <summary>"room_light": every room light on, in plain white of this temperature.</summary>
+    private void HandleRoomLight(int kelvin)
+    {
+        if (_config == null) return;
+        Dispatcher.BeginInvoke(() =>
+        {
+            try
+            {
+                TurnRoomLightsOn();
+                _mainWindow?.GetRoomView()?.ShowWhiteLight(kelvin);
+                SendCloudWhite(kelvin);
+            }
+            catch (Exception ex) { Logger.Log($"HandleRoomLight failed: {ex.Message}"); }
+            RefreshStreamControllerDynamicStateVisuals();
+        });
+    }
+
+    private bool HasCorsairLights => _corsairSync?.Devices.Count > 0;
+
+    /// <summary>Lights only the Govee cloud can reach get no frames, so they're told once.</summary>
+    private void SendCloudWhite(int kelvin)
+    {
+        string apiKey = _config.Ambience.GoveeApiKey;
+        if (string.IsNullOrWhiteSpace(apiKey)) return;
+        foreach (var dev in _config.Ambience.GoveeDevices.Where(d => d.SyncWithAmpUp && string.IsNullOrWhiteSpace(d.Ip)
+                     && !string.IsNullOrWhiteSpace(d.DeviceId) && !string.IsNullOrWhiteSpace(d.Sku) && _goveeBle?.Handles(d) != true).ToArray())
+            _ = Task.Run(async () =>
+            {
+                try
+                {
+                    await Task.Delay(800); // after its power-on
+                    using var api = new GoveeCloudApi(apiKey);
+                    await api.ControlDeviceAsync(dev.DeviceId, dev.Sku, GoveeCloudApi.SetColorTemp(kelvin));
+                }
+                catch (Exception ex) { Logger.Log($"White light over the cloud failed for {dev.Name}: {ex.Message}"); }
+            });
+    }
+
+    /// <summary>Switch on every room light that is off, without choosing what they show.</summary>
+    private void TurnRoomLightsOn()
+    {
+        _roomForcedWhite = false;
+        _roomLightsOn = true;
+        foreach (var dev in _config.Ambience.GoveeDevices)
+            if (dev.SyncWithAmpUp && !dev.PoweredOn) SetGoveePower(dev, true);
+        foreach (var light in _config.Ambience.HomeAssistantLights ?? new List<HALightConfig>())
+        {
+            if (!light.Enabled || !light.SyncWithAmpUp || light.PoweredOn) continue;
+            light.PoweredOn = true; // the next frame switches it on
+            _haLights?.Invalidate(light.EntityId);
+        }
+        // Only for people who have Corsair lights: this setting is off when they don't
+        if (_corsairSync is { } corsair && !_config.Corsair.Enabled && (HasCorsairLights || _roomToggleSavedCorsairMode != null))
+        {
+            _config.Corsair.Enabled = true;
+            if (!string.IsNullOrEmpty(_roomToggleSavedCorsairMode)) _config.Corsair.LightSyncMode = _roomToggleSavedCorsairMode!;
+            _roomToggleSavedCorsairMode = null;
+            QueueCorsairWork("room light on", () =>
+            {
+                corsair.RefreshDevices();
+                corsair.Resume();
+            });
+        }
+        ConfigManager.Save(_config);
+    }
+
     private void HandleRoomEffectSet(string effectName)
     {
         if (string.IsNullOrEmpty(effectName) || _config == null) return;
@@ -4136,6 +4196,8 @@ public partial class App : Application
         {
             try
             {
+                // With the whole room dark, an effect key means "lights on, with this". One light left off stays off.
+                if (!DynamicKeyStateProvider.IsRoomLit(HasCorsairLights)) TurnRoomLightsOn();
                 _mainWindow?.GetRoomView()?.ApplyRoomEffect(effectName);
             }
             catch (Exception ex) { Logger.Log($"HandleRoomEffectSet failed: {ex.Message}"); }
@@ -6053,127 +6115,6 @@ public partial class App : Application
     {
         _isShuttingDown = true;
         Application.Current.Shutdown();
-    }
-
-    /// <summary>
-    /// Hidden dev CLI — render every LightEffect used in the FX Space to
-    /// a JPG in the source Icons/ folder so they can be shipped as part of
-    /// the app. Invoked via `AmpUp.exe --export-fx-icons`.
-    /// </summary>
-    private void ExportFxIconsAndExit()
-    {
-        // Effects matching the FX Space pages, paired with the filename
-        // stub (minus "fx_") the PresetIconKind resolver will look up.
-        (AmpUp.Core.Models.LightEffect Effect, string Stub)[] effects =
-        {
-            (AmpUp.Core.Models.LightEffect.Aurora,        "aurora"),
-            (AmpUp.Core.Models.LightEffect.Ocean,         "ocean"),
-            (AmpUp.Core.Models.LightEffect.ColorClouds,   "colorclouds"),
-            (AmpUp.Core.Models.LightEffect.FireflyGarden, "fireflygarden"),
-            (AmpUp.Core.Models.LightEffect.Sparkler,      "sparkler"),
-            (AmpUp.Core.Models.LightEffect.DancingShadows,"dancingshadows"),
-            (AmpUp.Core.Models.LightEffect.NovaBurst,     "novaburst"),
-            (AmpUp.Core.Models.LightEffect.ChromaticSpring,"chromaticspring"),
-            (AmpUp.Core.Models.LightEffect.RgbOverdrive,  "rgboverdrive"),
-            (AmpUp.Core.Models.LightEffect.LaserGrid,     "lasergrid"),
-            (AmpUp.Core.Models.LightEffect.Hyperdrive,    "hyperdrive"),
-            (AmpUp.Core.Models.LightEffect.PrismPulse,    "prismpulse"),
-            (AmpUp.Core.Models.LightEffect.ColorJuggle,   "colorjuggle"),
-            (AmpUp.Core.Models.LightEffect.SpectrumSurge, "spectrumsurge"),
-            (AmpUp.Core.Models.LightEffect.BlackHole,     "blackhole"),
-            (AmpUp.Core.Models.LightEffect.LavaLamp,      "lavalamp"),
-            (AmpUp.Core.Models.LightEffect.Bubbles,       "bubbles"),
-            (AmpUp.Core.Models.LightEffect.FractalMotion, "fractalmotion"),
-            (AmpUp.Core.Models.LightEffect.NoiseMap,      "noisemap"),
-            (AmpUp.Core.Models.LightEffect.MovingPanes,   "movingpanes"),
-            (AmpUp.Core.Models.LightEffect.Sunrise,       "sunrise"),
-            (AmpUp.Core.Models.LightEffect.Shimmer,       "shimmer"),
-            (AmpUp.Core.Models.LightEffect.SpotsFade,     "spotsfade"),
-            (AmpUp.Core.Models.LightEffect.StreamDual,    "streamdual"),
-            (AmpUp.Core.Models.LightEffect.Starfield,     "starfield"),
-            (AmpUp.Core.Models.LightEffect.Plasma,        "plasma"),
-            (AmpUp.Core.Models.LightEffect.NebulaDrift,   "nebuladrift"),
-            (AmpUp.Core.Models.LightEffect.BreathingSync, "breathingsync"),
-            (AmpUp.Core.Models.LightEffect.Fire,          "fire"),
-            (AmpUp.Core.Models.LightEffect.Lava,          "lava"),
-            (AmpUp.Core.Models.LightEffect.Lightning,     "lightning"),
-            (AmpUp.Core.Models.LightEffect.PoliceLights,  "police"),
-            (AmpUp.Core.Models.LightEffect.Scanner,       "scanner"),
-            (AmpUp.Core.Models.LightEffect.Matrix,        "matrix"),
-            (AmpUp.Core.Models.LightEffect.ColorWave,     "colorwave"),
-            (AmpUp.Core.Models.LightEffect.Rainfall,      "rainfall"),
-            (AmpUp.Core.Models.LightEffect.Waterfall,     "waterfall"),
-            (AmpUp.Core.Models.LightEffect.RainbowWave,   "rainbow"),
-            (AmpUp.Core.Models.LightEffect.MeteorRain,    "meteor"),
-            (AmpUp.Core.Models.LightEffect.Heartbeat,     "heartbeat"),
-        };
-
-        // Walk up from bin\Debug\net8.0-windows\ to the source Icons\ folder.
-        string baseDir = AppDomain.CurrentDomain.BaseDirectory;
-        string sourceRoot = baseDir;
-        for (int i = 0; i < 4 && !System.IO.File.Exists(System.IO.Path.Combine(sourceRoot, "AmpUp.csproj")); i++)
-            sourceRoot = System.IO.Path.GetFullPath(System.IO.Path.Combine(sourceRoot, ".."));
-        string outDir = System.IO.File.Exists(System.IO.Path.Combine(sourceRoot, "AmpUp.csproj"))
-            ? System.IO.Path.Combine(sourceRoot, "Icons")
-            : System.IO.Path.Combine(baseDir, "Icons");
-        System.IO.Directory.CreateDirectory(outDir);
-
-        const int size = 512;
-        const int frame = 60; // ~2s into the animation
-
-        var commandLineArgs = Environment.GetCommandLineArgs();
-        bool force = commandLineArgs
-            .Any(arg => string.Equals(arg, "--force", StringComparison.OrdinalIgnoreCase));
-        string? only = commandLineArgs
-            .FirstOrDefault(arg => arg.StartsWith("--only=", StringComparison.OrdinalIgnoreCase))?[7..];
-
-        int ok = 0;
-        foreach (var (effect, stub) in effects)
-        {
-            if (!string.IsNullOrWhiteSpace(only)
-                && !string.Equals(only, stub, StringComparison.OrdinalIgnoreCase))
-                continue;
-            try
-            {
-                var tileColor = AmpUp.Controls.EffectPickerControl.EffectColors
-                    .GetValueOrDefault(effect, System.Windows.Media.Colors.White);
-                var accent = AmpUp.Controls.EffectPickerControl.GetCompanionColor(effect, tileColor);
-
-                var preview = new AmpUp.Controls.EffectPreviewControl
-                {
-                    EffectKind = effect,
-                    TileColor = tileColor,
-                    AccentColor = accent,
-                    Width = size,
-                    Height = size,
-                };
-                preview.Measure(new System.Windows.Size(size, size));
-                preview.Arrange(new System.Windows.Rect(0, 0, size, size));
-
-                var bmp = preview.RenderToBitmap(size, size, frame);
-
-                // JPG to match the rest of the shipped pack — small files,
-                // fine on a 60x60 LCD, picked up automatically by the .jpg
-                // branch of TryResolveCustomPackImagePath.
-                var outPath = System.IO.Path.Combine(outDir, $"fx_{stub}.jpg");
-                if (!force && System.IO.File.Exists(outPath))
-                {
-                    Console.WriteLine($"Kept existing {outPath}");
-                    continue;
-                }
-                using var fs = new System.IO.FileStream(outPath, System.IO.FileMode.Create, System.IO.FileAccess.Write);
-                var encoder = new System.Windows.Media.Imaging.JpegBitmapEncoder { QualityLevel = 92 };
-                encoder.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(bmp));
-                encoder.Save(fs);
-                ok++;
-                Console.WriteLine($"Wrote {outPath}");
-            }
-            catch (Exception ex)
-            {
-                Console.Error.WriteLine($"Failed {stub}: {ex.Message}");
-            }
-        }
-        Console.WriteLine($"Exported {ok}/{effects.Length} FX icons to {outDir}");
     }
 
     protected override void OnExit(ExitEventArgs e)

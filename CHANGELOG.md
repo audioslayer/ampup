@@ -9,11 +9,21 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ## [Unreleased] - 2.0.1
 
 ### Added
+- **16 new room effects**, painted across the whole room: Synthwave, Hologram, Glow Tide, Ink Drop, Molten Gold, Storm Front, Neon City, Fusion Core, Neon Rain, Crystal Cave, Sakura, Circuit, Clash, Night Drive, Jellyfish and Toxic. Every section of a Govee light shows its own part of the picture.
+- **Four new Music Reactive styles:** Color Drop (every beat pours a new color over the room), Ping Pong (beats jump from side to side), Comets, and Energy (grows from calm blue to gold as the song builds).
+- **Four new VU Fill modes:** Sound River, Head-On (bass and high notes crash into each other), Beat Pads and Ripples.
+- **Keys and buttons for one music mode:** Music Reactive and VU Fill actions can now start a specific style. Press again to stop, and N3 keys glow for the one that's playing.
+- **All lights on** action: every room light in plain cool, bright, warm or candle white.
+- **New neon pictures for N3 light keys:** 77 icons for every effect in the pack, the music modes, Screen Sync, Game Mode and white light.
+- **Room Music** Space template with twelve music modes.
 - **Match colors** (Room > Screen Sync): match each Govee light and Corsair iCUE to your screen by eye. The dialog shows white, orange and a dark color, only the light you're matching is lit, and simple sliders (cooler to warmer, redder to yellower, darker to brighter) bring it closer. A last step shows colors on all lights together, with the saturation next to them.
 - **Vivid colors** (Room > Screen Sync, on each light with sections): the light looks further into the screen, and bright, colorful things get their own spot, so it shows more colors at once. Smooth, the look so far, stays the default.
 - **Test sections** (⋯ on a light's card in Room > Screen Sync): light up one section of a Govee light at a time to find out how many separate colors it can show, and set that number.
 
 ### Changed
+- **The Room Effects Space template** is now the ten best effects plus cool and warm white, on two pages, instead of 40 effects on seven. Spaces you already have stay as they are.
+- Room effects use more of each light: lights with several sections always spread the effect over a wider part of the room, and the whole effect lands on your lights instead of partly between them.
+- A room effect key turns the lights on when they're all off.
 - **New effect tiles, playing on the real thing.** Lights shows every effect on a small knob, Global on a small Turn Up, and Room on a small room with a lamp, light bars, wall lights, screen and PC. They run on the same engine as your lights, so what you see is what you get. Picking an effect on Lights opens its colors and speed.
 - **Mixer: choose what a knob controls from small knobs.** Their rings show how loud each app and device is right now, with the Turn Up's half ring or the N3's full one.
 - Room opens on your favorite effects if you have any, unless the effect that's playing isn't one of them.

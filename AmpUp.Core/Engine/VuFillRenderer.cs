@@ -3,7 +3,7 @@ using AmpUp.Core.Models;
 namespace AmpUp.Core.Engine;
 
 /// <summary>
-/// Draws the six VU Fill modes over a room effect, which supplies the colors unless multicolor is on.
+/// Draws the VU Fill modes over a room effect, which supplies the colors unless multicolor is on.
 /// Beat modes follow the user's Beat Freq window (<see cref="BeatSnapshot.Focus"/>), Voice Glow follows
 /// the vocal band, and the two EQ modes draw the live spectrum. Time based, so it looks the same at any
 /// frame rate. Not thread-safe: one render thread only.
@@ -25,6 +25,14 @@ public sealed class VuFillRenderer
     private float _hueShift, _hueTarget, _time;
     private int _handledHit;
     private bool _primed;
+    private readonly float[] _river = new float[Leds + 1], _riverHue = new float[Leds + 1];
+    private float _riverStep, _tone;
+    private float _bassEnd, _highEnd;
+    private const int PadCount = 5;
+    private readonly float[] _pad = new float[PadCount], _padTarget = new float[PadCount], _padHue = new float[PadCount];
+    private readonly float[] _water = new float[Leds * 2], _waterSpeed = new float[Leds * 2];
+    private float _waterStep;
+    private int _padSeed;
 
     /// <param name="frame">45 bytes: 15 LEDs × RGB from the room effect.</param>
     /// <param name="beat">Latest reading from <see cref="BeatTracker"/>.</param>
@@ -74,6 +82,10 @@ public sealed class VuFillRenderer
             case VuFillMode.Pulse: BassBloom(hit, energy, cfg, tempo, dt); break;
             case VuFillMode.Spectrum: Array.Copy(_spectrum, _mask, Leds); break;
             case VuFillMode.Drip: Gravimeter(cfg, tempo, dt); break;
+            case VuFillMode.River: River(hit, energy, beat, gain, gate, cfg, tempo, dt); break;
+            case VuFillMode.HeadOn: HeadOn(cfg); break;
+            case VuFillMode.Pads: Pads(hit, energy, cfg, dt); break;
+            case VuFillMode.Ripples: Ripples(hit, energy, cfg, tempo, dt); break;
             default:
                 for (int i = 0; i < Leds; i++)
                     _mask[i] = _level * (0.82f + 0.18f * MathF.Sin(_time * 4f + i * 0.72f + _density * 3f));
@@ -204,6 +216,105 @@ public sealed class VuFillRenderer
         }
     }
 
+    /// <summary>The sound enters at one end and flows to the other: bright where it was loud, colored by its pitch.</summary>
+    private void River(bool hit, float energy, BeatSnapshot beat, float gain, float gate, AmbienceConfig cfg, float tempo, float dt)
+    {
+        // Every beat is a bright wave; the rest of the music is the dimmer water between them
+        float loud = beat.Playing ? Math.Max(Gate(beat.Low, gate), Gate(beat.Mid, gate) * 0.75f) : 0f;
+        float now = Math.Clamp(Math.Max(MathF.Pow(loud, 3f) * 0.6f, hit ? 0.65f + 0.35f * energy : 0f) * gain, 0f, 1f);
+        float sum = 0.001f, pitch = 0f;
+        for (int i = 0; i < Leds; i++) { sum += _spectrum[i]; pitch += _spectrum[i] * i; }
+        _tone += (pitch / sum / (Leds - 1) - _tone) * Ease(dt, 0.08f);
+        float fade = 1f - 0.10f * (1.15f - Math.Clamp(cfg.VuTrailLength / 100f, 0.1f, 1f));
+
+        _river[0] = Math.Max(_river[0] * MathF.Exp(-dt / 0.09f), now);
+        _riverHue[0] = _tone;
+        _riverStep += dt * tempo * 17f;
+        while (_riverStep >= 1f)
+        {
+            _riverStep -= 1f;
+            for (int i = Leds; i > 0; i--) { _river[i] = _river[i - 1] * fade; _riverHue[i] = _riverHue[i - 1]; }
+        }
+        for (int i = 0; i < Leds; i++) // between two steps the picture slides
+            _mask[i] = i == 0 ? _river[0] : _river[i + 1] * (1f - _riverStep) + _river[i] * _riverStep;
+    }
+
+    /// <summary>Bass fills from one end and the high notes from the other.</summary>
+    private void HeadOn(AmbienceConfig cfg)
+    {
+        float low = 0f, high = 0f;
+        for (int i = 0; i < 5; i++) low = Math.Max(low, _spectrum[i]);
+        for (int i = 7; i < Leds; i++) high = Math.Max(high, _spectrum[i]);
+        (_bassEnd, _highEnd) = (low * Leds * 0.72f, Leds - high * Leds * 0.72f);
+        // Where both want the same LED they stop, and it sparks
+        bool meet = _bassEnd > _highEnd;
+        if (meet) _bassEnd = _highEnd = (_bassEnd + _highEnd) / 2f;
+        float strength = Math.Clamp(cfg.VuBeatFlash / 100f, 0f, 1f);
+        for (int i = 0; i < Leds; i++)
+        {
+            float fill = Math.Max(Math.Clamp(_bassEnd - i, 0f, 1f), Math.Clamp(i + 1 - _highEnd, 0f, 1f));
+            float edge = Math.Min(Math.Abs(i + 0.5f - _bassEnd), Math.Abs(i + 0.5f - _highEnd));
+            _mask[i] = Math.Clamp(fill * (0.58f + 0.12f * MathF.Exp(-edge * 0.7f)) + (meet ? MathF.Exp(-edge * edge / 5f) * strength * 0.42f : 0f), 0f, 1f);
+        }
+    }
+
+    /// <summary>Every beat lights a few blocks in a new color; they never repeat the one before.</summary>
+    private void Pads(bool hit, float energy, AmbienceConfig cfg, float dt)
+    {
+        if (hit)
+        {
+            _padSeed++;
+            int count = 1 + (int)MathF.Round((Math.Clamp(cfg.VuDropDensity, 1, 5) - 1) * (0.35f + 0.55f * energy));
+            _rainHueCursor = (_rainHueCursor + 0.21f) % 1f;
+            for (int n = 0; n < Math.Min(count, PadCount); n++)
+            {
+                int pad = (_padSeed * 2 + n * 3) % PadCount;
+                _padTarget[pad] = 0.55f + 0.45f * energy;
+                _padHue[pad] = (_rainHueCursor + n * 0.17f) % 1f;
+            }
+        }
+        for (int p = 0; p < PadCount; p++)
+        {
+            Envelope(ref _pad[p], _padTarget[p], cfg.VuAttackMs * 0.5f, cfg.VuReleaseMs * 1.3f, dt);
+            if (_pad[p] >= _padTarget[p] * 0.9f) _padTarget[p] = 0f;
+        }
+        for (int i = 0; i < Leds; i++) _mask[i] = _pad[i / 3] * (i % 3 == 1 ? 1f : 0.80f);
+    }
+
+    /// <summary>A strip of water with walls at both ends (a real wave equation), and a stone for every beat.</summary>
+    private void Ripples(bool hit, float energy, AmbienceConfig cfg, float tempo, float dt)
+    {
+        int cells = _water.Length;
+        if (hit)
+        {
+            _rainHueCursor = (_rainHueCursor + 0.13f) % 1f;
+            int at = 4 + (int)(_rainHueCursor * 7.3f % 1f * (cells - 8));
+            for (int i = 0; i < cells; i++)
+            {
+                float d = i - at;
+                _water[i] += (0.55f + 0.65f * energy) * MathF.Exp(-d * d / 5f);
+            }
+        }
+        const float step = 1f / 240f;
+        float calm = 0.9f + 3.6f * (1f - Math.Clamp(cfg.VuTrailLength / 100f, 0f, 1f));
+        float pull = MathF.Pow(24f * Math.Clamp(tempo, 0.4f, 2.2f), 2f);
+        _waterStep = Math.Min(_waterStep + dt, 0.25f);
+        for (; _waterStep >= step; _waterStep -= step)
+        {
+            for (int i = 0; i < cells; i++)
+            {
+                float left = _water[Math.Max(i - 1, 0)], right = _water[Math.Min(i + 1, cells - 1)];
+                _waterSpeed[i] += ((left + right - 2f * _water[i]) * pull - _waterSpeed[i] * calm) * step;
+            }
+            for (int i = 0; i < cells; i++) _water[i] = (_water[i] + _waterSpeed[i] * step) * (1f - calm * 0.5f * step);
+        }
+        // Every stone adds water: let the extra run off, or fast songs end in one solid light
+        float extra = _water.Average() * Ease(dt, 0.25f);
+        for (int i = 0; i < cells; i++) _water[i] -= extra;
+        for (int i = 0; i < Leds; i++)
+            _mask[i] = Math.Clamp(MathF.Pow(Math.Max(Math.Abs(_water[i * 2]), Math.Abs(_water[i * 2 + 1])) * 1.7f, 1.3f), 0f, 1f);
+    }
+
     private float PeakLed => Math.Clamp(_peakDot - 0.5f, 0f, Leds - 1);
 
     private byte[] Paint(byte[] frame, AmbienceConfig cfg, Func<float, (byte R, byte G, byte B)> palette)
@@ -216,6 +327,7 @@ public sealed class VuFillRenderer
             VuFillMode.Drip => _flash * strength * 0.10f,
             VuFillMode.Pulse => _flash * strength * 0.08f,
             VuFillMode.Split or VuFillMode.Spectrum => _flash * 0.24f,
+            VuFillMode.River or VuFillMode.HeadOn or VuFillMode.Pads or VuFillMode.Ripples => 0f,
             _ => _flash * 0.18f,
         };
         float background = mode == VuFillMode.Classic ? 0.025f : 0.012f;
@@ -232,6 +344,9 @@ public sealed class VuFillRenderer
                 {
                     VuFillMode.Rainfall when _rain[led] > 0.02f => _rainHue[led] * 360f,
                     VuFillMode.Split => Math.Abs(led - Leds / 2) * 34f + _hueShift,
+                    VuFillMode.River => 330f - _riverHue[led] * 420f,
+                    VuFillMode.HeadOn => led + 0.5f < (_bassEnd + _highEnd) / 2f ? 345f + led * 5f : 200f - (Leds - led) * 5f,
+                    VuFillMode.Pads => _padHue[led / 3] * 360f,
                     _ => led * 17f + _hueShift,
                 };
                 (r, g, b) = LedColor.Hue(hue);
@@ -243,6 +358,10 @@ public sealed class VuFillRenderer
                     VuFillMode.Rainfall => _rain[led] > 0.02f ? _rainHue[led] : (position + _rainHueCursor) % 1f,
                     VuFillMode.Split => (Math.Abs(led - Leds / 2) / 7f + _density * 0.18f) % 1f,
                     VuFillMode.Spectrum => (position + _density * 0.28f) % 1f,
+                    VuFillMode.River => Math.Clamp(_riverHue[led] * 1.4f, 0f, 1f),
+                    VuFillMode.HeadOn => led + 0.5f < (_bassEnd + _highEnd) / 2f ? 0.08f : 0.92f,
+                    VuFillMode.Pads => _padHue[led / 3],
+                    VuFillMode.Ripples => (position * 0.5f + _rainHueCursor) % 1f,
                     VuFillMode.Pulse => (position * 0.64f + _flash * 0.23f) % 1f,
                     VuFillMode.Drip => (position * 0.82f + _density * 0.18f) % 1f,
                     _ => (position + _time * 0.075f + _density * 0.18f) % 1f,
@@ -255,6 +374,9 @@ public sealed class VuFillRenderer
                 VuFillMode.Split or VuFillMode.Spectrum => MathF.Pow(brightness, 4f) * _density * 0.10f + _flash * 0.07f,
                 VuFillMode.Drip when Math.Abs(led - PeakLed) < 1.1f => _flash * strength * 0.24f,
                 VuFillMode.Classic => _flash * 0.12f,
+                VuFillMode.HeadOn when _bassEnd >= _highEnd => MathF.Exp(-MathF.Pow(led + 0.5f - _bassEnd, 2f) / 4f) * strength * 0.6f,
+                VuFillMode.Ripples => MathF.Pow(brightness, 6f) * 0.35f,
+                VuFillMode.River => MathF.Pow(brightness, 6f) * 0.22f,
                 _ => 0f,
             };
             float level = Math.Clamp(background + brightness * 0.96f + flash, 0f, 1f);

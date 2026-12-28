@@ -599,9 +599,27 @@ public partial class RoomView : UserControl
     /// <summary>Flips one lighting mode exactly as its Room page toggle does.
     /// <paramref name="mode"/> is the button action id (room_screen_sync, room_vu_fill,
     /// room_music_reactive, room_game_mode). Must run on the UI thread.</summary>
-    public void ToggleLightingMode(string mode)
+    /// <param name="keepOn">The lights were just switched on for this: a mode that still runs stays.</param>
+    public void ToggleLightingMode(string mode, bool keepOn = false)
     {
         if (_config == null) return;
+        // "room_vu_fill:River" is one mode of VU Fill: its key switches to it, and off when it already plays
+        string style = mode.Contains(':') ? mode[(mode.IndexOf(':') + 1)..] : "";
+        mode = mode.Split(':')[0];
+        if (mode == "room_vu_fill" && Enum.TryParse<VuFillMode>(style, true, out var vu) && Enum.IsDefined(vu))
+        {
+            bool other = _config.Ambience.VuFillMode != vu;
+            _config.Ambience.VuFillMode = vu;
+            if (other) _vuRenderer = new AmpUp.Core.Engine.VuFillRenderer();
+            if (other && _vuFillActive) mode = "";
+        }
+        if (mode == "room_music_reactive" && Enum.TryParse<MusicReactiveStyle>(style, true, out var dance) && Enum.IsDefined(dance))
+        {
+            bool other = _config.Ambience.MusicStyle != dance;
+            _config.Ambience.MusicStyle = dance;
+            if (other && IsMusicReactiveOn) mode = "";
+        }
+        if (keepOn && ((mode == "room_vu_fill" && _vuFillActive) || (mode == "room_music_reactive" && IsMusicReactiveOn))) mode = "";
         switch (mode)
         {
             case "room_screen_sync":
@@ -627,11 +645,28 @@ public partial class RoomView : UserControl
                 _config.Ambience.GameModeEnabled = !_config.Ambience.GameModeEnabled;
                 QueueSave();
                 break;
+            case "": // already on, only the style changed
+                QueueSave();
+                break;
             default:
                 return;
         }
         if (_roomTabIndex == 0) RefreshEffectTab();
         else RebuildRoomTabContent();
+    }
+
+    /// <summary>Plain white light on every room light, from a key. The music modes and Screen Sync make way for it.</summary>
+    public void ShowWhiteLight(int kelvin)
+    {
+        if (_config == null) return;
+        StopScreenSyncForUserMode();
+        if (_vuFillActive) StopVuFill();
+        if (IsMusicReactiveOn) StopCorsairMusicSync();
+        RememberAudioMode();
+        _lastSentRoomTemperatureKelvin = null;
+        SendRoomTemperature(kelvin);
+        QueueSave();
+        if (_roomTabIndex == 0) RefreshEffectTab();
     }
 
     /// <summary>Keep what the user just switched on or off for the next start.</summary>
@@ -663,8 +698,13 @@ public partial class RoomView : UserControl
     /// </summary>
     private void StopScreenSyncForUserMode()
     {
-        if (IsScreenSyncOn) SetScreenSyncEnabled(false);
+        if (!IsScreenSyncOn) return;
+        if (_config!.Ambience.GameModeOwnsScreenSync) ChoseDuringGame = true;
+        SetScreenSyncEnabled(false);
     }
+
+    /// <summary>The user picked something else while a game had the lights, so its end changes nothing.</summary>
+    public bool ChoseDuringGame { get; private set; }
 
     private void SetScreenSyncEnabled(bool on)
     {
@@ -726,7 +766,7 @@ public partial class RoomView : UserControl
         LightEffect.Glitch,
     };
 
-    private static bool EffectIgnoresPalette(LightEffect e) => PaletteIgnoredEffects.Contains(e);
+    private static bool EffectIgnoresPalette(LightEffect e) => RoomScenes.Has(e) || PaletteIgnoredEffects.Contains(e);
 
     /// <summary>
     /// Signature color pair for an effect — the same colors its preview tile renders with.
@@ -1067,6 +1107,8 @@ public partial class RoomView : UserControl
                 or LightEffect.FractalMotion or LightEffect.NoiseMap or LightEffect.MovingPanes
                 or LightEffect.Sunrise or LightEffect.Shimmer or LightEffect.SpotsFade
                 or LightEffect.StreamDual => 3,
+
+            _ when RoomScenes.Has(effect) => 3,
 
             _ => -1,
         };
@@ -4002,6 +4044,7 @@ public partial class RoomView : UserControl
     {
         Dispatcher.BeginInvoke(() =>
         {
+            ChoseDuringGame = false;
             // Save current state before stopping
             _savedMusicReactive = _corsairMusicTimer?.IsEnabled == true;
             _savedVuFill = _vuFillActive;
@@ -4027,6 +4070,11 @@ public partial class RoomView : UserControl
     {
         Dispatcher.BeginInvoke(() =>
         {
+            if (ChoseDuringGame)
+            {
+                ChoseDuringGame = false;
+                return;
+            }
             // Restore room effect
             var pattern = _savedPatternForGameMode;
             if (pattern == RoomTemperaturePatternId)
@@ -4263,6 +4311,9 @@ public partial class RoomView : UserControl
             b = (byte)(totalB / 15);
         }
 
+        // A scene is drawn section by section, unless the music has already changed the frame
+        RoomScene? scene = musicReactive || _vuFillActive ? null : _roomRgb?.Scene;
+
         if (_stageShown) _roomFrame = (byte[])frameForSync.Clone(); // the stage on the Room page
 
         // Sync room effect to Turn Up hardware LEDs
@@ -4277,10 +4328,9 @@ public partial class RoomView : UserControl
                     frameForSync,
                     config.Ambience,
                     allowNativeSegmentEffects: _corsairMusicTimer?.IsEnabled != true && !_vuFillActive,
-                    forceMirrorPerDevice: _vuFillActive
-                        && config.Ambience.VuFillMode is VuFillMode.Rainfall or VuFillMode.Drip,
-                    preserveSegmentOrder: _vuFillActive
-                        && config.Ambience.VuFillMode is VuFillMode.Rainfall or VuFillMode.Drip);
+                    forceMirrorPerDevice: RepeatsOnEachLight(config),
+                    preserveSegmentOrder: RepeatsOnEachLight(config),
+                    scene: scene);
 
             // Lights without LAN that AmpUp reaches over Bluetooth: zone colors, a few per second each
             App.GoveeBle?.OnRoomFrame(frameForSync, config.Ambience);
@@ -4311,7 +4361,7 @@ public partial class RoomView : UserControl
         {
             float boost = config.Corsair.LightBrightness / 100f;
             if ((_vuFillActive || musicReactive || !TrySyncCorsairNativeRoomEffect(boost))
-                && !TrySyncCorsairSpatialFrame(frameForSync, boost))
+                && !TrySyncCorsairSpatialFrame(frameForSync, boost, scene))
             {
                 var boosted = new byte[45];
                 for (int i = 0; i < 45; i++)
@@ -4415,9 +4465,15 @@ public partial class RoomView : UserControl
             boost);
     }
 
-    private bool TrySyncCorsairSpatialFrame(byte[] frameForSync, float boost)
+    /// <summary>Beat Rain and the like run along every light instead of once through the room.</summary>
+    private bool RepeatsOnEachLight(AppConfig config) =>
+        _vuFillActive && AmpUp.Core.Engine.VuFillOptions.RepeatsOnEachLight(config.Ambience.VuFillMode);
+
+    private static readonly AmpUp.Core.Engine.SpatialMapper NoLayout = new();
+
+    private bool TrySyncCorsairSpatialFrame(byte[] frameForSync, float boost, RoomScene? scene)
     {
-        if (_corsairSync?.IsAvailable != true || _config == null || _spatialMapper?.HasLayout != true)
+        if (_corsairSync?.IsAvailable != true || _config == null || _spatialMapper?.HasLayout != true && scene == null)
             return false;
 
         var colorsByDevice = new Dictionary<string, (int R, int G, int B)[]>();
@@ -4425,13 +4481,23 @@ public partial class RoomView : UserControl
         {
             if (string.IsNullOrWhiteSpace(device.Id) || device.LedCount <= 0) continue;
 
+            if (scene is { } playing)
+            {
+                colorsByDevice[device.Id] = Array.ConvertAll((_spatialMapper ?? NoLayout).SpotsOf(device.Id, device.LedCount), spot =>
+                {
+                    var (sr, sg, sb) = RoomScenes.At(playing.Effect, spot.X, spot.Y, playing.Time);
+                    return ((int)sr, (int)sg, (int)sb);
+                });
+                continue;
+            }
+
             bool hasPlacement = _config.RoomLayout.Devices.Any(d =>
                 d.DeviceType.Equals("corsair", StringComparison.OrdinalIgnoreCase)
                 && d.DeviceId == device.Id);
 
             if (!hasPlacement) continue;
 
-            colorsByDevice[device.Id] = _spatialMapper.SampleForDevice(device.Id, frameForSync, device.LedCount);
+            colorsByDevice[device.Id] = _spatialMapper!.SampleForDevice(device.Id, frameForSync, device.LedCount);
         }
 
         if (colorsByDevice.Count == 0) return false;

@@ -9,6 +9,25 @@ namespace AmpUp.Core.Engine;
 /// </summary>
 public partial class RgbController
 {
+    private float _sceneTime;
+    private volatile object? _scene;
+
+    /// <summary>The room scene in the frame that was just drawn, or null when a normal effect plays.</summary>
+    public RoomScene? Scene => (RoomScene?)_scene;
+
+    /// <summary>One line through the scene. Time adds up, so moving the Speed slider never makes it jump.</summary>
+    private void RenderScene(GlobalLightConfig gl)
+    {
+        _sceneTime += _refreshMs / 1000f * (0.25f + Math.Clamp(gl.EffectSpeed, 1, 100) / 100f * 1.5f);
+        _scene = new RoomScene(gl.Effect, _sceneTime);
+        for (int i = 0; i < 15; i++)
+        {
+            float at = i / 14f;
+            var (r, g, b) = RoomScenes.At(gl.Effect, at, at, _sceneTime);
+            SetGlobalLed(i, r, g, b);
+        }
+    }
+
     private void GlobalBlackHole(GlobalLightConfig gl)
     {
         float t = CinematicTime(gl, 0.020f, 0.072f);

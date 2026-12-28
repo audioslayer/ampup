@@ -179,36 +179,6 @@ namespace AmpUp.Controls
             dc.Pop();
         }
 
-        /// <summary>
-        /// Render a snapshot of this effect to a bitmap without needing the
-        /// control to be in a visual tree. Used by the Settings "Export Effect
-        /// Previews" button to produce static PNGs for N3 LCD keys.
-        /// </summary>
-        public RenderTargetBitmap RenderToBitmap(int pixelW, int pixelH, int frame)
-        {
-            var visual = new DrawingVisual();
-            using (var dc = visual.RenderOpen())
-            {
-                var ctx = new Ctx
-                {
-                    Dc = dc,
-                    W = pixelW,
-                    H = pixelH,
-                    Frame = frame,
-                    T = frame / 30.0,
-                    Color = TileColor,
-                    Color2 = AccentColor,
-                };
-                dc.PushClip(new RectangleGeometry(new Rect(0, 0, pixelW, pixelH)));
-                try { Dispatch(ctx); }
-                catch { RenderFallback(ctx); }
-                dc.Pop();
-            }
-            var bmp = new RenderTargetBitmap(pixelW, pixelH, 96, 96, System.Windows.Media.PixelFormats.Pbgra32);
-            bmp.Render(visual);
-            return bmp;
-        }
-
         /// <summary>Shared drawing context for all render methods.</summary>
         protected struct Ctx
         {
@@ -226,6 +196,7 @@ namespace AmpUp.Controls
         // ── Dispatch ────────────────────────────────────────────────────────
         private void Dispatch(Ctx c)
         {
+            if (RoomScenes.Has(EffectKind)) { RenderScene(c); return; }
             switch (EffectKind)
             {
                 // STATIC
@@ -359,6 +330,24 @@ namespace AmpUp.Controls
 
                 default: RenderFallback(c); break;
             }
+        }
+
+        private const int SceneColumns = 28, SceneRows = 14;
+
+        /// <summary>A room scene is a picture already: draw it small and let WPF smooth it.</summary>
+        private void RenderScene(Ctx c)
+        {
+            var pixels = new byte[SceneColumns * SceneRows * 4];
+            for (int y = 0; y < SceneRows; y++)
+                for (int x = 0; x < SceneColumns; x++)
+                {
+                    var (r, g, b) = RoomScenes.At(EffectKind, x / (SceneColumns - 1f), 1f - y / (SceneRows - 1f), (float)c.T + 20f);
+                    int at = (y * SceneColumns + x) * 4;
+                    (pixels[at], pixels[at + 1], pixels[at + 2]) = (b, g, r);
+                }
+            var picture = BitmapSource.Create(SceneColumns, SceneRows, 96, 96, PixelFormats.Bgr32, null, pixels, SceneColumns * 4);
+            picture.Freeze();
+            c.Dc.DrawImage(picture, new Rect(0, 0, c.W, c.H));
         }
 
         // ── Shared helpers (usable from any partial file) ───────────────────

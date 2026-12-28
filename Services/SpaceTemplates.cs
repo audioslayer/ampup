@@ -27,9 +27,11 @@ public static class SpaceTemplates
     public static readonly IReadOnlyList<Template> All = new[]
     {
         new Template("Lighting",      "Lighting hub: Screen Sync, VU Fill, Music Reactive and Game Mode toggles with live on/off, lights on/off, and an Effects key.",
-            "#448AFF", "fx_lightning", BuildLighting),
-        new Template("Room Effects",  "40 room lighting patterns across 7 pages, led by ten palette-driven cinematic scenes.",
-            "#69F0AE", "neon_lava_lamp", BuildRoomEffects),
+            "#448AFF", "fx_alllights", BuildLighting),
+        new Template("Room Effects",  "The ten best room effects, plus every light on in cool or warm white.",
+            "#69F0AE", "fx_effects", BuildRoomEffects),
+        new Template("Room Music",    "Twelve ways to make the room move to music. The one that plays glows.",
+            "#FF3C82", "fx_groove", BuildRoomMusic),
         new Template("Media",         "Prev / Play-Pause / Next, mute master + mic, screenshot.",
             "#448AFF", "", BuildMedia),
         new Template("Discord Quick", "System mic mute + Discord shortcuts (Mute, Deafen, Quick Switcher).",
@@ -55,12 +57,12 @@ public static class SpaceTemplates
     {
         (string Title, string Accent, string Icon, string Action, string Source)[] keys =
         {
-            ("Screen Sync", "#448AFF", "MonitorShimmer", "room_screen_sync",    "room_screen_sync"),
-            ("VU Fill",     "#FF4081", "Equalizer",      "room_vu_fill",        "room_vu_fill"),
-            ("Music",       "#FFB800", "MusicNote",      "room_music_reactive", "room_music_reactive"),
-            ("Game Mode",   "#FF6B35", "GamepadVariant", "room_game_mode",      "room_game_mode"),
-            ("Lights",      "#69F0AE", "LightbulbGroup", "room_toggle",         "room_lights_on"),
-            ("Effects",     "#E040FB", "fx_lightning",   "open_folder",         ""),
+            ("Screen Sync", "#448AFF", "fx_screensync",  "room_screen_sync",    "room_screen_sync"),
+            ("VU Fill",     "#FF4081", "fx_mirroreq",    "room_vu_fill",        "room_vu_fill"),
+            ("Music",       "#FFB800", "fx_groove",      "room_music_reactive", "room_music_reactive"),
+            ("Game Mode",   "#FF6B35", "fx_gamemode",    "room_game_mode",      "room_game_mode"),
+            ("Lights",      "#69F0AE", "fx_alllights",   "room_toggle",         "room_lights_on"),
+            ("Effects",     "#E040FB", "fx_effects",     "open_folder",         ""),
         };
         var folder = new ButtonFolderConfig { Name = "Lighting", PageCount = 1, BackKeyEnabled = false };
         for (int i = 0; i < keys.Length; i++)
@@ -87,64 +89,62 @@ public static class SpaceTemplates
         return folder;
     }
 
-    private static ButtonFolderConfig BuildRoomEffects()
+    /// <summary>The ten best room effects, and two keys that switch every light on in plain white.</summary>
+    internal static ButtonFolderConfig BuildRoomEffects() => RoomSpace("Room Effects", new[]
     {
-        (string Title, string Accent, string Effect, string Icon)[] patterns =
-        {
-            ("Aurora",    "#69F0AE", "Aurora",        "fx_aurora"),
-            ("Ocean",     "#29B6F6", "Ocean",         "fx_ocean"),
-            ("Black Hole", "#7C4DFF", "BlackHole",      "fx_blackhole"),
-            ("Lava Lamp",  "#FF7043", "LavaLamp",       "fx_lavalamp"),
-            ("Bubbles",    "#40C4FF", "Bubbles",        "fx_bubbles"),
-            ("Fractal",    "#E040FB", "FractalMotion",  "fx_fractalmotion"),
-            ("Noise Map",  "#26A69A", "NoiseMap",       "fx_noisemap"),
-            ("Panes",      "#FFCA28", "MovingPanes",    "fx_movingpanes"),
-            ("Sunrise",    "#FF8A65", "Sunrise",        "fx_sunrise"),
-            ("Shimmer",    "#FFF59D", "Shimmer",        "fx_shimmer"),
-            ("Spots",      "#69F0AE", "SpotsFade",      "fx_spotsfade"),
-            ("Dual Stream","#448AFF", "StreamDual",     "fx_streamdual"),
-            ("Clouds",    "#7ED6FF", "ColorClouds",   "fx_colorclouds"),
-            ("Fireflies", "#D9FF6A", "FireflyGarden", "fx_fireflygarden"),
-            ("Sparkler",  "#FFD166", "Sparkler",      "fx_sparkler"),
-            ("Shadows",   "#7C4DFF", "DancingShadows","fx_dancingshadows"),
-            ("Nova Burst", "#FF5CD6", "NovaBurst",       "fx_novaburst"),
-            ("Chroma",     "#39FFD0", "ChromaticSpring", "fx_chromaticspring"),
-            ("Overdrive",  "#FF1774", "RgbOverdrive",    "fx_rgboverdrive"),
-            ("Lasers",     "#00FFE5", "LaserGrid",       "fx_lasergrid"),
-            ("Hyperdrive", "#7C4DFF", "Hyperdrive",      "fx_hyperdrive"),
-            ("Prism Pulse","#FFEA00", "PrismPulse",      "fx_prismpulse"),
-            ("Juggle",    "#FF40C8", "ColorJuggle",    "fx_colorjuggle"),
-            ("Surge",     "#00E5FF", "SpectrumSurge", "fx_spectrumsurge"),
-            ("Starfield", "#B0BEC5", "Starfield",     "fx_starfield"),
-            ("Plasma",    "#E040FB", "Plasma",        "fx_plasma"),
-            ("Nebula",    "#7C4DFF", "NebulaDrift",   "fx_nebuladrift"),
-            ("Breathing", "#90A4AE", "BreathingSync", "fx_breathingsync"),
-            ("Fire",      "#FF5722", "Fire",          "fx_fire"),
-            ("Lava",      "#FF6B35", "Lava",          "fx_lava"),
-            ("Lightning", "#FFEB3B", "Lightning",     "fx_lightning"),
-            ("Police",    "#2196F3", "PoliceLights",  "fx_police"),
-            ("Scanner",   "#F44336", "Scanner",       "fx_scanner"),
-            ("Matrix",    "#00E676", "Matrix",        "fx_matrix"),
-            ("ColorWave", "#00ACC1", "ColorWave",     "fx_colorwave"),
-            ("Rainfall",  "#4FC3F7", "Rainfall",      "fx_rainfall"),
-            ("Waterfall", "#4DD0E1", "Waterfall",     "fx_waterfall"),
-            ("Rainbow",   "#FF4081", "RainbowWave",   "fx_rainbow"),
-            ("Meteor",    "#FF9800", "MeteorRain",    "fx_meteor"),
-            ("Heartbeat", "#E91E63", "Heartbeat",     "fx_heartbeat"),
-        };
+        ("Synthwave",   "#FF2D95", "room_effect", "Synthwave",  "fx_synthwave"),
+        ("Hologram",    "#B16CFF", "room_effect", "Hologram",   "fx_hologram"),
+        ("Glow Tide",   "#00E5D0", "room_effect", "GlowTide",   "fx_glowtide"),
+        ("Ink Drop",    "#FF3D7A", "room_effect", "InkDrop",    "fx_inkdrop"),
+        ("Molten Gold", "#FFB428", "room_effect", "MoltenGold", "fx_moltengold"),
+        ("Cool White",  "#96DCFF", "room_light",  "6500",       "fx_coolwhite"),
+        ("Storm",       "#5C7CFF", "room_effect", "StormFront", "fx_stormfront"),
+        ("Neon City",   "#00DCFF", "room_effect", "NeonCity",   "fx_neoncity"),
+        ("Fusion Core", "#2E9BFF", "room_effect", "FusionCore", "fx_fusioncore"),
+        ("Aurora",      "#69F0AE", "room_effect", "Aurora",     "fx_aurora"),
+        ("Ocean",       "#29B6F6", "room_effect", "Ocean",      "fx_ocean"),
+        ("Warm White",  "#FFAA46", "room_light",  "2700",       "fx_warmwhite"),
+    });
 
-        var folder = new ButtonFolderConfig
+    /// <summary>One key per way the room can move to music. The one that plays glows; press it again to stop.</summary>
+    internal static ButtonFolderConfig BuildRoomMusic() => RoomSpace("Room Music", new[]
+    {
+        ("Color Drop",  "#FF3C82", "room_music_reactive", "ColorDrop", "fx_colordrop"),
+        ("Comets",      "#FF7A3C", "room_music_reactive", "Comets",    "fx_musiccomets"),
+        ("Energy",      "#FFB41E", "room_music_reactive", "Energy",    "fx_musicenergy"),
+        ("Sound River", "#00C8FF", "room_vu_fill",        "River",     "fx_soundriver"),
+        ("Beat Pads",   "#7846FF", "room_vu_fill",        "Pads",      "fx_beatpads"),
+        ("Ripples",     "#00E6FF", "room_vu_fill",        "Ripples",   "fx_ripples"),
+        ("Ping Pong",   "#00D2FF", "room_music_reactive", "PingPong",  "fx_musicpingpong"),
+        ("Bass Flash",  "#FF2878", "room_music_reactive", "BassFlash", "fx_bassflash"),
+        ("Groove",      "#B43CFF", "room_music_reactive", "Groove",    "fx_groove"),
+        ("Head-On",     "#FF1E50", "room_vu_fill",        "HeadOn",    "fx_headon"),
+        ("Beat Rain",   "#5082FF", "room_vu_fill",        "Rainfall",  "fx_beatrain"),
+        ("Mirror EQ",   "#8C46FF", "room_vu_fill",        "Split",     "fx_mirroreq"),
+    });
+
+    /// <summary>Keys for the room lights: neon pictures that glow while what they do is on.</summary>
+    private static ButtonFolderConfig RoomSpace(string name, (string Title, string Accent, string Action, string Path, string Icon)[] keys)
+    {
+        var folder = new ButtonFolderConfig { Name = name, PageCount = (int)Math.Ceiling(keys.Length / (double)KeysPerPage), BackKeyEnabled = false };
+        for (int i = 0; i < keys.Length; i++)
         {
-            Name = "Room Effects",
-            PageCount = (int)Math.Ceiling(patterns.Length / (double)KeysPerPage),
-            BackKeyEnabled = false,
-        };
-        for (int local = 0; local < patterns.Length; local++)
-        {
-            var (title, accent, effect, icon) = patterns[local];
-            folder.DisplayKeys.Add(DisplayKey(local, title, accent, icon));
-            folder.Buttons.Add(Btn(KeyBase + local, "room_effect", effect));
+            var (title, accent, action, path, icon) = keys[i];
+            var key = DisplayKey(i, title, accent, icon);
+            var button = Btn(KeyBase + i, action, path);
+            key.DisplayType = DisplayKeyType.DynamicState;
+            key.DynamicStateSource = DynamicKeyStateProvider.DeriveSource(button);
+            key.DynamicStateInactiveBrightness = 100;
+            key.DynamicStateGlowColor = accent;
+            folder.DisplayKeys.Add(key);
+            folder.Buttons.Add(button);
         }
+        // Middle knob = room light brightness while this Space is open
+        folder.EncoderContexts.Add(new N3EncoderContextConfig
+        {
+            Page = -1,
+            Knobs = { new KnobConfig { Idx = 1, Label = "Room Brightness", Target = "room_lights", Curve = ResponseCurve.Logarithmic } },
+        });
         return folder;
     }
 

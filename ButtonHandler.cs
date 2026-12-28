@@ -70,6 +70,9 @@ public class ButtonHandler : IDisposable
     public event Action? OnRoomToggle;
     /// <summary>Screen Sync / VU Fill / Music Reactive / Game Mode toggle (arg = action id).</summary>
     public event Action<string>? OnLightingModeToggle;
+
+    /// <summary>Fires when room_light is triggered: every room light on, in white of this temperature (Kelvin).</summary>
+    public event Action<int>? OnRoomLight;
     /// <summary>Fires when corsair_toggle action is triggered — toggle Corsair iCUE lights on/off.</summary>
     public event Action? OnCorsairToggle;
     /// <summary>Fires when govee_white_toggle action is triggered — flips the
@@ -363,10 +366,17 @@ public class ButtonHandler : IDisposable
                     OnRoomToggle?.Invoke();
                     break;
                 case "room_screen_sync":
-                case "room_vu_fill":
-                case "room_music_reactive":
                 case "room_game_mode":
                     OnLightingModeToggle?.Invoke(action);
+                    break;
+                case "room_vu_fill":
+                case "room_music_reactive":
+                    // path = one mode or style (e.g. "River"), or empty for the last used
+                    OnLightingModeToggle?.Invoke(string.IsNullOrWhiteSpace(path) ? action : $"{action}:{path.Trim()}");
+                    break;
+                case "room_light":
+                    // Every room light on in plain white; path = its color temperature in Kelvin
+                    OnRoomLight?.Invoke(AmpUp.Services.RoomKeyChoices.KelvinOf(path));
                     break;
                 case "corsair_toggle":
                     // Toggle Corsair iCUE lights on/off (flips config.Corsair.Enabled)

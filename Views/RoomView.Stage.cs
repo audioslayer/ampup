@@ -810,14 +810,18 @@ public partial class RoomView
         return head;
     }
 
-    private static readonly (MusicReactiveStyle Style, string Name, LightEffect Picture, string What)[] MusicStyles =
+    internal static readonly (MusicReactiveStyle Style, string Name, LightEffect Picture, string What)[] MusicStyles =
     {
         (MusicReactiveStyle.BassFlash, "Bass Flash", LightEffect.Pulse, "The whole room flashes on each bass hit"),
         (MusicReactiveStyle.Groove, "Groove", LightEffect.RippleRoom, "Kicks punch, snares ripple out, hats sparkle"),
         (MusicReactiveStyle.Waves, "Waves", LightEffect.Wave, "Dark room, kicks roll out, snares roll back"),
+        (MusicReactiveStyle.ColorDrop, "Color Drop", LightEffect.InkDrop, "Every kick drops the room into a new color"),
+        (MusicReactiveStyle.PingPong, "Ping Pong", LightEffect.PingPong, "Kicks bounce from one side to the other"),
+        (MusicReactiveStyle.Comets, "Comets", LightEffect.CometTrail, "Every kick shoots a comet across the room"),
+        (MusicReactiveStyle.Energy, "Energy", LightEffect.FusionCore, "Fills up as the song builds, bursts on the drop"),
     };
 
-    private static readonly (VuFillMode Mode, string Name, LightEffect Picture, string What)[] VuModes =
+    internal static readonly (VuFillMode Mode, string Name, LightEffect Picture, string What)[] VuModes =
     {
         (VuFillMode.Classic, "Voice Glow", LightEffect.BreathingSync, "Glows when someone sings or talks"),
         (VuFillMode.Split, "Mirror EQ", LightEffect.DNA, "Bass in the middle, high notes at both ends"),
@@ -825,6 +829,10 @@ public partial class RoomView
         (VuFillMode.Pulse, "Bass Bloom", LightEffect.Pulse, "Every beat sends a wave out from the middle"),
         (VuFillMode.Spectrum, "Prism EQ", LightEffect.Equalizer, "Bass at one end, high notes at the other"),
         (VuFillMode.Drip, "Gravimeter", LightEffect.Drip, "Fills up with the beat, a dot falls from the top"),
+        (VuFillMode.River, "Sound River", LightEffect.Waterfall, "The sound itself flows along every light"),
+        (VuFillMode.HeadOn, "Head-On", LightEffect.Collision, "Bass and high notes push at each other from both ends"),
+        (VuFillMode.Pads, "Beat Pads", LightEffect.MovingPanes, "Beats light up blocks around the room like a drum pad"),
+        (VuFillMode.Ripples, "Ripples", LightEffect.RippleRoom, "Beats drop in like stones, the ripples cross and bounce"),
     };
 
     private IEnumerable<FrameworkElement> BuildMusicSettings()
@@ -1222,7 +1230,7 @@ public partial class RoomView
                 _wash[i].Color = colors == null ? c : ThemeManager.WithAlpha(c, (byte)(255 * RoomDevicePicture.Light(c)));
             }
         // Same split as AmbienceSync: the effect runs through the lights in order. Falling VU modes repeat on each.
-        bool repeat = _vuFillActive && _config?.Ambience.VuFillMode is VuFillMode.Rainfall or VuFillMode.Drip;
+        bool repeat = _config != null && RepeatsOnEachLight(_config);
         bool effectShown = colors != null && (_hoverRgb != null || !IsScreenSyncOn);
         // Many effects are dark, which looks grey in a picture. The same gain for every light, and it changes slowly,
         // so pulses and dark parts stay.

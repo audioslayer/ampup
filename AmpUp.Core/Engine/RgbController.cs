@@ -821,6 +821,7 @@ public partial class RgbController : IDisposable
     private void ComposeFrame()
     {
         _animTick++;
+        _scene = null;
         Array.Fill(_pulseScale, 1f);
 
         // Preview color override — used by color picker for live hardware preview
@@ -932,6 +933,10 @@ public partial class RgbController : IDisposable
           LightEffect.FractalMotion, LightEffect.NoiseMap, LightEffect.MovingPanes,
           LightEffect.Sunrise, LightEffect.Shimmer, LightEffect.SpotsFade,
           LightEffect.StreamDual,
+          LightEffect.Synthwave, LightEffect.NeonCity, LightEffect.StormFront, LightEffect.GlowTide,
+          LightEffect.FusionCore, LightEffect.Hologram, LightEffect.InkDrop, LightEffect.MoltenGold,
+          LightEffect.NeonRain, LightEffect.CrystalCave, LightEffect.Sakura, LightEffect.Circuit,
+          LightEffect.Clash, LightEffect.MidnightDrive, LightEffect.Jellyfish, LightEffect.Toxic,
     };
 
     /// <summary>
@@ -2431,6 +2436,11 @@ public partial class RgbController : IDisposable
 
     private void ApplyGlobalSpanEffect(GlobalLightConfig gl)
     {
+        if (RoomScenes.Has(gl.Effect))
+        {
+            RenderScene(gl);
+            return;
+        }
         switch (gl.Effect)
         {
             case LightEffect.Scanner:       GlobalScanner(gl); break;

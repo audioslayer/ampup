@@ -111,6 +111,57 @@ public class SpatialMapper
                 _deviceLedPositions[dev.DeviceId] = (start, end);
             }
         }
+        UseWholeStrip();
+    }
+
+    private const float MinSpread = 3f; // LEDs a light with sections covers at least
+
+    /// <summary>
+    /// The strip covers the lights, not the empty walls around them: the outermost lights get its ends, and a light
+    /// with sections always gets a few LEDs, or a small light in a big room would only ever show one flat color.
+    /// </summary>
+    private void UseWholeStrip()
+    {
+        float low = _deviceLedPositions.Values.Min(p => p.Start), high = _deviceLedPositions.Values.Max(p => p.End);
+        float span = high - low;
+        foreach (var (id, p) in _deviceLedPositions.ToArray())
+        {
+            // Lights all in one spot stay there
+            float Place(float at) => span < 1f ? at : (at - low) / span * 14f;
+            float start = Place(p.Start), end = Place(p.End);
+            var device = _layout.Devices.FirstOrDefault(d => id == d.DeviceId || id == d.DeviceId + ":R");
+            if (device?.SegmentCount > 1 && end - start < MinSpread)
+            {
+                float middle = Math.Clamp((start + end) / 2f, MinSpread / 2f, 14f - MinSpread / 2f);
+                (start, end) = (middle - MinSpread / 2f, middle + MinSpread / 2f);
+            }
+            _deviceLedPositions[id] = (start, end);
+        }
+    }
+
+    /// <summary>
+    /// Where each section of a light sits: X = place in the room, Y = place on the light (per half of a pair), both 0–1.
+    /// Lights without a place in the layout span the whole room. Pairs are wired right unit first, bottom to top
+    /// (checked on a real H610A), the same as Screen Sync has it.
+    /// </summary>
+    public (float X, float Y)[] SpotsOf(string deviceId, int sections)
+    {
+        var spots = new (float X, float Y)[sections];
+        bool placed = _deviceLedPositions.TryGetValue(deviceId, out var whole);
+        if (!placed) whole = (0f, 14f);
+        bool pair = _deviceLedPositions.TryGetValue(deviceId + ":R", out var right) && sections > 1;
+        bool reversed = _deviceReversed.TryGetValue(deviceId, out var r) && r;
+        int half = pair ? sections / 2 : sections;
+        for (int s = 0; s < sections; s++)
+        {
+            bool second = pair && s >= half;
+            int count = second ? sections - half : half, i = second ? s - half : s;
+            if (reversed) i = count - 1 - i;
+            var range = pair && !second ? right : whole;
+            float along = count > 1 ? i / (float)(count - 1) : 0.5f;
+            spots[s] = ((range.Start + along * (range.End - range.Start)) / 14f, along);
+        }
+        return spots;
     }
 
     /// <summary>

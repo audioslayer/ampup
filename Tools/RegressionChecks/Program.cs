@@ -9,9 +9,16 @@ using NAudio.Wave;
 
 const BindingFlags PrivateInstance = BindingFlags.Instance | BindingFlags.NonPublic;
 int passed = 0;
+var failed = new List<string>();
 void Check(bool condition, string name)
 {
-    if (!condition) throw new Exception(name);
+    if (!condition)
+    {
+        // Keep going: one run shows everything that's wrong
+        failed.Add(name);
+        Console.WriteLine($"FAIL {name}");
+        return;
+    }
     Console.WriteLine($"PASS {name}");
     passed++;
 }
@@ -308,7 +315,7 @@ foreach (var style in new[] { MusicReactiveStyle.Groove, MusicReactiveStyle.Bass
 }
 
 // VU Fill: same 120 BPM track, real-time order, every mode
-static (float Dark, float Bright, float Average, float After, float Top) Fill(VuFillMode mode, Action<AmbienceConfig>? tune = null,
+static (float Dark, float Bright, float Average, float After, float Top, float Swing) Fill(VuFillMode mode, Action<AmbienceConfig>? tune = null,
     int speed = 50, int frameMs = 30)
 {
     var ambience = new AmbienceConfig { VuFillMode = mode };
@@ -321,6 +328,7 @@ static (float Dark, float Bright, float Average, float After, float Top) Fill(Vu
     var track = BeatTrack(48000, 0.25f, kicks: true);
     var bars = new float[15];
     int block = 48 * frameMs;
+    var swing = Enumerable.Range(0, 15).Select(_ => (Low: 255, High: 0)).ToArray();
     float dark = 255, bright = 0, sum = 0, top = 0;
     int frames = 0;
     byte[] Draw(BeatSnapshot beat) => fill.Render(source, beat, bars, ambience, speed, _ => (255, 0, 0), frameMs / 1000f);
@@ -333,6 +341,11 @@ static (float Dark, float Bright, float Average, float After, float Top) Fill(Vu
         float level = (float)drawn.Average(x => x);
         if (pos < 48000 * 2) continue;
         top += Array.FindLastIndex(drawn, x => x > 100) / 3f; // highest lit LED
+        for (int i = 0; i < 15; i++)
+        {
+            int light = Math.Max(drawn[i * 3], Math.Max(drawn[i * 3 + 1], drawn[i * 3 + 2]));
+            swing[i] = (Math.Min(swing[i].Low, light), Math.Max(swing[i].High, light));
+        }
         dark = Math.Min(dark, level);
         bright = Math.Max(bright, level);
         sum += level;
@@ -341,12 +354,14 @@ static (float Dark, float Bright, float Average, float After, float Top) Fill(Vu
     byte[] after = Array.Empty<byte>();
     // Audio stopped: the spectrum keeps its last values, as the real capture does
     for (int i = 0; i < 5000 / frameMs; i++) after = Draw(default);
-    return (dark, bright, sum / frames, (float)after.Average(x => x), top / frames);
+    return (dark, bright, sum / frames, (float)after.Average(x => x), top / frames, (float)swing.Average(s => s.High - s.Low));
 }
 foreach (var mode in Enum.GetValues<VuFillMode>().Where(m => m != VuFillMode.Classic))
 {
     var normal = Fill(mode);
-    Check(normal.Bright > normal.Dark * 1.8f && normal.Bright > 40, $"VU Fill {mode} moves with the beat ({normal.Dark:F0} to {normal.Bright:F0})");
+    // The river always carries the last beats, so there it's each light that has to go bright and dark
+    if (mode == VuFillMode.River) Check(normal.Swing > 120, $"VU Fill River carries every beat along (each light swings by {normal.Swing:F0})");
+    else Check(normal.Bright > normal.Dark * 1.8f && normal.Bright > 40, $"VU Fill {mode} moves with the beat ({normal.Dark:F0} to {normal.Bright:F0})");
     Check(normal.After < 8, $"VU Fill {mode} fades to dark within 5 s of the audio stopping ({normal.After:F1})");
     var low = Fill(mode, a => a.MusicSensitivity = 5);
     var high = Fill(mode, a => a.MusicSensitivity = 95);
@@ -425,6 +440,60 @@ foreach (var mode in Enum.GetValues<VuFillMode>())
         Console.WriteLine($"     {mode} {option.Title}: " + string.Join(", ",
             option.Choices.Zip(looks, (c, l) => $"{c.Name} avg {l.Average:F1} peak {l.Bright:F0} top {l.Top:F1}")));
     }
+// ── Room scenes ──
+foreach (var effect in Enum.GetValues<LightEffect>().Where(RoomScenes.Has))
+{
+    float shine = 0f, change = 0f, darkest = 1f;
+    int moments = 0;
+    for (float t = 0f; t < 60f; t += 0.5f)
+    {
+        float room = 0f;
+        for (int i = 0; i < 48; i++)
+        {
+            float x = i % 12 / 11f, y = i / 12 / 3f;
+            var (r, g, b) = RoomScenes.At(effect, x, y, t);
+            var (r2, g2, b2) = RoomScenes.At(effect, x, y, t + 0.5f);
+            room += Math.Max(r, Math.Max(g, b)) / 255f / 48f;
+            change += (Math.Abs(r - r2) + Math.Abs(g - g2) + Math.Abs(b - b2)) / 48f;
+        }
+        shine += room;
+        darkest = Math.Min(darkest, room);
+        moments++;
+    }
+    Check(shine / moments > 0.33f && darkest > 0.08f, $"Scene {effect} lights the room ({shine / moments:P0} on average, {darkest:P0} at its darkest)");
+    Check(change / moments > 6f, $"Scene {effect} moves ({change / moments:F0} per half second)");
+}
+
+// A plain VU Fill key that is given one mode glows for that mode only; a source picked by hand stays
+{
+    var sync = typeof(ButtonHandler).Assembly.GetTypes().Single(t => t.Name == "DynamicKeyStateProvider").GetMethod("SyncBoundSource")!;
+    var key = new StreamControllerDisplayKeyConfig { DisplayType = DisplayKeyType.DynamicState, DynamicStateSource = "room_vu_fill" };
+    sync.Invoke(null, new object?[] { key, new ButtonConfig { Action = "room_vu_fill", Path = "River" } });
+    Check(key.DynamicStateSource == "room_vu_fill:River", "A VU Fill key follows the mode it is set to");
+    key.DynamicStateSource = "room_music_reactive";
+    sync.Invoke(null, new object?[] { key, new ButtonConfig { Action = "open_folder", FolderName = "Music" } });
+    Check(key.DynamicStateSource == "room_music_reactive", "A key that opens a Space can keep glowing for Music Reactive");
+}
+
+// ── Ready-made light Spaces ──
+foreach (var space in new[] { "Room Effects", "Room Music" })
+{
+    var built = AmpUp.Services.SpaceTemplates.All.Single(t => t.Name == space).Build();
+    var keys = built.DisplayKeys.Zip(built.Buttons, (Key, Button) => (Key, Button)).ToArray();
+    Check(keys.Length == 12 && built.PageCount == 2, $"{space} has two full pages");
+    Check(keys.All(k => k.Button.Idx == k.Key.Idx + 100 && k.Key.DynamicStateSource == $"{k.Button.Action}:{k.Button.Path}"),
+        $"{space}: every key glows for what it does");
+    Check(keys.All(k => k.Button.Action switch
+    {
+        "room_effect" => Enum.TryParse<LightEffect>(k.Button.Path, out _),
+        "room_music_reactive" => Enum.TryParse<MusicReactiveStyle>(k.Button.Path, out _),
+        "room_vu_fill" => Enum.TryParse<VuFillMode>(k.Button.Path, out _),
+        "room_light" => int.TryParse(k.Button.Path, out _),
+        _ => false,
+    }), $"{space}: every key plays something that exists");
+    Check(keys.All(k => System.IO.File.Exists(System.IO.Path.Combine(AppContext.BaseDirectory, "Icons", k.Key.PresetIconKind + ".jpg"))), $"{space}: every key has its picture");
+}
+
 Check(sameLook.Count == 0, "Every VU Fill choice looks different from its neighbor" + string.Concat(sameLook.Select(s => $"\n     {s}")));
 
 // Voice Glow follows vocals, which the kick track above doesn't have
@@ -1143,6 +1212,11 @@ using (var obsRgb = new RgbController())
     Check(result == "ok" && server.Used.SequenceEqual(new[] { "first", "second", "second" }), $"A new token replaces the old one ({result}: {string.Join(", ", server.Used)})");
 }
 Console.WriteLine($"{passed} regression checks passed.");
+if (failed.Count > 0)
+{
+    Console.WriteLine($"{failed.Count} checks failed");
+    Environment.ExitCode = 1;
+}
 
 /// <summary>Stands in for Spotify's login server; every token it gives out has already expired.</summary>
 public class FakeSpotify : System.Reflection.DispatchProxy
