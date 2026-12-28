@@ -11,9 +11,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ### Added
 - **Match colors** (Room > Screen Sync): match each Govee light and Corsair iCUE to your screen by eye. The dialog shows white, orange and a dark color, only the light you're matching is lit, and simple sliders (cooler to warmer, redder to yellower, darker to brighter) bring it closer. A last step shows colors on all lights together, with the saturation next to them.
 - **Vivid colors** (Room > Screen Sync, on each light with sections): the light looks further into the screen, and bright, colorful things get their own spot, so it shows more colors at once. Smooth, the look so far, stays the default.
-- **Test sections**: light up one section of a Govee light at a time to find out how many separate colors it can show, and set that number.
+- **Test sections** (⋯ on a light's card in Room > Screen Sync): light up one section of a Govee light at a time to find out how many separate colors it can show, and set that number.
 
 ### Changed
+- **The light cards in Room > Screen Sync** show your real lights, glowing in the colors they get. The part of the screen is only there to pick when Auto is off (or the light isn't in your room layout yet), and choices that did nothing are gone.
+- New picture for the Govee DreamView gaming lights.
 - **Screen Sync and Game Mode react much faster.** The lights now really get 30 updates per second (it was about 21, and choosing 60 fps made it slower instead of faster), and small changes no longer trail behind.
 - Screen Sync: **Sensitivity** now sets how fast the lights follow small changes. Lower is calmer, higher is quicker.
 - Screen Sync: the lights follow the real brightness of the screen. They no longer get extra bright or extra dark for a few seconds after a scene change.

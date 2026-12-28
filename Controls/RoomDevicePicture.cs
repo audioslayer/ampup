@@ -191,9 +191,10 @@ public sealed class RoomDevicePicture : FrameworkElement
                 Monitor(dc, new Rect(14, 10, 92, 56), camera: false);
                 break;
             case RoomDeviceShape.GamingBacklight:
-                Monitor(dc, new Rect(25, 16, 70, 46), camera: true);
-                StandingBar(dc, 11, 16, 58, 10, 0.25, 0);
-                StandingBar(dc, 109, 16, 58, 10, 0.75, 1);
+                // Light strip behind the screen, camera on top, a slim bar at each side, all on one desk
+                Monitor(dc, new Rect(21, 17, 78, 46), camera: true);
+                SlimBar(dc, 8.5, 0.12, 0);
+                SlimBar(dc, 111.5, 0.88, 1);
                 break;
             case RoomDeviceShape.Bulb:
                 dc.DrawRoundedRectangle(Metal, null, new Rect(50.5, 66, 19, 14), 2, 2);
@@ -289,19 +290,44 @@ public sealed class RoomDevicePicture : FrameworkElement
         Tube(dc, new Rect(x - width / 2 + 2, top + 2.5, width - 4, height - 5), from, to);
     }
 
+    /// <summary>A thin light bar on a small flat foot, as tall as the screen beside it.</summary>
+    private void SlimBar(DrawingContext dc, double x, double from, double to)
+    {
+        dc.DrawRoundedRectangle(Body, Edge, new Rect(x - 6.5, 73, 13, 3.5), 1.5, 1.5);
+        dc.DrawRectangle(Body, null, new Rect(x - 2, 69, 4, 5));
+        dc.DrawRoundedRectangle(Body, null, new Rect(x - 4, 17, 8, 53), 3, 3);
+        Tube(dc, new Rect(x - 3, 18.5, 6, 50), from, to);
+    }
+
     /// <summary>A screen from the front, with the light behind it showing around the edges.</summary>
     private void Monitor(DrawingContext dc, Rect r, bool camera)
     {
         // Up the left side, across, down the right side
-        Path(dc, 30, 9, t => t < 0.25 ? new Point(r.Left, r.Bottom - 4 - (r.Height - 6) * t * 4) : t < 0.75 ? new Point(r.Left + r.Width * (t - 0.25) * 2, r.Top) : new Point(r.Right, r.Top + 2 + (r.Height - 6) * (t - 0.75) * 4));
+        Point Around(double t) => t < 0.25 ? new Point(r.Left + 2, r.Bottom - 5 - (r.Height - 7) * t * 4)
+            : t < 0.75 ? new Point(r.Left + 2 + (r.Width - 4) * (t - 0.25) * 2, r.Top + 2) : new Point(r.Right - 2, r.Top + 2 + (r.Height - 7) * (t - 0.75) * 4);
+        if (Lit) // spreads out over the wall
+            for (int i = 0; i < 14; i++)
+            {
+                var c = At((i + 0.5) / 14);
+                var glow = new RadialGradientBrush(ThemeManager.WithAlpha(c, (byte)(0x80 * Light(c))), ThemeManager.WithAlpha(c, 0));
+                dc.DrawEllipse(Frozen(glow), null, Around((i + 0.5) / 14), 15, 15);
+            }
+        Path(dc, 30, 6, Around);
         double middle = r.X + r.Width / 2;
-        dc.DrawRectangle(Body, null, new Rect(middle - 5, r.Bottom - 1, 10, 11));
-        dc.DrawRoundedRectangle(Body, Edge, new Rect(middle - 17, r.Bottom + 9, 34, 4), 2, 2);
-        dc.DrawRoundedRectangle(Dark, Edge, r, 3, 3);
-        dc.DrawRoundedRectangle(Glass, null, new Rect(r.X + 2.5, r.Y + 2.5, r.Width - 5, r.Height - 6.5), 1.5, 1.5);
+        dc.DrawRectangle(Body, null, new Rect(middle - 4, r.Bottom - 1, 8, 11));
+        dc.DrawRoundedRectangle(Body, Edge, new Rect(middle - 16, r.Bottom + 10, 32, 3.5), 1.5, 1.5);
+        dc.DrawRoundedRectangle(Dark, Edge, r, 2.5, 2.5);
+        var picture = new Rect(r.X + 2, r.Y + 2, r.Width - 4, r.Height - 5.5);
+        dc.DrawRoundedRectangle(Glass, null, picture, 1.5, 1.5);
+        if (Lit) // the screen shows about what the light behind it does
+        {
+            var shown = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(1, 0.35) };
+            for (int i = 0; i <= 4; i++) shown.GradientStops.Add(new GradientStop(ThemeManager.WithAlpha(At(i / 4.0), 0x70), i / 4.0));
+            dc.DrawRoundedRectangle(Frozen(shown), null, picture, 1.5, 1.5);
+        }
         if (!camera) return;
-        dc.DrawRoundedRectangle(Body, Edge, new Rect(middle - 7, r.Top - 7, 14, 8), 3, 3);
-        dc.DrawEllipse(Dark, Edge, new Point(middle, r.Top - 3), 2.4, 2.4);
+        dc.DrawRoundedRectangle(Body, Edge, new Rect(middle - 6, r.Top - 5.5, 12, 6.5), 2, 2);
+        dc.DrawEllipse(Dark, Edge, new Point(middle, r.Top - 2.3), 1.9, 1.9);
     }
 
     private void Fan(DrawingContext dc, Rect r)

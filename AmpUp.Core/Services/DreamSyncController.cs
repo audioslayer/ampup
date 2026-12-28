@@ -210,6 +210,18 @@ public class DreamSyncController : IDisposable
         return grid;
     }
 
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, (byte R, byte G, byte B)[]> _shown = new();
+
+    /// <summary>The screen colors a Govee light is showing, left to right, for its picture. Null while it shows none.</summary>
+    public (byte R, byte G, byte B)[]? ColorsOf(string ip) => _running && _shown.TryGetValue(ip, out var colors) ? colors : null;
+
+    /// <param name="paired">The first half of the sections is the right-hand light.</param>
+    private void RememberColors(string ip, (byte R, byte G, byte B)[] colors, bool paired)
+    {
+        int half = paired ? colors.Length / 2 : 0;
+        _shown[ip] = colors[half..].Concat(colors[..half]).ToArray(); // a copy: the caller goes on changing its own
+    }
+
     // Status text for UI display (e.g. "Syncing at 30fps" / "Stopped")
     public string Status { get; private set; } = "Stopped";
 
@@ -235,6 +247,7 @@ public class DreamSyncController : IDisposable
         _segmentEnableTick.Clear();
         _segmentBrightnessResetTick.Clear();
         _lastSegmentColors.Clear();
+        _shown.Clear();
         _smoothState.Clear();
         _lastSendTick.Clear();
     }
@@ -590,6 +603,7 @@ public class DreamSyncController : IDisposable
                                 if (testSections == null)
                                 {
                                     segColors = SmoothColors(mapping.DeviceIp, segColors, cfg.Sensitivity);
+                                    RememberColors(mapping.DeviceIp, segColors, AmbienceSync.IsPairedDevice(dev.Sku));
 
                                     int brightnessScale = AmbienceSync.FrameBrightness(dev, true);
                                     for (int s = 0; s < segColors.Length; s++)
@@ -618,6 +632,7 @@ public class DreamSyncController : IDisposable
                                     : SampleColorForSide(effectiveZones, effectiveZones.Length, mapping.Side);
                                 if (test?.Lights(mapping.DeviceIp) == false) color = default;
                                 color = SmoothColors(mapping.DeviceIp, new[] { color }, cfg.Sensitivity)[0];
+                                RememberColors(mapping.DeviceIp, new[] { color }, false);
                                 color = ApplyBrightness(LightColorMatch.Apply(color, dev), AmbienceSync.FrameBrightness(dev, false));
 
                                 if (Environment.TickCount64 - _lastSendTick.GetValueOrDefault(mapping.DeviceIp) < SingleColorGapMs)

@@ -120,7 +120,11 @@ public partial class RoomView
         if (_dreamSync != null)
         {
             if (_screenSyncZoneGridHandler != null) _dreamSync.OnZoneGrid -= _screenSyncZoneGridHandler;
-            _screenSyncZoneGridHandler = (grid, cols, rows) => Dispatcher.BeginInvoke(() => _screenEdgeControl?.UpdateZoneColors(grid, cols, rows));
+            _screenSyncZoneGridHandler = (grid, cols, rows) => Dispatcher.BeginInvoke(() =>
+            {
+                _screenEdgeControl?.UpdateZoneColors(grid, cols, rows);
+                ShowScreenLightColors();
+            });
             _dreamSync.OnZoneGrid += _screenSyncZoneGridHandler;
         }
 
@@ -183,6 +187,7 @@ public partial class RoomView
             if (!IsVisible || Window.GetWindow(this)?.WindowState == WindowState.Minimized) return;
             if (_dreamStatusLabel != null && _dreamSync is { IsRunning: true }) _dreamStatusLabel.Text = _dreamSync.Status;
             _screenSyncTileStatusUpdater?.Invoke("", IsScreenSyncOn);
+            if (_dreamSync is not { IsRunning: true }) ShowScreenLightColors(); // goes dark when it stops
         };
         _screenSyncStatusTimer.Start();
 
@@ -417,11 +422,9 @@ public partial class RoomView
         (ZoneSide.RightVertical, "Right edge, for upright lights", new Rect(0.88, 0, 0.12, 1)),
     };
 
-    private static readonly (DeviceCropMode Mode, string Name)[] CropChoices =
-        { (DeviceCropMode.Content, "Content"), (DeviceCropMode.FullScreen, "Full screen"), (DeviceCropMode.Ambient, "Ambient") };
-
     private void BuildScreenLights(StackPanel stack)
     {
+        _screenLightPictures.Clear();
         var lights = _config!.Ambience.GoveeDevices.Where(d => !string.IsNullOrWhiteSpace(d.Ip)).ToList();
         var head = UiKit.SectionHeader("Lights", lights.Count == 0 ? "" : $"{lights.Count}");
         head.Margin = new Thickness(head.Margin.Left, 12, 0, head.Margin.Bottom);
@@ -432,9 +435,39 @@ public partial class RoomView
                 "Lights that Amp Up reaches over your network show up here, so you can pick the part of the screen each one follows."));
             return;
         }
-        var cards = new FlowColumns { MinColumnWidth = 380, MaxColumnWidth = 620 };
+        var cards = new FlowColumns { MinColumnWidth = 320, MaxColumnWidth = 520 };
         foreach (var dev in lights) cards.Children.Add(BuildScreenLightCard(dev));
+        ShowScreenLightColors();
         stack.Children.Add(cards);
+    }
+
+    private readonly List<(GoveeDeviceConfig Light, RoomDevicePicture Picture)> _screenLightPictures = new();
+
+    /// <summary>The pictures on the cards glow in what Screen Sync sends to the lights.</summary>
+    private void ShowScreenLightColors()
+    {
+        foreach (var (light, picture) in _screenLightPictures)
+            picture.Show(light.PoweredOn && light.SyncWithAmpUp ? _dreamSync?.ColorsOf(light.Ip)?.Select(c => Color.FromRgb(c.R, c.G, c.B)).ToArray() : null);
+    }
+
+    /// <summary>The part of the screen a light gets from its place in the room layout. Null = it isn't in there.</summary>
+    private string? PlacedPart(GoveeDeviceConfig dev, out Rect? part)
+    {
+        part = null;
+        if (_config?.RoomLayout.Monitor == null) return null;
+        var mapper = new AmpUp.Core.Engine.ScreenSpatialMapper();
+        mapper.Recalculate(_config.RoomLayout);
+        if (mapper.GetRegion(dev.Ip) is not { } region) return null;
+        if (mapper.GetRegion(dev.Ip + ":R") is { } right && right.PrimaryEdge != region.PrimaryEdge) return "Left and right side";
+        part = new Rect(region.XStart, region.YStart, Math.Max(0, region.XEnd - region.XStart), Math.Max(0, region.YEnd - region.YStart));
+        return region.PrimaryEdge switch
+        {
+            ZoneSide.Left => "Left side",
+            ZoneSide.Right => "Right side",
+            ZoneSide.Top => "Top edge",
+            ZoneSide.Bottom => "Bottom edge",
+            _ => "Whole screen",
+        };
     }
 
     private Border BuildScreenLightCard(GoveeDeviceConfig dev)
@@ -446,81 +479,103 @@ public partial class RoomView
             mapping = new ZoneDeviceMapping { DeviceIp = dev.Ip, Side = ZoneSide.Full };
             cfg.DeviceMappings.Add(mapping);
         }
-        bool hasMonitor = _config.RoomLayout.Monitor != null;
-        int segments = AmbienceSync.GetSegmentCount(dev);
+        bool hasSections = AmbienceSync.GetSegmentCount(dev) > 0 && dev.UseSegmentProtocol;
+        string? placed = PlacedPart(dev, out var placedPart);
+        bool FollowsPlace() => mapping.UseAutoSpatial && placed != null;
 
-        var parts = new StackPanel { Orientation = Orientation.Horizontal };
-        void FillParts()
+        var details = new TextBlock { FontSize = 11.5, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 3, 0, 0) };
+        details.SetResourceReference(TextBlock.ForegroundProperty, "TextDimBrush");
+        var pick = new StackPanel { Margin = new Thickness(0, 6, 0, 0) }; // only while the user picks the part
+        void Refresh()
         {
-            parts.Children.Clear();
+            string follows = FollowsPlace() ? placed! : ScreenParts.First(p => p.Side == mapping.Side).Name.Split(',')[0];
+            string sections = hasSections ? $"{AmbienceSync.GetSegmentCount(dev)} sections" : "One color";
+            details.Text = !dev.PoweredOn ? "Off" : !dev.SyncWithAmpUp ? "Not synced with Amp Up" : $"{follows}  ·  {sections}";
+            details.ToolTip = details.Text;
+
+            pick.Children.Clear();
+            pick.Visibility = FollowsPlace() ? Visibility.Collapsed : Visibility.Visible;
+            if (FollowsPlace()) return;
+            if (mapping.UseAutoSpatial)
+            {
+                var note = UiKit.MutedText("Not in your room layout yet, so pick a part of the screen:");
+                note.Margin = new Thickness(0, 0, 0, 4);
+                pick.Children.Add(note);
+            }
+            var parts = new System.Windows.Controls.Primitives.UniformGrid { Rows = 1, HorizontalAlignment = HorizontalAlignment.Left };
             foreach (var part in ScreenParts)
                 parts.Children.Add(BuildScreenPart(part.Name, part.Part, mapping.Side == part.Side, () =>
                 {
                     if (_loading || _config == null) return;
                     mapping.Side = part.Side;
                     ApplyScreenSync();
-                    FillParts();
+                    Refresh();
                 }));
-            bool pick = !mapping.UseAutoSpatial;
-            parts.IsHitTestVisible = pick;
-            parts.Opacity = pick ? 1 : 0.35;
-        }
-        FillParts();
-
-        var auto = UiKit.Switch(mapping.UseAutoSpatial, on =>
-        {
-            if (_loading || _config == null) return;
-            mapping.UseAutoSpatial = on;
-            FillParts();
-            ApplyScreenSync();
-        }, out _, hasMonitor ? "Pick the part of the screen from where the light was placed in the room layout" : "Needs a monitor in the room layout");
-        if (!hasMonitor)
-        {
-            auto.IsHitTestVisible = false;
-            auto.Opacity = 0.4;
+            pick.Children.Add(parts);
+            if (!mapping.UseAutoSpatial)
+                pick.Children.Add(SettingLine("Include black bars", "Also use the bars that Crop bars leaves out.", UiKit.Switch(mapping.CropMode == DeviceCropMode.FullScreen, on =>
+                {
+                    if (_loading || _config == null) return;
+                    mapping.CropMode = on ? DeviceCropMode.FullScreen : DeviceCropMode.Content;
+                    ApplyScreenSync();
+                }, out _)));
         }
 
-        var crop = new SegmentedControl { AccentColor = ThemeManager.Accent, SizeToText = true };
-        foreach (var (mode, name) in CropChoices) crop.AddSegment(name, mode);
-        crop.SelectedIndex = Array.FindIndex(CropChoices, c => c.Mode == mapping.CropMode);
-        crop.SelectionChanged += (_, _) =>
+        SegmentedControl Pick(string first, string second, bool isSecond, Action<bool> set)
         {
-            if (_loading || _config == null || crop.SelectedTag is not DeviceCropMode mode) return;
-            mapping.CropMode = mode;
-            ApplyScreenSync();
-        };
+            var picker = new SegmentedControl { AccentColor = ThemeManager.Accent, SizeToText = true };
+            picker.AddSegment(first);
+            picker.AddSegment(second);
+            picker.SelectedIndex = isSecond ? 1 : 0;
+            picker.SelectionChanged += (_, _) =>
+            {
+                if (_loading || _config == null) return;
+                set(picker.SelectedIndex == 1);
+                ApplyScreenSync();
+                Refresh();
+            };
+            return picker;
+        }
 
         var body = new List<UIElement>
         {
-            parts,
-            SettingLine("Uses", "Content: the picture without the cropped bars.\nFull screen: everything, bars included.\nAmbient: the same as Content for now.", crop),
+            SettingLine("Follows", "Auto: the part of the screen next to the light, from where it stands in your room layout.\nPick: choose the part yourself.",
+                Pick("Auto", "Pick", !mapping.UseAutoSpatial, own => mapping.UseAutoSpatial = !own)),
+            pick,
         };
-        if (segments > 0 && dev.UseSegmentProtocol)
-        {
-            var variety = new SegmentedControl { AccentColor = ThemeManager.Accent, SizeToText = true };
-            variety.AddSegment("Smooth", LightColorVariety.Smooth);
-            variety.AddSegment("Vivid", LightColorVariety.Vivid);
-            variety.SelectedIndex = dev.ColorVariety == LightColorVariety.Vivid ? 1 : 0;
-            variety.SelectionChanged += (_, _) =>
-            {
-                if (_loading || _config == null || variety.SelectedTag is not LightColorVariety choice) return;
-                dev.ColorVariety = choice;
-                ApplyScreenSync();
-            };
-            var colors = new StackPanel { Orientation = Orientation.Horizontal };
-            var test = UiKit.LinkRow(MaterialIconKind.LedStripVariant, "Test sections", false, () => OpenTestSections(dev), "Find out how many separate colors this light can show");
-            test.Margin = new Thickness(0, 0, 6, 0);
-            colors.Children.Add(test);
-            colors.Children.Add(variety);
+        if (hasSections)
             body.Add(SettingLine("Colors", "Smooth: follows the edge of the screen, with soft changes along the light.\n"
-                + "Vivid: looks further into the screen, and bright, colorful things get their own spot. More colors at once, but busier.", colors));
-        }
+                + "Vivid: looks further into the screen, and bright, colorful things get their own spot. More colors at once, but busier.",
+                Pick("Smooth", "Vivid", dev.ColorVariety == LightColorVariety.Vivid, vivid => dev.ColorVariety = vivid ? LightColorVariety.Vivid : LightColorVariety.Smooth)));
+        Refresh();
 
-        var card = BuildLightCard(UiKit.IconTile(GoveeColor, segments > 1 ? MaterialIconKind.LedStripVariant : MaterialIconKind.LightbulbOutline),
-            GoveeName(dev), segments > 0 && dev.UseSegmentProtocol ? $"{segments} sections" : "Single color", UiKit.Captioned("Auto", auto),
-            body.ToArray());
+        // Its picture, name and menu on top
+        var picture = new RoomDevicePicture(RoomDevicePicture.ShapeFor(dev)) { Width = 92, Height = 69, VerticalAlignment = VerticalAlignment.Center };
+        _screenLightPictures.Add((dev, picture));
+        var title = new TextBlock { Text = GoveeName(dev), ToolTip = GoveeName(dev), FontSize = 13.5, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis };
+        title.SetResourceReference(TextBlock.ForegroundProperty, "TextPrimaryBrush");
+        var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 8, 0) };
+        text.Children.Add(title);
+        text.Children.Add(details);
+        var head = new DockPanel();
+        DockPanel.SetDock(picture, Dock.Left);
+        head.Children.Add(picture);
+        if (hasSections)
+        {
+            var more = UiKit.MoreButton(() => new List<GlassMenuItem> { new("Test sections", MaterialIconKind.LedStripVariant, () => OpenTestSections(dev)) });
+            more.VerticalAlignment = VerticalAlignment.Top;
+            DockPanel.SetDock(more, Dock.Right);
+            head.Children.Add(more);
+        }
+        head.Children.Add(text);
+        var stack = new StackPanel();
+        stack.Children.Add(head);
+        foreach (var line in body) stack.Children.Add(line);
+        var card = MakeCard(stack, 12);
+        card.CornerRadius = new CornerRadius(14);
+
         // Show on the big screen what this light looks at
-        card.MouseEnter += (_, _) => _screenEdgeControl?.Highlight(mapping.UseAutoSpatial ? null : ScreenParts.First(p => p.Side == mapping.Side).Part);
+        card.MouseEnter += (_, _) => _screenEdgeControl?.Highlight(FollowsPlace() ? placedPart : ScreenParts.First(p => p.Side == mapping.Side).Part);
         card.MouseLeave += (_, _) => _screenEdgeControl?.Highlight(null);
         return card;
     }
@@ -528,7 +583,7 @@ public partial class RoomView
     /// <summary>A little screen with the followed part filled in.</summary>
     private Border BuildScreenPart(string name, Rect part, bool on, Action pick)
     {
-        const double w = 34, h = 21;
+        const double w = 27, h = 17;
         var fill = new Rectangle { Width = Math.Max(4, w * part.Width), Height = Math.Max(4, h * part.Height), RadiusX = 2, RadiusY = 2 };
         fill.SetResourceReference(Shape.FillProperty, on ? "AccentBrush" : "TextDimBrush");
         Canvas.SetLeft(fill, w * part.X);
@@ -539,7 +594,7 @@ public partial class RoomView
         screen.SetResourceReference(Border.BorderBrushProperty, on ? "AccentBrush" : "TextDimBrush");
         var tile = new Border
         {
-            CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1), Padding = new Thickness(5, 6, 5, 6), Margin = new Thickness(0, 2, 4, 2),
+            CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1), Padding = new Thickness(4, 6, 4, 6), Margin = new Thickness(0, 2, 3, 2),
             Cursor = Cursors.Hand, Child = screen, ToolTip = name,
         };
         var a = ThemeManager.Accent;

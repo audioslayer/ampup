@@ -180,7 +180,7 @@ public partial class RoomView
             if (!string.IsNullOrWhiteSpace(product) && product != dev.Sku && product != name) details.Add(product);
         }
         int segments = AmbienceSync.GetSegmentCount(dev);
-        if (segments > 1) details.Add($"{segments} segments");
+        if (segments > 1) details.Add($"{segments} sections");
         // Last, as a narrow card cuts it off; the status dot tells about the network
         if (!string.IsNullOrWhiteSpace(dev.Sku)) details.Add(dev.Sku);
         if (details.Count == 0) details.Add(hasLan ? dev.Ip : "Cloud only");
