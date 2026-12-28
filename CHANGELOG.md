@@ -14,6 +14,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - **Test sections** (⋯ on a light's card in Room > Screen Sync): light up one section of a Govee light at a time to find out how many separate colors it can show, and set that number.
 
 ### Changed
+- **New effect tiles, playing on the real thing.** Lights shows every effect on a small knob, Global on a small Turn Up, and Room on a small room with a lamp, light bars, wall lights, screen and PC. They run on the same engine as your lights, so what you see is what you get. Picking an effect on Lights opens its colors and speed.
+- **Mixer: choose what a knob controls from small knobs.** Their rings show how loud each app and device is right now, with the Turn Up's half ring or the N3's full one.
+- Room opens on your favorite effects if you have any, unless the effect that's playing isn't one of them.
 - **The light cards in Room > Screen Sync** show your real lights, glowing in the colors they get. The part of the screen is only there to pick when Auto is off (or the light isn't in your room layout yet), and choices that did nothing are gone.
 - Room: lights that are on show their full colors, like on the box, and grey means off. While a room effect plays, the lights on the Room effect tab show that effect.
 - Room > Devices: removing a light is now a small bin at the bottom of its card, and asks first.

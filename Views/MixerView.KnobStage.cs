@@ -65,7 +65,18 @@ public partial class MixerView
         if (!stage.Open) return;
         if (opening) Targets.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(180)));
         int idx = stage.Selected;
-        Targets.Show((n3 ? _scTargetPickers : _targetPickers)[idx], (n3 ? _scKnobs : _tuKnobs)[idx].Name.Text);
+        Targets.Show((n3 ? _scTargetPickers : _targetPickers)[idx], (n3 ? _scKnobs : _tuKnobs)[idx].Name.Text, half: !n3, choice => TargetLevel(choice, n3, idx));
+    }
+
+    /// <summary>How loud or bright something a knob could control is now, or null if that can't be read.</summary>
+    private double? TargetLevel(GridPicker.Choice choice, bool n3, int idx)
+    {
+        if (choice.Tag is not { Length: > 0 } target || target == "none") return null;
+        if (choice.Selected) return n3 && !ScHasLevel(target) ? null : (n3 ? _scKnobs : _tuKnobs)[idx].Volume;
+        if (target == "led_brightness") return _config?.LedBrightness / 100.0;
+        // Lists, lights and other services would have to be asked first. "Focused app" is Amp Up itself right now.
+        if (choice.Opens != null || _mixer == null || target.Contains(':') || target.Contains('_') || target is "any" or "monitor" or "govee" or "obs") return null;
+        return _mixer.GetVolume(new KnobConfig { Idx = -1, Target = target }) is var volume and >= 0 ? volume : null;
     }
 
     private void BuildKnobCard(KnobStage stage, KnobUi ui, int idx, GridPicker picker)

@@ -133,7 +133,7 @@ public partial class RoomView
         _effectRoot.Loaded += (_, _) => LayoutStage(false);
         HookLiveColors(_effectRoot);
 
-        ShowCategory(CategoryOfCurrentEffect() ?? _effectCategory);
+        ShowCategory(StartCategory());
         RefreshEffectTab();
         if (reopen > int.MinValue && reopen < _stageLights.Count) stage.Select(reopen);
     }
@@ -590,7 +590,7 @@ public partial class RoomView
         Grid.SetColumn(_colorsButton, 2);
         head.Children.Add(_colorsButton);
 
-        var picker = _roomEffectPicker = new EffectPickerControl(showGlobal: true) { LayoutTransform = _tileScale };
+        var picker = _roomEffectPicker = new EffectPickerControl(showGlobal: true, scene: MiniLights.Scene.Room) { LayoutTransform = _tileScale };
         picker.SetFavorites(_config!.FavoriteEffects
             .Select(name => Enum.TryParse<LightEffect>(name, true, out var effect) ? effect : (LightEffect?)null)
             .Where(e => e != null).Select(e => e!.Value));
@@ -644,6 +644,14 @@ public partial class RoomView
         card.SetResourceReference(Border.BackgroundProperty, "CardBgBrush");
         card.SetResourceReference(Border.BorderBrushProperty, "CardBorderBrush");
         return card;
+    }
+
+    /// <summary>Favorites first, unless the effect that's playing isn't one of them.</summary>
+    private int StartCategory()
+    {
+        var current = CategoryOfCurrentEffect();
+        bool favorite = Enum.TryParse<LightEffect>(_activePattern, true, out var effect) && _roomEffectPicker!.IsFavorite(effect);
+        return _roomEffectPicker!.Favorites.Count > 0 && (current == null || favorite) ? 0 : current ?? _effectCategory;
     }
 
     private int? CategoryOfCurrentEffect()
@@ -1055,7 +1063,7 @@ public partial class RoomView
         _stage.Resize(cell * columns, animate);
 
         // Bigger tiles on a big window. Sized as if the panel were open, so opening it changes nothing.
-        double scale = Math.Clamp(Math.Min((height - 400) / 420, (full - 380) / 1100), 1, 1.35);
+        double scale = _roomEffectPicker!.FitScale(full - 370, height - 400, 1.3);
         if (Math.Abs(scale - _tileScale.ScaleX) > 0.01) _tileScale.ScaleX = _tileScale.ScaleY = scale;
     }
 

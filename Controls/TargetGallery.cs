@@ -11,8 +11,8 @@ using Material.Icons;
 namespace AmpUp.Controls;
 
 /// <summary>
-/// What the selected knob can control, as icon tiles under the device, like the effects on the Lights
-/// page. Shows the choices of a <see cref="GridPicker"/>, which keeps holding the selection. A choice
+/// What the selected knob can control, as small knobs under the device, like the effects on the Lights
+/// page. Their rings show how loud each choice is right now. Shows the choices of a <see cref="GridPicker"/>, which keeps holding the selection. A choice
 /// with a list of its own (a speaker, a smart light…) opens that list in the same place.
 /// </summary>
 public sealed class TargetGallery : System.Windows.Controls.Border
@@ -34,8 +34,20 @@ public sealed class TargetGallery : System.Windows.Controls.Border
     private int _columns = 4;
     private GridPicker.Choice? _first;
 
+    // The small knobs on screen, to keep their levels up to date
+    private readonly List<(GridPicker.Choice Choice, MiniKnob Knob, TextBlock Note)> _knobs = new();
+    private readonly System.Windows.Threading.DispatcherTimer _levels = new() { Interval = TimeSpan.FromSeconds(1) };
+    private Func<GridPicker.Choice, double?>? _levelOf;
+    private bool _half;
+
     public TargetGallery()
     {
+        _levels.Tick += (_, _) => ShowLevels();
+        IsVisibleChanged += (_, _) =>
+        {
+            if (IsVisible) _levels.Start();
+            else _levels.Stop();
+        };
         CornerRadius = new CornerRadius(16);
         BorderThickness = new Thickness(1);
         SetResourceReference(BackgroundProperty, "CardBgBrush");
@@ -103,9 +115,13 @@ public sealed class TargetGallery : System.Windows.Controls.Border
     }
 
     /// <summary>Show the choices of a knob. The same knob again only updates what changed.</summary>
-    public void Show(GridPicker picker, string name)
+    /// <param name="half">Draw them with the Turn Up's half ring instead of the N3's.</param>
+    /// <param name="levelOf">How loud or bright a choice is now, 0 to 1; null = it has no level.</param>
+    public void Show(GridPicker picker, string name, bool half, Func<GridPicker.Choice, double?> levelOf)
     {
         _name = name;
+        _half = half;
+        _levelOf = levelOf;
         if (picker != _picker)
         {
             _picker = picker;
@@ -146,8 +162,12 @@ public sealed class TargetGallery : System.Windows.Controls.Border
         _first = list.FirstOrDefault();
 
         string title = own != null ? own.Title() : parent != null ? $"{parent.Title}: choose {(choices.Any(c => c.IsCheckbox) ? "one or more" : "one")}" : $"What should {_name} control?";
-        string now = string.Join("\n", list.Select(c => $"{c.Title}|{c.Description}|{c.Color}|{c.Selected}").Append($"{title}|{_category}|{query}|{_columns}|{string.Join(",", categories)}|{own?.HeaderState()}"));
-        if (!force && now == _shown) return;
+        string now = string.Join("\n", list.Select(c => $"{c.Title}|{c.Description}|{c.Color}|{c.Selected}").Append($"{title}|{_category}|{query}|{_columns}|{_half}|{string.Join(",", categories)}|{own?.HeaderState()}"));
+        if (!force && now == _shown)
+        {
+            ShowLevels();
+            return;
+        }
         _shown = now;
 
         _title.Text = title;
@@ -160,6 +180,7 @@ public sealed class TargetGallery : System.Windows.Controls.Border
             _tabs.Children.Add(BuildChip("Done", true, () => OpenList(null), "Back to all choices"));
         _placeholder.Text = own != null ? "Search or type an app name" : "Search apps, devices\u2026";
 
+        _knobs.Clear();
         _results.Children.Clear();
         if (own != null && query.Length == 0 && own.Header() is { } header) _results.Children.Add(header);
         if (list.Count == 0)
@@ -175,8 +196,85 @@ public sealed class TargetGallery : System.Windows.Controls.Border
                 var label = UiKit.SectionHeader(section.Key);
                 label.Margin = new Thickness(4, _results.Children.Count == 0 ? 0 : 10, 0, 5);
                 _results.Children.Add(label);
-                AddTiles(section.ToList(), searching: false);
+                if (_open != null)
+                {
+                    AddTiles(section.ToList(), searching: false);
+                    continue;
+                }
+                var knobs = new FlowColumns { MinColumnWidth = 124, MaxColumnWidth = 165, Gap = 4 };
+                foreach (var choice in section) knobs.Children.Add(BuildKnob(choice));
+                _results.Children.Add(knobs);
             }
+    }
+
+    private FrameworkElement BuildKnob(GridPicker.Choice c)
+    {
+        var icon = GridPicker.BuildIcon(c.Kind, c.Glyph, c.Image, c.Color, 38);
+        icon.HorizontalAlignment = HorizontalAlignment.Center;
+        icon.VerticalAlignment = VerticalAlignment.Center;
+        var knob = new MiniKnob(icon, c.Color, _half) { HorizontalAlignment = HorizontalAlignment.Center };
+        var name = new TextBlock { Text = c.Title, FontSize = 12, FontWeight = c.Selected ? FontWeights.SemiBold : FontWeights.Normal, TextTrimming = TextTrimming.CharacterEllipsis, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 3, 0, 0) };
+        name.SetResourceReference(TextBlock.ForegroundProperty, "TextPrimaryBrush");
+        var note = UiKit.MutedText("", 11);
+        note.TextTrimming = TextTrimming.CharacterEllipsis;
+        note.HorizontalAlignment = HorizontalAlignment.Center;
+        var stack = new StackPanel();
+        stack.Children.Add(knob);
+        stack.Children.Add(name);
+        stack.Children.Add(note);
+        var content = new Grid();
+        content.Children.Add(stack);
+        if (c.Opens != null)
+        {
+            var more = UiKit.Icon(MaterialIconKind.ChevronRight, 15);
+            more.HorizontalAlignment = HorizontalAlignment.Right;
+            more.VerticalAlignment = VerticalAlignment.Top;
+            content.Children.Add(more);
+        }
+        var tile = new System.Windows.Controls.Border
+        {
+            Padding = new Thickness(6, 6, 6, 7), CornerRadius = new CornerRadius(12), BorderThickness = new Thickness(1.5), Cursor = Cursors.Hand, Child = content,
+            ToolTip = string.IsNullOrWhiteSpace(c.Description) ? c.Title : $"{c.Title}: {c.Description}",
+        };
+        ToolTipService.SetInitialShowDelay(tile, 700);
+        void Paint(bool hover)
+        {
+            if (c.Selected) tile.Background = new SolidColorBrush(ThemeManager.WithAlpha(ThemeManager.Accent, 0x2E));
+            else if (hover) tile.SetResourceReference(BackgroundProperty, "InputBgBrush");
+            else tile.Background = Brushes.Transparent;
+            if (c.Selected) tile.SetResourceReference(BorderBrushProperty, "AccentBrush");
+            else if (hover) tile.SetResourceReference(BorderBrushProperty, "InputBorderBrush");
+            else tile.BorderBrush = Brushes.Transparent;
+        }
+        Paint(false);
+        tile.MouseEnter += (_, _) => Paint(true);
+        tile.MouseLeave += (_, _) => Paint(false);
+        tile.MouseLeftButtonUp += (_, e) =>
+        {
+            e.Handled = true;
+            Pick(c);
+        };
+        _knobs.Add((c, knob, note));
+        ShowLevel(_knobs[^1]);
+        return tile;
+    }
+
+    private void ShowLevels()
+    {
+        if (Window.GetWindow(this) is not { WindowState: not WindowState.Minimized }) return;
+        foreach (var knob in _knobs) ShowLevel(knob);
+    }
+
+    private void ShowLevel((GridPicker.Choice Choice, MiniKnob Knob, TextBlock Note) item)
+    {
+        item.Knob.Level = _levelOf?.Invoke(item.Choice);
+        var c = item.Choice;
+        // What's chosen inside a choice (a speaker, the apps of a group) says more than its level.
+        // Descriptions don't fit here; they're in the tooltip.
+        string note = c is { Selected: true, Opens: not null } ? c.Description ?? ""
+            : item.Knob.Level is { } level ? $"{level * 100:0}%"
+            : c is { Category: "Apps", Opens: null, Tag: not ("active_window" or "any") } ? "Not playing" : "";
+        if (item.Note.Text != note) item.Note.Text = note;
     }
 
     private void AddTiles(List<GridPicker.Choice> choices, bool searching)

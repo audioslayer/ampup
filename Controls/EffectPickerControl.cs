@@ -74,7 +74,7 @@ namespace AmpUp.Controls
 
         // ── Category visibility ──────────────────────────────────────────
         private readonly List<TextBlock> _categoryHeaders = new();
-        private readonly List<WrapPanel> _categoryPanels = new();
+        private readonly List<FlowColumns> _categoryPanels = new();
         private int _visibleCategory = -1;
 
         public int VisibleCategory => _visibleCategory;
@@ -108,7 +108,7 @@ namespace AmpUp.Controls
         // ── Favorites ────────────────────────────────────────────────────
         private readonly HashSet<LightEffect> _favorites = new();
         private TextBlock? _favoritesHeader;
-        private WrapPanel? _favoritesPanel;
+        private FlowColumns? _favoritesPanel;
         /// <summary>Placeholder message shown in the favorites panel when the list is empty.</summary>
         private TextBlock? _favoritesEmpty;
 
@@ -146,6 +146,7 @@ namespace AmpUp.Controls
 
         // ── Internals ────────────────────────────────────────────────────
         private readonly bool _showGlobal;
+        private readonly MiniLights.Scene _scene;
         private readonly bool _showFavorites;
         private readonly List<EffectTile> _tiles = new();
         /// <summary>Duplicate tiles created for the Favorites view (separate from _tiles).</summary>
@@ -154,12 +155,12 @@ namespace AmpUp.Controls
         private class EffectTile
         {
             public Border Container = null!;
-            public EffectPreviewControl Preview = null!;
+            public MiniLights Preview = null!;
             public TextBlock Label = null!;
             public Ellipse? FavoriteDot; // small gold dot shown only when favorited
             public LightEffect Effect;
             public bool IsHovered;
-            public Color TileColor; // unique color per effect
+            public bool OwnColors; // shown in the user's colors
         }
 
         // Per-effect colors — each tile gets its own personality
@@ -296,9 +297,11 @@ namespace AmpUp.Controls
         };
 
         // ── Constructor ──────────────────────────────────────────────────
-        public EffectPickerControl(bool showGlobal = false, bool showFavorites = true)
+        /// <param name="scene">What the effects are shown on.</param>
+        public EffectPickerControl(bool showGlobal = false, bool showFavorites = true, MiniLights.Scene scene = MiniLights.Scene.Knob)
         {
             _showGlobal = showGlobal;
+            _scene = scene;
             _showFavorites = showFavorites;
             Background = Brushes.Transparent;
             BorderThickness = new Thickness(0);
@@ -321,11 +324,8 @@ namespace AmpUp.Controls
                 _favoritesHeader.SetResourceReference(TextBlock.ForegroundProperty, "TextSecBrush");
                 mainPanel.Children.Add(_favoritesHeader);
 
-                _favoritesPanel = new WrapPanel
-                {
-                    Orientation = Orientation.Horizontal,
-                    Visibility = Visibility.Collapsed,
-                };
+                _favoritesPanel = MakePanel();
+                _favoritesPanel.Visibility = Visibility.Collapsed;
                 mainPanel.Children.Add(_favoritesPanel);
 
                 _favoritesEmpty = new TextBlock
@@ -496,7 +496,7 @@ namespace AmpUp.Controls
             parent.Children.Add(header);
             _categoryHeaders.Add(header);
 
-            var wrap = new WrapPanel { Orientation = Orientation.Horizontal };
+            var wrap = MakePanel();
             foreach (var (effect, icon, label, isEmoji) in items)
             {
                 var tile = BuildTile(effect, icon, label, isEmoji);
@@ -506,37 +506,55 @@ namespace AmpUp.Controls
             _categoryPanels.Add(wrap);
         }
 
+        private const double TileGap = 4, TileExtraHeight = 32, HeaderHeight = 27;
+        private double TileWidth => Math.Max(92, MiniLights.SizeOf(_scene).Width + 14);
+
+        private FlowColumns MakePanel() => new() { MinColumnWidth = TileWidth, MaxColumnWidth = TileWidth * 1.5, Gap = TileGap };
+
+        /// <summary>The largest scale (1 to <paramref name="max"/>) at which every effect fits without scrolling.
+        /// Pickers with Scenes are sized for those, the biggest group.</summary>
+        public double FitScale(double width, double height, double max)
+        {
+            var groups = _showGlobal ? _categoryPanels.TakeLast(1).ToList() : _categoryPanels;
+            for (double scale = max; scale > 1; scale -= 0.05)
+            {
+                int columns = Math.Max(1, (int)((width / scale + TileGap) / (TileWidth + TileGap)));
+                double need = groups.Sum(g => HeaderHeight + Math.Ceiling(g.Children.Count / (double)columns) * (MiniLights.SizeOf(_scene).Height + TileExtraHeight + TileGap));
+                if (need * scale <= height) return scale;
+            }
+            return 1;
+        }
+
+        /// <summary>Play the selected effect in the colors it really has; the others keep their own.</summary>
+        public void SetSelectedColors(Color c1, Color c2)
+        {
+            foreach (var tile in _tiles.Concat(_favoriteTiles))
+            {
+                bool own = IsSelected(tile);
+                if (own) tile.Preview.SetColors(c1, c2);
+                else if (tile.OwnColors) tile.Preview.ResetColors();
+                tile.OwnColors = own;
+            }
+        }
+
         // ── Tile builder ─────────────────────────────────────────────────
         private EffectTile BuildTile(LightEffect effect, string icon, string label, bool isEmoji, bool addStar = true, bool addToTiles = true)
         {
-            var tileColor = EffectColors.GetValueOrDefault(effect, ThemeManager.Accent);
-            var info = new EffectTile { Effect = effect, TileColor = tileColor };
-
-            // Animated preview replaces the old Unicode-glyph icon. Effect is rendered live
-            // via EffectPreviewControl — see Controls/EffectPreviewControl.*.cs
-            double previewW = 68;
-            double previewH = 30;
-            var preview = new EffectPreviewControl
-            {
-                Width = previewW,
-                Height = previewH,
-                EffectKind = effect,
-                TileColor = tileColor,
-                AccentColor = GetCompanionColor(effect, tileColor),
-                HorizontalAlignment = HorizontalAlignment.Center,
-                Margin = new Thickness(0, 2, 0, 0),
-            };
+            var info = new EffectTile { Effect = effect };
+            var preview = new MiniLights(_scene, effect) { HorizontalAlignment = HorizontalAlignment.Center };
             info.Preview = preview;
 
             var labelBlock = new TextBlock
             {
                 Text = label,
-                FontSize = 10,
+                FontSize = 11.5,
+                TextTrimming = TextTrimming.CharacterEllipsis,
                 HorizontalAlignment = HorizontalAlignment.Center,
                 TextAlignment = TextAlignment.Center,
                 Margin = new Thickness(0, 3, 0, 0),
             };
             info.Label = labelBlock;
+            labelBlock.Margin = new Thickness(0, 2, 0, 0);
 
             var stack = new StackPanel
             {
@@ -570,18 +588,14 @@ namespace AmpUp.Controls
 
             var container = new Border
             {
-                Width = 82,
-                BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(10),
-                Padding = new Thickness(4, 5, 4, 5),
-                Margin = new Thickness(2),
+                BorderThickness = new Thickness(1.5),
+                CornerRadius = new CornerRadius(12),
+                Padding = new Thickness(2, 5, 2, 5),
                 Cursor = Cursors.Hand,
                 Child = content,
                 SnapsToDevicePixels = true,
                 ToolTip = _showFavorites ? "Right-click to add to or remove from favorites" : null,
             };
-            container.SetResourceReference(Border.BackgroundProperty, "InputBgBrush");
-            container.SetResourceReference(Border.BorderBrushProperty, "CardBorderBrush");
             info.Container = container;
 
             if (addToTiles)
@@ -685,34 +699,24 @@ namespace AmpUp.Controls
             }
         }
 
-        private void ApplyNormalVisual(EffectTile info)
+        private static void ApplyNormalVisual(EffectTile info)
         {
-            info.Container.SetResourceReference(Border.BackgroundProperty, "InputBgBrush");
-            info.Container.SetResourceReference(Border.BorderBrushProperty, "CardBorderBrush");
-            info.Preview.Opacity = 0.8;
+            info.Container.Background = info.Container.BorderBrush = Brushes.Transparent; // still catches the mouse
             info.Label.SetResourceReference(TextBlock.ForegroundProperty, "TextSecBrush");
         }
 
-        private void ApplyHoverVisual(EffectTile info)
+        private static void ApplyHoverVisual(EffectTile info)
         {
-            var c = info.TileColor;
-            info.Container.Background = new SolidColorBrush(
-                Color.FromArgb(0x14, c.R, c.G, c.B));
-            info.Container.BorderBrush = new SolidColorBrush(
-                Color.FromArgb(0x99, c.R, c.G, c.B));
-            info.Preview.Opacity = 1.0;
+            info.Container.SetResourceReference(Border.BackgroundProperty, "InputBgBrush");
+            info.Container.SetResourceReference(Border.BorderBrushProperty, "InputBorderBrush");
             info.Label.SetResourceReference(TextBlock.ForegroundProperty, "TextPrimaryBrush");
         }
 
-        private void ApplySelectedVisual(EffectTile info)
+        private static void ApplySelectedVisual(EffectTile info)
         {
-            var c = info.TileColor;
-            info.Container.Background = new SolidColorBrush(
-                Color.FromArgb(0x2E, c.R, c.G, c.B));
-            info.Container.BorderBrush = new SolidColorBrush(
-                Color.FromArgb(0xCC, c.R, c.G, c.B));
-            info.Preview.Opacity = 1.0;
-            info.Label.Foreground = new SolidColorBrush(c);
+            info.Container.Background = new SolidColorBrush(ThemeManager.WithAlpha(ThemeManager.Accent, 0x2E));
+            info.Container.SetResourceReference(Border.BorderBrushProperty, "AccentBrush");
+            info.Label.SetResourceReference(TextBlock.ForegroundProperty, "TextPrimaryBrush");
         }
 
         // Companion (secondary) color used for effects that blend between two colors.

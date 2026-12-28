@@ -170,14 +170,13 @@ public partial class LightsView
     /// <summary>Settings for the effect that runs across all knobs.</summary>
     private void BuildGlobalSettings()
     {
-        _globalEffectPicker = new EffectPickerControl(showGlobal: true, showFavorites: false);
+        _globalEffectPicker = new EffectPickerControl(showGlobal: true, showFavorites: false, MiniLights.Scene.TurnUp);
         _globalEffectPicker.SelectionChanged += (_, _) =>
         {
             if (_loading) return;
             ApplyGlobalEffectPresetColors(_globalEffectPicker.SelectedEffect);
             UpdateGlobalEffectVisibility(_globalEffectPicker.SelectedEffect);
-            if (_globalEffectPicker.SelectedEffect is LightEffect.AudioReactive or LightEffect.AudioPositionBlend) _stage.Select(-1);
-            RefreshStage();
+            _stage.Select(-1);
             QueueSave();
         };
 
@@ -224,7 +223,7 @@ public partial class LightsView
         };
         _globalSettings.Children.Add(MakeSliderCard(("Speed", _globalSpeedSlider)));
 
-        _globalIdleEffectPicker = new EffectPickerControl(showGlobal: true, showFavorites: false);
+        _globalIdleEffectPicker = new EffectPickerControl(showGlobal: true, showFavorites: false, MiniLights.Scene.TurnUp);
         _globalIdleEffectPicker.SelectionChanged += (_, _) =>
         {
             if (_loading || _config == null) return;
@@ -318,7 +317,7 @@ public partial class LightsView
         _stage.Resize(Width(full - _stage.PanelRoom), animate);
 
         // Bigger tiles on a big window. Sized as if the panel were open, so opening it changes nothing.
-        double scale = Math.Clamp(Math.Min((height - _stage.StageCard.Height - 70) / 330, (full - 380) / 1100), 1, 1.4);
+        double scale = (_globalEnabled ? _globalEffectPicker! : _effectPickers[0]).FitScale(full - 370, height - _stage.StageCard.Height - 76, 1.3);
         if (Math.Abs(scale - _tileScale.ScaleX) > 0.01) _tileScale.ScaleX = _tileScale.ScaleY = scale;
     }
 
@@ -336,12 +335,10 @@ public partial class LightsView
         _stage.Select(idx);
     }
 
-    /// <summary>Some effects do nothing until an app or device is chosen; show where.</summary>
+    /// <summary>Show the colors and speed of the effect that was just picked.</summary>
     private void OnKnobEffectPicked(int idx)
     {
-        var effect = _effectPickers[idx].SelectedEffect;
-        if (EffectsNeedingProgramName.Contains(effect) || EffectsNeedingDeviceSelect.Contains(effect) || effect == LightEffect.AudioReactive)
-            _stage.Select(idx);
+        if (_effectPickers[idx].SelectedEffect != LightEffect.Off) _stage.Select(idx);
         else RefreshStage();
     }
 
@@ -500,6 +497,8 @@ public partial class LightsView
             var effect = picker.SelectedEffect;
             var usual = EffectPickerControl.EffectColors.GetValueOrDefault(effect, ThemeManager.Accent);
             Color Visible(Color c) => Math.Max(c.R, Math.Max(c.G, c.B)) < 40 ? usual : c; // black would look broken
+            if (_globalEnabled) picker.SetSelectedColors(_globalColor1, _globalColor2);
+            else picker.SetSelectedColors(_colors1[i], _colors2[i]);
             _headerEffects[i].Text = picker.LabelOf(effect);
             _headerIcons[i].EffectKind = effect;
             _headerIcons[i].TileColor = Visible(_globalEnabled ? _globalColor1 : _colors1[i]);

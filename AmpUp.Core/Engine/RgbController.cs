@@ -163,8 +163,8 @@ public partial class RgbController : IDisposable
     private volatile byte[]? _screenSyncColors;
     private volatile bool[]? _screenSyncLedMask;
 
-    // Random number generator for stochastic effects
-    private static readonly Random _rng = new();
+    // Random number generator for stochastic effects. Shared by all controllers, which run on different threads.
+    private static readonly Random _rng = Random.Shared;
 
     // Palette system — resolved once per tick for global, or per-knob for individual effects
     private volatile List<ColorPalette>? _customPalettes;

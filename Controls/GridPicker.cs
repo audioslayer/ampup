@@ -321,7 +321,7 @@ public class GridPicker : System.Windows.Controls.Border
 
     /// <summary>One thing to pick. <see cref="Opens"/> = it has a list of its own, see <see cref="GetChoices(string)"/>.</summary>
     public sealed record Choice(string Title, string? Description, string? Keywords, string Category, MaterialIconKind? Kind, string? Glyph,
-        ImageSource? Image, Color Color, bool Selected, Action? Pick, string? Opens = null, bool IsCheckbox = false, bool StaysOpen = false);
+        ImageSource? Image, Color Color, bool Selected, Action? Pick, string? Opens = null, bool IsCheckbox = false, bool StaysOpen = false, string? Tag = null);
 
     /// <summary>A list behind a choice that its owner fills and saves, like the apps of a group.</summary>
     /// <param name="Now">What's chosen, shown on the choice while it's selected.</param>
@@ -367,7 +367,7 @@ public class GridPicker : System.Windows.Controls.Border
                 bool selected = i == _selectedIndex || member != null;
                 string? now = member?.Display ?? (selected && opens != null ? _customLists.TryGetValue(opens, out var own) ? own.Now() : _selectedSubItem?.Display ?? _labelOverride : null);
                 list.Add(new Choice(e.Display, now ?? e.Subtitle, e.Keywords, category, e.Kind, e.Icon, e.Image, e.IconColor ?? AccentColor,
-                    selected, opens == null ? () => WithItem(tag, CommitItem) : null, opens));
+                    selected, opens == null ? () => WithItem(tag, CommitItem) : null, opens, Tag: tag));
             }
             if (!_dynamicProviders.TryGetValue(category, out var provider)) continue;
             List<SubItem> playing;
@@ -376,7 +376,7 @@ public class GridPicker : System.Windows.Controls.Border
             {
                 if (_items.Any(x => string.Equals(x.Tag as string, s.Tag, StringComparison.OrdinalIgnoreCase))) continue;
                 list.Add(new Choice(s.Display, s.Subtitle, s.Tag, category, s.Kind, s.Icon, s.Image, s.IconColor ?? AccentColor,
-                    false, () => CommitDynamic(category, s)));
+                    false, () => CommitDynamic(category, s), Tag: s.Tag));
             }
         }
         return list;
@@ -485,9 +485,21 @@ public class GridPicker : System.Windows.Controls.Border
         => !string.IsNullOrEmpty(icon) && icon.Length > 2 && Enum.TryParse<MaterialIconKind>(icon, out var k) ? k : null;
 
     /// <summary>Tinted rounded tile holding an app image, a Material icon, or a legacy glyph.</summary>
-    internal static FrameworkElement BuildTile(MaterialIconKind? kind, string? glyph, ImageSource? image, Color color, double size)
+    internal static FrameworkElement BuildTile(MaterialIconKind? kind, string? glyph, ImageSource? image, Color color, double size) => new System.Windows.Controls.Border
     {
-        UIElement inner;
+        Width = size, Height = size,
+        CornerRadius = new CornerRadius(size * 0.28),
+        Background = new SolidColorBrush(ThemeManager.WithAlpha(color, 0x22)),
+        BorderBrush = new SolidColorBrush(ThemeManager.WithAlpha(color, 0x50)),
+        BorderThickness = new Thickness(1),
+        VerticalAlignment = VerticalAlignment.Center,
+        Child = BuildIcon(kind, glyph, image, color, size),
+    };
+
+    /// <summary>The picture of such a tile, sized for a tile of <paramref name="size"/>.</summary>
+    internal static FrameworkElement BuildIcon(MaterialIconKind? kind, string? glyph, ImageSource? image, Color color, double size)
+    {
+        FrameworkElement inner;
         double glyphSize = Math.Round(size * 0.55);
         if (image != null)
         {
@@ -506,16 +518,7 @@ public class GridPicker : System.Windows.Controls.Border
                     HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
                 };
         }
-        return new System.Windows.Controls.Border
-        {
-            Width = size, Height = size,
-            CornerRadius = new CornerRadius(size * 0.28),
-            Background = new SolidColorBrush(ThemeManager.WithAlpha(color, 0x22)),
-            BorderBrush = new SolidColorBrush(ThemeManager.WithAlpha(color, 0x50)),
-            BorderThickness = new Thickness(1),
-            VerticalAlignment = VerticalAlignment.Center,
-            Child = inner,
-        };
+        return inner;
     }
 
     // ── Flyout ────────────────────────────────────────────────────
