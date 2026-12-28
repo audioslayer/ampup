@@ -507,15 +507,16 @@ namespace AmpUp.Controls
         }
 
         private const double TileGap = 4, TileExtraHeight = 32, HeaderHeight = 27;
-        private double TileWidth => Math.Max(92, MiniLights.SizeOf(_scene).Width + 14);
+        private double TileWidth => MiniLights.SizeOf(_scene).Width + 12;
 
         private FlowColumns MakePanel() => new() { MinColumnWidth = TileWidth, MaxColumnWidth = TileWidth * 1.5, Gap = TileGap };
 
-        /// <summary>The largest scale (1 to <paramref name="max"/>) at which every effect fits without scrolling.
-        /// Pickers with Scenes are sized for those, the biggest group.</summary>
+        /// <summary>The largest scale (1 to <paramref name="max"/>) at which the effects fit without scrolling.
+        /// Pickers with Scenes are sized for the group that's showing, since those differ a lot.</summary>
         public double FitScale(double width, double height, double max)
         {
-            var groups = _showGlobal ? _categoryPanels.TakeLast(1).ToList() : _categoryPanels;
+            var groups = !_showGlobal || _visibleCategory < 0 ? _categoryPanels
+                : new List<FlowColumns> { _visibleCategory == FavoritesCategoryIndex ? _favoritesPanel! : _categoryPanels[_visibleCategory] };
             for (double scale = max; scale > 1; scale -= 0.05)
             {
                 int columns = Math.Max(1, (int)((width / scale + TileGap) / (TileWidth + TileGap)));

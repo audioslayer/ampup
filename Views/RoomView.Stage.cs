@@ -675,6 +675,7 @@ public partial class RoomView
             0 => EffectPickerControl.FavoritesCategoryIndex,
             _ => category - 1,
         });
+        LayoutStage(false); // fewer effects, bigger tiles
         _galleryTitle.Text = temperature ? "White light" : "Effect for the room";
         _galleryScroll.ScrollToTop();
 
@@ -1063,7 +1064,7 @@ public partial class RoomView
         _stage.Resize(cell * columns, animate);
 
         // Bigger tiles on a big window. Sized as if the panel were open, so opening it changes nothing.
-        double scale = _roomEffectPicker!.FitScale(full - 370, height - 400, 1.3);
+        double scale = _roomEffectPicker!.FitScale(full - 370, height - 400, 1.6);
         if (Math.Abs(scale - _tileScale.ScaleX) > 0.01) _tileScale.ScaleX = _tileScale.ScaleY = scale;
     }
 

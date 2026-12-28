@@ -317,7 +317,7 @@ public partial class LightsView
         _stage.Resize(Width(full - _stage.PanelRoom), animate);
 
         // Bigger tiles on a big window. Sized as if the panel were open, so opening it changes nothing.
-        double scale = (_globalEnabled ? _globalEffectPicker! : _effectPickers[0]).FitScale(full - 370, height - _stage.StageCard.Height - 76, 1.3);
+        double scale = (_globalEnabled ? _globalEffectPicker! : _effectPickers[0]).FitScale(full - 370, height - _stage.StageCard.Height - 76, _globalEnabled && _galleryTab is >= 0 and < PresetsTab ? 1.6 : 1.3);
         if (Math.Abs(scale - _tileScale.ScaleX) > 0.01) _tileScale.ScaleX = _tileScale.ScaleY = scale;
     }
 
@@ -440,6 +440,7 @@ public partial class LightsView
                 _galleryTab = tab;
                 _galleryScroll.ScrollToTop();
                 RefreshGallery();
+                LayoutStage(false); // fewer effects, bigger tiles
             });
             pill.Tag = tab;
             _galleryTabs.Children.Add(pill);

@@ -229,7 +229,7 @@ public sealed class MiniLights : FrameworkElement
         Color Led(int i)
         {
             var (r, g, b) = (frame[i * 3], frame[i * 3 + 1], frame[i * 3 + 2]);
-            double max = Math.Max(r, Math.Max(g, b)), lift = max < 1 ? 1 : Math.Pow(max / 255, -0.4);
+            double max = Math.Max(r, Math.Max(g, b)), lift = max < 1 ? 1 : Math.Pow(max / 255, -0.55);
             return Color.FromRgb((byte)Math.Min(255, r * lift), (byte)Math.Min(255, g * lift), (byte)Math.Min(255, b * lift));
         }
         // A light that's off looks like dark glass, not a hole
