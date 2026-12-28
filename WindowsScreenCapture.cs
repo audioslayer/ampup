@@ -20,6 +20,8 @@ public class WindowsScreenCapture : IScreenCapture
     public (byte R, byte G, byte B)[,]? CaptureZoneGrid(int monitorIndex, int cols, int rows, ContentBounds? crop)
         => _capture.CaptureZoneGrid(monitorIndex, cols, rows, crop);
 
+    public double LastWaitMs => _capture.LastWaitMs;
+
     public int MonitorCount => ScreenCapture.MonitorCount;
 
     public void Dispose()

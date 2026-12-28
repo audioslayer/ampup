@@ -47,10 +47,18 @@ public class ScreenCapture : IDisposable
         return t;
     }
 
-    // Pixels darker than this (R+G+B sum) are ignored to prevent dark UI from washing out colors.
-    // Set high enough to filter gray/near-black pixels that dilute saturated colors (e.g. red → pink).
     private const int HueBinCount = 12;
-    private const int DarkThreshold = 80; // ~27 per channel
+    private const int DarkThreshold = 80; // R+G+B; darker counts as black when looking for bars
+
+    // How much a pixel counts toward the color, by R+G+B. Dark pixels count little, so dark UI doesn't
+    // wash colors out (red → pink). Gradual: a hard limit made dark scenes jump between black and lit.
+    private static readonly double[] ColorWeight = BuildColorWeights();
+    private static double[] BuildColorWeights()
+    {
+        var w = new double[766];
+        for (int s = 0; s < w.Length; s++) w[s] = Math.Clamp((s - 40) / 80.0, 0.02, 1);
+        return w;
+    }
 
     // Black bar detection: a column/row is "black" if fewer than this % of pixels are non-dark
     private const float BlackBarContentThreshold = 0.02f; // 2% — a mostly-black column
@@ -315,6 +323,9 @@ public class ScreenCapture : IDisposable
             monitorIndex = 0;
         return screens[monitorIndex].Bounds;
     }
+
+    /// <summary>Time the last capture spent waiting for the graphics card.</summary>
+    public double LastWaitMs => _dxgi?.LastWaitMs ?? 0;
 
     public static int MonitorCount => System.Windows.Forms.Screen.AllScreens.Length;
 
@@ -636,11 +647,12 @@ public class ScreenCapture : IDisposable
                             y0a = yStart; y1a = yEnd; y0b = y1b = 0;
                         }
 
-                        // Colour (chroma) comes from non-dark pixels so dark UI doesn't grey it
+                        // Colour (chroma) comes mostly from non-dark pixels so dark UI doesn't grey it
                         // out; brightness comes from ALL pixels so a mostly-black edge with a few
                         // bright spots is dim instead of full brightness.
                         double rLin = 0, gLin = 0, bLin = 0, lumAll = 0;
-                        long count = 0, total = 0;
+                        double count = 0; // sum of color weights
+                        long total = 0;
                         Array.Clear(hueBins);
 
                         for (int pass = 0; pass < 2; pass++)
@@ -660,13 +672,11 @@ public class ScreenCapture : IDisposable
                                     lumAll += 0.2126 * lr + 0.7152 * lg + 0.0722 * lb;
                                     total++;
 
-                                    if (pr + pg + pb < DarkThreshold)
-                                        continue;
-
-                                    rLin += lr;
-                                    gLin += lg;
-                                    bLin += lb;
-                                    count++;
+                                    double weight = ColorWeight[pr + pg + pb];
+                                    rLin += lr * weight;
+                                    gLin += lg * weight;
+                                    bLin += lb * weight;
+                                    count += weight;
 
                                     // Hue histogram, weighted by chroma, for picking the dominant
                                     // colour (a red sign on blue sky shouldn't average to purple).
@@ -680,10 +690,11 @@ public class ScreenCapture : IDisposable
                                         else h6 = pr - pg + 4 * chroma;
                                         int bin = Math.Clamp(h6 * HueBinCount / (6 * chroma), 0, HueBinCount - 1);
                                         int o = bin * 4;
-                                        hueBins[o] += lr * chroma;
-                                        hueBins[o + 1] += lg * chroma;
-                                        hueBins[o + 2] += lb * chroma;
-                                        hueBins[o + 3] += chroma;
+                                        double cw = chroma * weight;
+                                        hueBins[o] += lr * cw;
+                                        hueBins[o + 1] += lg * cw;
+                                        hueBins[o + 2] += lb * cw;
+                                        hueBins[o + 3] += cw;
                                     }
                                 }
                             }

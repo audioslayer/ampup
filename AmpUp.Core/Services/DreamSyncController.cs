@@ -145,7 +145,15 @@ public class DreamSyncController : IDisposable
 
     // Cap UDP send rate at 30fps (hardware can't transition faster — sending more causes flicker)
     private const int MaxSendFps = 30;
+    private const double SendPeriodMs = 1000.0 / MaxSendFps;
     private readonly System.Diagnostics.Stopwatch _sendThrottle = System.Diagnostics.Stopwatch.StartNew();
+    private double _sendGapMs = SendPeriodMs; // since the previous send, for smoothing
+
+    // Bulbs without segments take plain color commands, which they handle slower
+    private const int SingleColorGapMs = 45;
+    // A change too small to send right away still goes out once the light has been quiet this long
+    private const int SettleMs = 250;
+    private readonly Dictionary<string, long> _lastSendTick = new();
 
     // Cached IP → device lookup for the send loop. Avoids a FirstOrDefault closure
     // allocation per mapping per frame. Rebuilt when the device list instance or
@@ -226,8 +234,7 @@ public class DreamSyncController : IDisposable
         _segmentBrightnessResetTick.Clear();
         _lastSegmentColors.Clear();
         _smoothState.Clear();
-        _adaptLum = -1f;
-        _dynFactor = 1f;
+        _lastSendTick.Clear();
     }
 
     public DreamSyncController(ScreenSyncConfig config, AmbienceConfig ambience, IScreenCapture capture)
@@ -331,6 +338,7 @@ public class DreamSyncController : IDisposable
         WaitHandle wake;
         try { wake = ct.WaitHandle; } catch (ObjectDisposedException) { return; }
 
+        using var pacer = new FramePacer(wake);
         while (!ct.IsCancellationRequested)
         {
             if (_resetSendStateRequested)
@@ -351,9 +359,9 @@ public class DreamSyncController : IDisposable
             lock (_lock) { cfg = _config; amb = _ambience; }
 
             int fps = cfg.TargetFps switch { 60 => 60, 15 => 15, _ => 30 };
-            int delayMs = 1000 / fps;
 
             var sw = System.Diagnostics.Stopwatch.StartNew();
+            double waitedMs = 0;
 
             try
             {
@@ -367,6 +375,7 @@ public class DreamSyncController : IDisposable
                 int gridRows = GridRows;
                 var grid = test != null ? FillGrid(test.Color, gridCols, gridRows)
                     : _capture.CaptureZoneGrid(ResolveMonitorIndex(cfg), gridCols, gridRows, contentCrop);
+                if (test == null) waitedMs = _capture.LastWaitMs;
 
                 // Flat zone array (for legacy path + UI preview)
                 (byte R, byte G, byte B)[]? zones = null;
@@ -435,41 +444,19 @@ public class DreamSyncController : IDisposable
                             }
                     }
 
-                    // Notify UI for live preview (fire and forget — UI marshal on receipt)
-                    // OnZoneColors also feeds Turn Up / Corsair, so it fires every frame.
-                    OnZoneColors?.Invoke(zones);
-                    if (grid != null)
-                    {
-                        long nowTick = Environment.TickCount64;
-                        if (nowTick - _lastGridPreviewTick >= PreviewIntervalMs)
-                        {
-                            _lastGridPreviewTick = nowTick;
-                            OnZoneGrid?.Invoke(grid, gridCols, gridRows);
-                        }
-                    }
-
-                    // Dynamic brightness: react to the game getting brighter/darker relative to
-                    // what it has been doing (explosions / flashes punch up, dark rooms drop).
-                    // Applied after the preview so the UI still shows the real screen colours.
-                    if (grid != null && test == null)
-                    {
-                        float dyn = UpdateDynamicBrightness(grid, gridCols, gridRows, delayMs);
-                        if (Math.Abs(dyn - 1f) > 0.01f)
-                        {
-                            for (int row = 0; row < gridRows; row++)
-                                for (int col = 0; col < gridCols; col++)
-                                    grid[row, col] = ScaleColor(grid[row, col], dyn);
-                            for (int i = 0; i < zones.Length; i++)
-                                zones[i] = ScaleColor(zones[i], dyn);
-                        }
-                    }
-
                     // Snapshot spatial mapper under lock
                     ScreenSpatialMapper? spatialMapper;
                     lock (_lock) { spatialMapper = _spatialMapper; }
 
                     // Push to each configured Govee device (capped at 30fps — hardware limit)
-                    bool sendThisFrame = _sendThrottle.ElapsedMilliseconds >= (1000 / MaxSendFps);
+                    // A few ms of slack, or at 60 fps every second frame just misses it and waits for the third
+                    double sinceSend = _sendThrottle.Elapsed.TotalMilliseconds;
+                    bool sendThisFrame = sinceSend >= SendPeriodMs - 6;
+                    if (sendThisFrame)
+                    {
+                        _sendGapMs = Math.Clamp(sinceSend, 1, 200);
+                        _sendThrottle.Restart();
+                    }
                     if (sendThisFrame && amb.GoveeEnabled && amb.GoveeDevices.Count > 0)
                     {
                         var devicesByIp = GetDevicesByIp(amb.GoveeDevices);
@@ -592,15 +579,16 @@ public class DreamSyncController : IDisposable
                                 }
 
                                 if (test?.Lights(mapping.DeviceIp) == false) Array.Clear(segColors);
-                                segColors = SmoothColors(mapping.DeviceIp, segColors);
+                                segColors = SmoothColors(mapping.DeviceIp, segColors, cfg.Sensitivity);
 
                                 int brightnessScale = AmbienceSync.FrameBrightness(dev, true);
                                 for (int s = 0; s < segColors.Length; s++)
                                     segColors[s] = ApplyBrightness(LightColorMatch.Apply(segColors[s], dev), brightnessScale);
 
                                 // Delta check across all segments
-                                if (SegmentColorsChanged(mapping.DeviceIp, segColors, test != null ? 0 : ChangeDeadband(cfg.Sensitivity)))
+                                if (SegmentColorsChanged(mapping.DeviceIp, segColors, test != null ? 0 : Deadband(mapping.DeviceIp, cfg.Sensitivity)))
                                 {
+                                    _lastSendTick[mapping.DeviceIp] = Environment.TickCount64;
                                     _lastSegmentColors[mapping.DeviceIp] = segColors;
                                     SendSegmentColors(mapping.DeviceIp, segColors);
                                 }
@@ -618,10 +606,12 @@ public class DreamSyncController : IDisposable
                                     ? AverageRegion(grid, gridCols, gridRows, EdgeRegion(mapping.Side, gridRows))
                                     : SampleColorForSide(effectiveZones, effectiveZones.Length, mapping.Side);
                                 if (test?.Lights(mapping.DeviceIp) == false) color = default;
-                                color = SmoothColors(mapping.DeviceIp, new[] { color })[0];
+                                color = SmoothColors(mapping.DeviceIp, new[] { color }, cfg.Sensitivity)[0];
                                 color = ApplyBrightness(LightColorMatch.Apply(color, dev), AmbienceSync.FrameBrightness(dev, false));
 
-                                int sensitivity = test != null ? 0 : ChangeDeadband(cfg.Sensitivity);
+                                if (Environment.TickCount64 - _lastSendTick.GetValueOrDefault(mapping.DeviceIp) < SingleColorGapMs)
+                                    continue; // the next frame brings the newest color
+                                int sensitivity = test != null ? 0 : Deadband(mapping.DeviceIp, cfg.Sensitivity);
                                 if (_lastSent.TryGetValue(mapping.DeviceIp, out var prev))
                                 {
                                     int dr = Math.Abs(color.R - prev.R);
@@ -632,13 +622,24 @@ public class DreamSyncController : IDisposable
                                 }
 
                                 _lastSent[mapping.DeviceIp] = color;
+                                _lastSendTick[mapping.DeviceIp] = Environment.TickCount64;
                                 SendColorFast(mapping.DeviceIp, color.R, color.G, color.B);
                             }
                         }
                     }
 
-                    if (sendThisFrame)
-                        _sendThrottle.Restart();
+                    // After the Govee lights: Corsair, Turn Up and the live preview listen here, and
+                    // the iCUE calls take a moment
+                    OnZoneColors?.Invoke(zones);
+                    if (grid != null)
+                    {
+                        long nowTick = Environment.TickCount64;
+                        if (nowTick - _lastGridPreviewTick >= PreviewIntervalMs)
+                        {
+                            _lastGridPreviewTick = nowTick;
+                            OnZoneGrid?.Invoke(grid, gridCols, gridRows);
+                        }
+                    }
                     Status = $"Syncing at {fps}fps (send ≤{MaxSendFps}fps)";
                 }
             }
@@ -648,12 +649,11 @@ public class DreamSyncController : IDisposable
             }
 
             // Sleep for the remainder of the frame interval
-            int elapsed = (int)sw.ElapsedMilliseconds;
             // Cap the loop's duty cycle at ~25% of one core: if a frame took longer than budgeted
             // (big monitors, GDI contention with a game), idle at least 3x the work time so the
-            // effective FPS drops instead of the game stuttering.
-            int remaining = Math.Max(delayMs - elapsed, elapsed * 3);
-            if (remaining > 1 && wake.WaitOne(remaining)) break;
+            // effective FPS drops instead of the game stuttering. Waiting for the GPU isn't work.
+            double busyMs = Math.Max(0, sw.Elapsed.TotalMilliseconds - waitedMs);
+            if (pacer.WaitForNext(1000.0 / fps, busyMs * 3)) break;
         }
 
         Status = "Stopped";
@@ -867,16 +867,17 @@ public class DreamSyncController : IDisposable
         }
 
         end = Math.Max(end, start + 1); // guard against 0-length
-        int r = 0, g = 0, b = 0, count = 0;
+        float r = 0, g = 0, b = 0;
+        int count = 0;
         for (int i = start; i < end && i < zones.Length; i++)
         {
-            r += zones[i].R;
-            g += zones[i].G;
-            b += zones[i].B;
+            r += Lin(zones[i].R);
+            g += Lin(zones[i].G);
+            b += Lin(zones[i].B);
             count++;
         }
         if (count == 0) return (0, 0, 0);
-        return ((byte)(r / count), (byte)(g / count), (byte)(b / count));
+        return (UnLin(r / count), UnLin(g / count), UnLin(b / count));
     }
 
     private static (byte R, byte G, byte B) ApplyBrightness((byte R, byte G, byte B) c, int scale)
@@ -1163,19 +1164,20 @@ public class DreamSyncController : IDisposable
             float rowStart = (float)seg / segmentCount * rows;
             float rowEnd = (float)(seg + 1) / segmentCount * rows;
 
-            int r = 0, g = 0, b = 0, count = 0;
+            float r = 0, g = 0, b = 0;
+            int count = 0;
             for (int row = (int)rowStart; row < (int)Math.Ceiling(rowEnd) && row < rows; row++)
             {
                 for (int col = colStart; col < colEnd; col++)
                 {
-                    r += grid[row, col].R;
-                    g += grid[row, col].G;
-                    b += grid[row, col].B;
+                    r += Lin(grid[row, col].R);
+                    g += Lin(grid[row, col].G);
+                    b += Lin(grid[row, col].B);
                     count++;
                 }
             }
             if (count > 0)
-                result[seg] = ((byte)(r / count), (byte)(g / count), (byte)(b / count));
+                result[seg] = (UnLin(r / count), UnLin(g / count), UnLin(b / count));
         }
         return result;
     }
@@ -1214,16 +1216,17 @@ public class DreamSyncController : IDisposable
             float start = zoneStart + (float)seg / segmentCount * sideZoneCount;
             float end = zoneStart + (float)(seg + 1) / segmentCount * sideZoneCount;
 
-            int r = 0, g = 0, b = 0, count = 0;
+            float r = 0, g = 0, b = 0;
+            int count = 0;
             for (int z = (int)start; z < (int)Math.Ceiling(end) && z < zoneEnd; z++)
             {
-                r += zones[z].R;
-                g += zones[z].G;
-                b += zones[z].B;
+                r += Lin(zones[z].R);
+                g += Lin(zones[z].G);
+                b += Lin(zones[z].B);
                 count++;
             }
             if (count > 0)
-                result[seg] = ((byte)(r / count), (byte)(g / count), (byte)(b / count));
+                result[seg] = (UnLin(r / count), UnLin(g / count), UnLin(b / count));
         }
         return result;
     }
@@ -1234,54 +1237,26 @@ public class DreamSyncController : IDisposable
     private static int ChangeDeadband(int sensitivity)
         => Math.Clamp((20 - Math.Clamp(sensitivity, 1, 20)) / 5, 0, 4);
 
-    // Slow-moving "what the scene has been like" luminance, for dynamic brightness.
-    private float _adaptLum = -1f;
-    private float _dynFactor = 1f;
+    /// <summary>The change needed now: none once the light has been quiet, so it ends on the exact color.</summary>
+    private int Deadband(string ip, int sensitivity)
+        => Environment.TickCount64 - _lastSendTick.GetValueOrDefault(ip) >= SettleMs ? 0 : ChangeDeadband(sensitivity);
 
-    /// <summary>
-    /// Returns a brightness multiplier from how the current edge luminance compares with the
-    /// last ~4 s. Brighter than recent → up to 1.25x; darker → down to 0.65x. Steady scenes
-    /// settle back to 1x as the adaptation catches up.
-    /// </summary>
-    private float UpdateDynamicBrightness((byte R, byte G, byte B)[,] grid, int cols, int rows, int frameMs)
-    {
-        double sum = 0;
-        for (int row = 0; row < rows; row++)
-            for (int col = 0; col < cols; col++)
-            {
-                var c = grid[row, col];
-                double r = c.R / 255.0, g = c.G / 255.0, b = c.B / 255.0;
-                sum += 0.2126 * r * r + 0.7152 * g * g + 0.0722 * b * b; // linear-ish luminance
-            }
-        float lum = (float)(sum / (rows * cols));
-
-        if (_adaptLum < 0) { _adaptLum = lum; return 1f; }
-        // ~2 s time constant regardless of FPS.
-        float k = 1f - MathF.Exp(-frameMs / 4000f); // ~4 s adaptation
-        _adaptLum += (lum - _adaptLum) * k;
-
-        const float floor = 0.02f; // don't amplify near-black noise
-        float ratio = (lum + floor) / (_adaptLum + floor);
-        float target = Math.Clamp(MathF.Pow(ratio, 0.35f), 0.65f, 1.25f);
-        // Ease the multiplier itself (~300 ms) so it never jumps frame to frame.
-        float e = 1f - MathF.Exp(-frameMs / 300f);
-        _dynFactor += (target - _dynFactor) * e;
-        return _dynFactor;
-    }
-
-    private static (byte R, byte G, byte B) ScaleColor((byte R, byte G, byte B) c, float f) => LightColorMatch.Scale(c, f);
+    /// <summary>How long small changes take to ease in: 1 → 250 ms, 5 → 127 ms, 14 → 28 ms, 20 → 10 ms.</summary>
+    private static float SmoothingMs(int sensitivity)
+        => 250f * MathF.Pow(0.04f, (Math.Clamp(sensitivity, 1, 20) - 1) / 19f);
 
     // Per-device smoothed colour state (linear light, 0-1). Only touched from the capture thread.
     private readonly Dictionary<string, float[]> _smoothState = new();
 
     /// <summary>
-    /// Adaptive temporal smoothing, applied per send (~30/s). Small frame-to-frame changes
+    /// Adaptive temporal smoothing, applied per send. Small frame-to-frame changes
     /// (noise, film grain, slow camera pans) ease in so the room doesn't shimmer; big changes
     /// (scene cuts, explosions, menus) pass almost instantly so the lights still feel live.
     /// Done in linear light so fades don't dip through muddy midtones.
     /// </summary>
-    private (byte R, byte G, byte B)[] SmoothColors(string ip, (byte R, byte G, byte B)[] colors)
+    private (byte R, byte G, byte B)[] SmoothColors(string ip, (byte R, byte G, byte B)[] colors, int sensitivity)
     {
+        float ease = 1f - MathF.Exp(-(float)_sendGapMs / SmoothingMs(sensitivity));
         int n = colors.Length * 3;
         if (!_smoothState.TryGetValue(ip, out var st) || st.Length != n)
         {
@@ -1302,7 +1277,7 @@ public class DreamSyncController : IDisposable
             // Difference in perceptual (sRGB-ish) space drives how fast we follow.
             float d = MathF.Max(MathF.Abs(MathF.Sqrt(tr) - MathF.Sqrt(sr)),
                       MathF.Max(MathF.Abs(MathF.Sqrt(tg) - MathF.Sqrt(sg)), MathF.Abs(MathF.Sqrt(tb) - MathF.Sqrt(sb))));
-            float alpha = Math.Clamp(0.30f + d * 2.5f, 0.30f, 1f); // d≥0.28 (~70/255) → instant
+            float alpha = Math.Clamp(ease + d * 2.5f, ease, 1f); // d≥0.28 (~70/255) → instant
             sr += (tr - sr) * alpha; sg += (tg - sg) * alpha; sb += (tb - sb) * alpha;
             st[i * 3] = sr; st[i * 3 + 1] = sg; st[i * 3 + 2] = sb;
             result[i] = (FromLin(sr), FromLin(sg), FromLin(sb));

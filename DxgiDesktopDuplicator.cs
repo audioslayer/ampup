@@ -105,6 +105,9 @@ internal sealed class DxgiDesktopDuplicator : IDisposable
                         var fl = new[] { FeatureLevel.Level_11_1, FeatureLevel.Level_11_0, FeatureLevel.Level_10_1, FeatureLevel.Level_10_0 };
                         D3D11.D3D11CreateDevice(adapter, DriverType.Unknown, DeviceCreationFlags.BgraSupport,
                             fl, out _device, out _context).CheckError();
+                        // A game fills the graphics card's queue; our tiny copy shouldn't wait behind it
+                        try { using var gpu = _device!.QueryInterface<IDXGIDevice>(); gpu.SetGPUThreadPriority(7); }
+                        catch { }
 
                         // On an HDR desktop plain DuplicateOutput hands out 8-bit surfaces where everything
                         // above 80 nits is cut off: grey turns white and orange turns yellow. Ask for the
@@ -238,10 +241,13 @@ internal sealed class DxgiDesktopDuplicator : IDisposable
     /// Lost = duplication invalidated (mode change, fullscreen switch, secure desktop);
     /// caller should dispose and recreate.
     /// </summary>
+    public double LastWaitMs { get; private set; }
+
     public string LastLostReason { get; private set; } = "";
 
     public CaptureResult TryCapture(Bitmap target)
     {
+        LastWaitMs = 0;
         if (_duplication == null || _context == null) return CaptureResult.Lost;
 
         var hr = _duplication.AcquireNextFrame(0, out OutduplFrameInfo info, out IDXGIResource? resource);
@@ -310,7 +316,10 @@ internal sealed class DxgiDesktopDuplicator : IDisposable
         _context.GenerateMips(_mipSrv!);
         _context.CopySubresourceRegion(_staging!, 0, 0, 0, 0, _mipTexture!, MipLevel, null);
 
+        _context.Flush();
+        long waitStart = System.Diagnostics.Stopwatch.GetTimestamp();
         var mapped = _context.Map(_staging!, 0, MapMode.Read, Vortice.Direct3D11.MapFlags.None);
+        LastWaitMs = System.Diagnostics.Stopwatch.GetElapsedTime(waitStart).TotalMilliseconds;
         try
         {
             var bd = target.LockBits(new Rectangle(0, 0, Width, Height),
@@ -351,13 +360,12 @@ internal sealed class DxgiDesktopDuplicator : IDisposable
 
     /// <summary>
     /// FP16 scRGB (linear, Rec.709 primaries, 1.0 = 80 nits) -> SDR sRGB BGRA8.
-    /// Scales so the user's SDR white maps to 1.0, applies a soft-knee Reinhard on luminance
-    /// above 0.8 so HDR highlights roll off instead of hard-clipping, then LUT linear->sRGB.
+    /// Scales so the user's SDR white maps to 1.0. Everything up to there stays exact; brighter HDR
+    /// colors are dimmed as a whole until they fit, because cutting off single channels changes the
+    /// hue (HDR fire turned from orange to yellow).
     /// </summary>
     private unsafe void ToneMapRows(byte* src, long srcPitch, byte* dst, int dstStride)
     {
-        const float Knee = 0.8f;
-        const float Span = 1f - Knee;
         var lut = _linToSrgb!;
         float scale = _hdrScale;
         int w = Width, h = Height;
@@ -374,15 +382,9 @@ internal sealed class DxgiDesktopDuplicator : IDisposable
                 if (!(r > 0f)) r = 0f;
                 if (!(g > 0f)) g = 0f;
                 if (!(b > 0f)) b = 0f;
+                if (float.IsInfinity(r) || float.IsInfinity(g) || float.IsInfinity(b)) r = g = b = 1f;
 
-                float lum = 0.2126f * r + 0.7152f * g + 0.0722f * b;
-                if (lum > Knee)
-                {
-                    float t = (lum - Knee) / Span;
-                    float mapped = Knee + Span * (t / (1f + t));
-                    float k = mapped / lum;
-                    r *= k; g *= k; b *= k;
-                }
+                FitHighlight(ref r, ref g, ref b);
 
                 d[0] = lut[ToLutIndex(b)];
                 d[1] = lut[ToLutIndex(g)];
@@ -390,6 +392,14 @@ internal sealed class DxgiDesktopDuplicator : IDisposable
                 d[3] = 255;
             }
         }
+    }
+
+    /// <summary>Dims a color brighter than SDR white until its strongest channel fits.</summary>
+    internal static void FitHighlight(ref float r, ref float g, ref float b)
+    {
+        float max = MathF.Max(r, MathF.Max(g, b));
+        if (max <= 1f) return;
+        r /= max; g /= max; b /= max;
     }
 
     private static int ToLutIndex(float v)

@@ -931,6 +931,7 @@ using (var obsRgb = new RgbController())
     var screen = new FakeScreen { Color = (0, 0, 200) };
     using var controller = new DreamSyncController(sync, ambience, screen);
     (int R, int G, int B)? last = null;
+    int frames = 0;
     var zones = new System.Collections.Concurrent.ConcurrentQueue<(byte R, byte G, byte B)>();
     controller.OnZoneColors += z => zones.Enqueue(z[0]);
     void Listen(int ms)
@@ -943,6 +944,7 @@ using (var obsRgb = new RgbController())
             var json = Newtonsoft.Json.Linq.JObject.Parse(System.Text.Encoding.UTF8.GetString(lamp.Receive(ref from)));
             if ((string?)json["msg"]!["cmd"] != "razer") continue;
             var packet = Convert.FromBase64String((string)json["msg"]!["data"]!["pt"]!);
+            if (packet[3] == 0xB0) frames++;
             if (packet[3] == 0xB0) last = (packet[6], packet[7], packet[8]);
         }
     }
@@ -967,7 +969,69 @@ using (var obsRgb = new RgbController())
     Listen(400);
     var mixed = zones.Last();
     Check(mixed.B is > 135 and < 148, $"Half bright, half dark averages as light does ({mixed})");
+    screen.HalfDark = false;
+
+    // Response: the chosen frame rate is the real one, and Sensitivity decides how fast small changes arrive
+    double Rate()
+    {
+        screen.Flicker = true;
+        Listen(300);
+        int before = frames;
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        Listen(1500);
+        double rate = (frames - before) / watch.Elapsed.TotalSeconds;
+        screen.Flicker = false;
+        return rate;
+    }
+    double at30 = Rate();
+    Check(at30 is > 26 and < 33, $"30 fps really sends about 30 times a second ({at30:F1})");
+    sync.TargetFps = 60;
+    double at60 = Rate();
+    Check(at60 is > 26 and < 33, $"60 fps isn't slower than 30, and stays within what the lights take ({at60:F1})");
+    double Arrives(int sensitivity)
+    {
+        sync.Sensitivity = sensitivity;
+        screen.Color = (0, 0, 100);
+        Listen(1400);
+        screen.Color = (0, 0, 118);
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        int target = LightColorMatch.Apply((0, 0, 118), dev).B;
+        while (watch.ElapsedMilliseconds < 1500 && Math.Abs((last?.B ?? 0) - target) > 1) Listen(5);
+        return watch.Elapsed.TotalMilliseconds;
+    }
+    double quick = Arrives(20), calm = Arrives(3);
+    Check(quick < 200, $"High sensitivity follows a small change quickly ({quick:F0} ms)");
+    Check(calm > quick + 100 && calm < 1500, $"Low sensitivity eases into it, and still ends on the exact color ({calm:F0} ms)");
     controller.Stop();
+}
+{
+    // What the capture makes of a picture
+    var captureApp = typeof(AmpUp.WindowsScreenCapture).Assembly;
+    var sample = captureApp.GetType("AmpUp.ScreenCapture")!.GetMethod("SampleZoneGrid", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!;
+    (byte R, byte G, byte B) See(Func<int, int, System.Drawing.Color> pixel)
+    {
+        using var bmp = new System.Drawing.Bitmap(80, 60, System.Drawing.Imaging.PixelFormat.Format32bppRgb);
+        for (int y = 0; y < 60; y++) for (int x = 0; x < 80; x++) bmp.SetPixel(x, y, pixel(x, y));
+        return (((byte R, byte G, byte B)[,])sample.Invoke(null, new object[] { bmp, 4, 3, new System.Drawing.Rectangle(0, 0, 80, 60) })!)[0, 0];
+    }
+    bool steady = true;
+    int previous = 0;
+    for (int v = 0; v <= 60; v++)
+    {
+        int seen = See((_, _) => System.Drawing.Color.FromArgb(v, v, v)).R;
+        steady &= Math.Abs(seen - v) <= 1 && seen - previous <= 2;
+        previous = seen;
+    }
+    Check(steady, "Dark scenes fade in step by step instead of jumping from black");
+    var sign = See((x, _) => x % 4 < 2 ? System.Drawing.Color.FromArgb(220, 20, 20) : System.Drawing.Color.FromArgb(18, 18, 18));
+    Check(sign.R > 120 && sign.G < sign.R / 4 && sign.B < sign.R / 4, $"Dark pixels don't wash a color out ({sign})");
+    var fit = captureApp.GetType("AmpUp.DxgiDesktopDuplicator")!.GetMethod("FitHighlight", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!;
+    var fire = new object[] { 4f, 1.6f, 0.2f };
+    fit.Invoke(null, fire);
+    Check((float)fire[0] == 1f && Math.Abs((float)fire[1] - 0.4f) < 0.001f && Math.Abs((float)fire[2] - 0.05f) < 0.001f, "Bright HDR orange stays orange");
+    var paper = new object[] { 1f, 0.5f, 0f };
+    fit.Invoke(null, paper);
+    Check((float)paper[0] == 1f && (float)paper[1] == 0.5f, "Colors up to normal white stay exact");
 }
 Console.WriteLine($"{passed} regression checks passed.");
 
@@ -975,15 +1039,18 @@ sealed class FakeScreen : AmpUp.Core.Interfaces.IScreenCapture
 {
     public (byte R, byte G, byte B) Color;
     public bool HalfDark;
+    public bool Flicker;
+    private int _frame;
     public int MonitorCount => 1;
     public (byte R, byte G, byte B)[]? CaptureZones(int monitorIndex, int zoneCount) => Enumerable.Repeat(Color, zoneCount).ToArray();
     public (byte R, byte G, byte B)[]? CaptureZones(int monitorIndex, int zoneCount, bool cropBlackBars) => CaptureZones(monitorIndex, zoneCount);
     public (byte R, byte G, byte B)[,]? CaptureZoneGrid(int monitorIndex, int cols, int rows, ContentBounds? crop)
     {
         var grid = new (byte R, byte G, byte B)[rows, cols];
+        var color = Flicker ? ((byte)0, (byte)0, (byte)(60 + _frame++ % 3 * 60)) : Color;
         for (int row = 0; row < rows; row++)
             for (int col = 0; col < cols; col++)
-                grid[row, col] = HalfDark && row >= rows / 2 ? default : Color;
+                grid[row, col] = HalfDark && row >= rows / 2 ? default : color;
         return grid;
     }
     public void Dispose() { }

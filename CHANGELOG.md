@@ -11,7 +11,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ### Added
 - **Match colors** (Room > Screen Sync): match each Govee light and Corsair iCUE to your screen by eye. The dialog shows white, orange and a dark color, only the light you're matching is lit, and simple sliders (cooler to warmer, redder to yellower, darker to brighter) bring it closer. A last step shows colors on all lights together, with the saturation next to them.
 
+### Changed
+- **Screen Sync and Game Mode react much faster.** The lights now really get 30 updates per second (it was about 21, and choosing 60 fps made it slower instead of faster), and small changes no longer trail behind.
+- Screen Sync: **Sensitivity** now sets how fast the lights follow small changes. Lower is calmer, higher is quicker.
+- Screen Sync: the lights follow the real brightness of the screen. They no longer get extra bright or extra dark for a few seconds after a scene change.
+
 ### Fixed
+- Screen Sync on HDR monitors: very bright colors keep their hue, so fire and explosions stay orange instead of turning yellow.
+- Screen Sync: dark scenes fade smoothly instead of jumping between off and lit, and lights that follow half or all of the screen mix colors more cleanly.
 - **Screen Sync and Game Mode on HDR monitors** saw an overexposed picture: grey was read as white, orange as yellow and dark green as bright green. They now read the real HDR picture. If you turned Saturation up to make up for it, try it closer to 1.0×.
 - Game Mode stays on when you click a window on another monitor while the game is still fullscreen.
 - Screen Sync: Corsair, Turn Up and Home Assistant lights get the same color correction as Govee lights, so they match better, and bright colors no longer change hue on Corsair.

@@ -12,4 +12,6 @@ public interface IScreenCapture : IDisposable
     /// </summary>
     (byte R, byte G, byte B)[,]? CaptureZoneGrid(int monitorIndex, int cols, int rows, ContentBounds? crop);
     int MonitorCount { get; }
+    /// <summary>How much of the last capture was spent waiting for the graphics card, not using the CPU.</summary>
+    double LastWaitMs => 0;
 }
