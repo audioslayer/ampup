@@ -20,6 +20,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Screen Sync on HDR monitors: very bright colors keep their hue, so fire and explosions stay orange instead of turning yellow.
 - Screen Sync: dark scenes fade smoothly instead of jumping between off and lit, and lights that follow half or all of the screen mix colors more cleanly.
 - **Screen Sync and Game Mode on HDR monitors** saw an overexposed picture: grey was read as white, orange as yellow and dark green as bright green. They now read the real HDR picture. If you turned Saturation up to make up for it, try it closer to 1.0×.
+- Spotify no longer stops updating after an hour or more until you restart Amp Up or connect it again.
 - Game Mode stays on when you click a window on another monitor while the game is still fullscreen.
 - Screen Sync: Corsair, Turn Up and Home Assistant lights get the same color correction as Govee lights, so they match better, and bright colors no longer change hue on Corsair.
 - Screen Sync: single-color lights such as bulbs follow **Auto** (their place in the room) like other lights do.

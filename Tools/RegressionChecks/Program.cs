@@ -1033,7 +1033,55 @@ using (var obsRgb = new RgbController())
     fit.Invoke(null, paper);
     Check((float)paper[0] == 1f && (float)paper[1] == 0.5f, "Colors up to normal white stay exact");
 }
+{
+    // Spotify renews the login every hour, usually without a new refresh token
+    SpotifyAPI.Web.PKCETokenResponse Expired(string refresh) => new() { AccessToken = "old", TokenType = "Bearer", RefreshToken = refresh, ExpiresIn = 0, CreatedAt = DateTime.UtcNow.AddHours(-2) };
+    string Renew(SpotifyAPI.Web.PKCEAuthenticator auth, FakeSpotify server, int times)
+    {
+        try
+        {
+            for (int i = 0; i < times; i++)
+                auth.Apply(new SpotifyAPI.Web.Http.Request(new Uri("https://example.invalid/"), new Uri("x", UriKind.Relative), System.Net.Http.HttpMethod.Get), (SpotifyAPI.Web.Http.IAPIConnector)(object)server).GetAwaiter().GetResult();
+            return "ok";
+        }
+        catch (Exception ex) { return ex.Message; }
+    }
+    FakeSpotify Server() => (FakeSpotify)(object)System.Reflection.DispatchProxy.Create<SpotifyAPI.Web.Http.IAPIConnector, FakeSpotify>();
+    var plain = Renew(new SpotifyAPI.Web.PKCEAuthenticator("id", Expired("first")), Server(), 3);
+    Console.WriteLine($"     (the library on its own: {plain})");
+    var create = typeof(AmpUp.Core.Services.SpotifyIntegration).GetMethod("CreateAuthenticator", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!;
+    var kept = new List<string>();
+    SpotifyAPI.Web.PKCEAuthenticator Ours(string token, string saved) => (SpotifyAPI.Web.PKCEAuthenticator)create.Invoke(null, new object?[] { "id", Expired(token), saved, (Action<SpotifyAPI.Web.PKCETokenResponse>)(t => kept.Add(t.RefreshToken)) })!;
+    var server = Server();
+    var result = Renew(Ours("first", ""), server, 3);
+    Check(result == "ok" && server.Used.SequenceEqual(new[] { "first", "first", "first" }) && kept.All(t => t == "first") && kept.Count == 3, $"Spotify keeps its login when no new token comes ({result}: {string.Join(", ", server.Used)})");
+    server = Server();
+    result = Renew(Ours("", "saved"), server, 2);
+    Check(result == "ok" && server.Used.SequenceEqual(new[] { "saved", "saved" }), $"Also right after a restart ({result}: {string.Join(", ", server.Used)})");
+    server = Server();
+    server.Next.Enqueue("second");
+    result = Renew(Ours("first", ""), server, 3);
+    Check(result == "ok" && server.Used.SequenceEqual(new[] { "first", "second", "second" }), $"A new token replaces the old one ({result}: {string.Join(", ", server.Used)})");
+}
 Console.WriteLine($"{passed} regression checks passed.");
+
+/// <summary>Stands in for Spotify's login server; every token it gives out has already expired.</summary>
+public class FakeSpotify : System.Reflection.DispatchProxy
+{
+    public readonly List<string> Used = new();
+    public readonly Queue<string> Next = new();
+    protected override object? Invoke(System.Reflection.MethodInfo? method, object?[]? args)
+    {
+        if (method!.ReturnType != typeof(Task<SpotifyAPI.Web.PKCETokenResponse>)) throw new NotSupportedException(method.ToString());
+        var form = args!.OfType<System.Net.Http.HttpContent>().First().ReadAsStringAsync().Result;
+        Used.Add(System.Web.HttpUtility.ParseQueryString(form)["refresh_token"] ?? "");
+        return Task.FromResult(new SpotifyAPI.Web.PKCETokenResponse
+        {
+            AccessToken = "new", TokenType = "Bearer", ExpiresIn = 0, CreatedAt = DateTime.UtcNow.AddHours(-2),
+            RefreshToken = Next.Count > 0 ? Next.Dequeue() : null!,
+        });
+    }
+}
 
 sealed class FakeScreen : AmpUp.Core.Interfaces.IScreenCapture
 {

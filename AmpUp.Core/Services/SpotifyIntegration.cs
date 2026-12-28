@@ -237,22 +237,43 @@ public sealed class SpotifyIntegration : IDisposable
         await completion.Task; // rethrow any exception
     }
 
+    /// <summary>
+    /// Spotify may renew the login without sending a new refresh token, which means "keep the old one".
+    /// The library doesn't: the next renewal, an hour later, then failed forever for lack of a token.
+    /// </summary>
+    internal static PKCEAuthenticator CreateAuthenticator(string clientId, PKCETokenResponse tokens, string? saved, Action<PKCETokenResponse> refreshed)
+    {
+        string? current = saved;
+        void Keep(PKCETokenResponse response)
+        {
+            if (string.IsNullOrWhiteSpace(response.RefreshToken)) response.RefreshToken = current ?? "";
+            else current = response.RefreshToken;
+        }
+        Keep(tokens);
+        var authenticator = new PKCEAuthenticator(clientId, tokens);
+        authenticator.TokenRefreshed += (_, fresh) =>
+        {
+            Keep(fresh);
+            refreshed(fresh);
+        };
+        return authenticator;
+    }
+
     private async Task FinalizeLoginAsync(PKCETokenResponse tokens)
     {
         _tokenResponse = tokens;
-        _authenticator = new PKCEAuthenticator(_config.ClientId, tokens);
-        _authenticator.TokenRefreshed += (_, fresh) =>
+        _authenticator = CreateAuthenticator(_config.ClientId, tokens, _config.RefreshToken, fresh =>
         {
             _tokenResponse = fresh;
-            _config.RefreshToken = fresh.RefreshToken ?? _config.RefreshToken;
+            _config.RefreshToken = fresh.RefreshToken;
             _persist?.Invoke(_config);
-        };
+        });
 
         var cfg = SpotifyClientConfig.CreateDefault().WithAuthenticator(_authenticator);
         _client = new SpotifyClient(cfg);
 
         // Cache refresh token + display name in user config.
-        _config.RefreshToken = tokens.RefreshToken ?? _config.RefreshToken;
+        _config.RefreshToken = tokens.RefreshToken;
         try
         {
             var me = await _client.UserProfile.Current();
@@ -289,9 +310,15 @@ public sealed class SpotifyIntegration : IDisposable
         var ct = _pollCts.Token;
         _ = Task.Run(async () =>
         {
+            string? lastError = null; // the same error every few seconds would fill the log
             while (!ct.IsCancellationRequested)
             {
-                try { await PollOnceAsync(ct); }
+                try
+                {
+                    await PollOnceAsync(ct);
+                    if (lastError != null) Logger.Log("Spotify: working again");
+                    lastError = null;
+                }
                 catch (APITooManyRequestsException rate)
                 {
                     var wait = rate.RetryAfter.TotalMilliseconds > 0
@@ -308,7 +335,9 @@ public sealed class SpotifyIntegration : IDisposable
                         Disconnect();
                         break;
                     }
-                    Logger.Log($"Spotify poll error: {ex.Message}");
+                    if (ex.Message != lastError)
+                        Logger.Log($"Spotify poll error: {ex.Message} (logged once until it changes)");
+                    lastError = ex.Message;
                 }
 
                 // Poll slowly while nothing is playing; control actions force their own refresh after 350 ms.
