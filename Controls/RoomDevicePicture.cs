@@ -70,12 +70,15 @@ public sealed class RoomDevicePicture : FrameworkElement
     {
         int max = colors is { Length: > 0 } ? colors.Max(c => Math.Max(c.R, Math.Max(c.G, c.B))) : 0;
         double gain = max == 0 ? 1 : Math.Min(5, 255.0 / max);
-        Show(colors?.Select(c =>
-        {
-            double r = c.R * gain, g = c.G * gain, b = c.B * gain, grey = (r + g + b) / 3;
-            byte Strong(double v) => (byte)Math.Clamp(grey + (v - grey) * 1.5, 0, 255);
-            return Color.FromRgb(Strong(r), Strong(g), Strong(b));
-        }).ToArray());
+        Show(colors?.Select(c => Brighten(c, gain)).ToArray());
+    }
+
+    /// <summary>Brighter, and a little more colorful.</summary>
+    public static Color Brighten(Color c, double gain)
+    {
+        double r = c.R * gain, g = c.G * gain, b = c.B * gain, grey = (r + g + b) / 3;
+        byte Strong(double v) => (byte)Math.Clamp(grey + (v - grey) * 1.5, 0, 255);
+        return Color.FromRgb(Strong(r), Strong(g), Strong(b));
     }
 
     /// <summary>The drawing that fits a Govee model, by model number and then by name.</summary>

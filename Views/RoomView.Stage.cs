@@ -1185,6 +1185,8 @@ public partial class RoomView
         return _roomRgb == null ? null : Read(_roomFrame);
     }
 
+    private double _effectPeak; // brightest color of the last seconds, 0-255
+
     private void PaintStage()
     {
         if (_stageLights.Count == 0 || Window.GetWindow(this)?.WindowState == WindowState.Minimized) return;
@@ -1212,12 +1214,19 @@ public partial class RoomView
             }
         // Same split as AmbienceSync: the effect runs through the lights in order. Falling VU modes repeat on each.
         bool repeat = _vuFillActive && _config?.Ambience.VuFillMode is VuFillMode.Rainfall or VuFillMode.Drip;
+        bool effectShown = colors != null && (_hoverRgb != null || !IsScreenSyncOn);
+        // Many effects are dark, which looks grey in a picture. The same gain for every light, and it changes slowly,
+        // so pulses and dark parts stay.
+        _effectPeak = effectShown ? Math.Max(_effectPeak * 0.985, colors!.Max(c => Math.Max(c.R, Math.Max(c.G, c.B)))) : 0;
+        double gain = Math.Clamp(255 / Math.Max(1, _effectPeak), 1, 5);
         int total = _stageLights.Where(l => l.Lit()).Sum(l => l.Zones), first = 0;
         foreach (var light in _stageLights)
         {
-            if (light.DetailText == null) // on the Devices tab: what it is, not what it's doing
+            // In product colors on the Devices tab, and on the stage unless an effect is playing or previewed: a
+            // dark screen would leave them grey. The knobs have their own effects while they don't mirror the room.
+            if (light.DetailText == null || !effectShown || light.Group == LightGroup.TurnUp && !light.Lit())
             {
-                light.Picture.ShowProduct(light.On?.Invoke() ?? light.Lit(), light.Brightness());
+                light.Picture.ShowProduct(light.On?.Invoke() ?? true, light.Brightness());
                 continue;
             }
             if (colors == null || !light.Lit())
@@ -1232,7 +1241,7 @@ public partial class RoomView
             var shown = Enumerable.Range(0, light.Single ? 1 : zones > 0 ? zones : 15).Select(z =>
                 split ? At((from + z) / (double)Math.Max(1, total - 1)) : At(light.Single ? 0.5 : z / (zones > 0 ? Math.Max(1.0, zones - 1) : 14.0)));
             double bright = 0.45 + 0.55 * Math.Clamp(light.Brightness(), 0, 100) / 100;
-            light.Picture.Show(shown.Select(c => Color.FromRgb((byte)(c.R * bright), (byte)(c.G * bright), (byte)(c.B * bright))).ToArray());
+            light.Picture.Show(shown.Select(c => RoomDevicePicture.Brighten(c, gain * bright)).ToArray());
         }
     }
 }
