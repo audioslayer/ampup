@@ -202,9 +202,6 @@ public partial class RoomView
         var controls = new StackPanel { Orientation = Orientation.Horizontal };
         controls.Children.Add(dot);
         controls.Children.Add(ModelSwitch(power, "Turn the light on or off"));
-        var more = UiKit.MoreButton(() => new List<GlassMenuItem> { new("Remove light", MaterialIconKind.DeleteOutline, () => RemoveGoveeDevice(dev), IsDanger: true) });
-        more.Margin = new Thickness(6, 0, 0, 0);
-        controls.Children.Add(more);
 
         var body = new List<UIElement>();
         if (hasLan) // brightness over the cloud API isn't viable (100 requests a minute for everything)
@@ -238,7 +235,8 @@ public partial class RoomView
             RefreshStageLights();
             QueueSave();
         }, out _)));
-        body.Add(BuildWhiteBalance(dev.WhiteBalanceR, dev.WhiteBalanceG, dev.WhiteBalanceB, v => dev.WhiteBalanceR = v, v => dev.WhiteBalanceG = v, v => dev.WhiteBalanceB = v));
+        body.Add(BuildWhiteBalance(dev.WhiteBalanceR, dev.WhiteBalanceG, dev.WhiteBalanceB, v => dev.WhiteBalanceR = v, v => dev.WhiteBalanceG = v, v => dev.WhiteBalanceB = v,
+            () => ConfirmRemove(name, () => RemoveGoveeDevice(dev))));
 
         return BuildLightCard(CardLead(picture, GoveeColor, segments > 1 ? MaterialIconKind.LedStripVariant : MaterialIconKind.LightbulbOutline),
             name, string.Join("  ·  ", details), controls, body.ToArray());
@@ -473,9 +471,6 @@ public partial class RoomView
         var controls = new StackPanel { Orientation = Orientation.Horizontal };
         controls.Children.Add(dot);
         controls.Children.Add(ModelSwitch(power, "Turn the light on or off"));
-        var more = UiKit.MoreButton(() => new List<GlassMenuItem> { new("Remove light", MaterialIconKind.DeleteOutline, () => RemoveHaLight(light), IsDanger: true) });
-        more.Margin = new Thickness(6, 0, 0, 0);
-        controls.Children.Add(more);
 
         // Scales the colors AmpUp sends. With no room effect running it also sets the light's
         // brightness in Home Assistant (debounced).
@@ -524,7 +519,8 @@ public partial class RoomView
             SettingLine("Sync with Amp Up", "Room effects, Music Reactive and VU Fill drive this light. Home Assistant updates a few times per second, "
                 + "so still colors and slow effects look best. Fast effects look smoother on Govee.", sync),
             SettingLine("Follow Screen Sync", "Home Assistant only updates a few times per second, so expect some lag behind the screen. Off by default.", screen),
-            BuildWhiteBalance(light.WhiteBalanceR, light.WhiteBalanceG, light.WhiteBalanceB, v => light.WhiteBalanceR = v, v => light.WhiteBalanceG = v, v => light.WhiteBalanceB = v));
+            BuildWhiteBalance(light.WhiteBalanceR, light.WhiteBalanceG, light.WhiteBalanceB, v => light.WhiteBalanceR = v, v => light.WhiteBalanceG = v, v => light.WhiteBalanceB = v,
+                () => ConfirmRemove(HaName(light), () => RemoveHaLight(light))));
     }
 
     private void MarkHaManualControl(string entityId) => _haManualControlAt[entityId] = DateTime.UtcNow;
@@ -653,7 +649,13 @@ public partial class RoomView
     // ── White balance ─────────────────────────────────────────────────
 
     /// <summary>Folded away: only needed when whites look tinted during Screen Sync.</summary>
-    private StackPanel BuildWhiteBalance(int red, int green, int blue, Action<int> setRed, Action<int> setGreen, Action<int> setBlue)
+    private void ConfirmRemove(string name, Action remove)
+    {
+        if (GlassDialog.Confirm($"Remove \"{name}\" from Amp Up?", "Remove light", dangerYes: true, owner: Window.GetWindow(this))) remove();
+    }
+
+    /// <summary>The last row of a light's card: white balance, and a bin to remove the light.</summary>
+    private StackPanel BuildWhiteBalance(int red, int green, int blue, Action<int> setRed, Action<int> setGreen, Action<int> setBlue, Action remove)
     {
         var chevron = UiKit.Icon(MaterialIconKind.ChevronRight, 14);
         chevron.RenderTransformOrigin = new Point(0.5, 0.5);
@@ -705,8 +707,14 @@ public partial class RoomView
             sliders.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
             turn.Angle = open ? 90 : 0;
         };
+        var bin = UiKit.IconButton(MaterialIconKind.DeleteOutline, "Remove light", _ => remove());
+        bin.Margin = new Thickness(8, -4, -4, -4);
+        DockPanel.SetDock(bin, Dock.Right);
+        var row = new DockPanel();
+        row.Children.Add(bin);
+        row.Children.Add(head);
         var all = new StackPanel { Margin = new Thickness(0, 8, 0, 0) };
-        all.Children.Add(head);
+        all.Children.Add(row);
         all.Children.Add(sliders);
         return all;
     }
