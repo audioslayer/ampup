@@ -43,6 +43,41 @@ public sealed class RoomDevicePicture : FrameworkElement
         InvalidateVisual();
     }
 
+    /// <summary>In full color like on its box, whatever it's doing now; grey while it's off.</summary>
+    /// <param name="brightness">0-100, dims the colors a little.</param>
+    public void ShowProduct(bool on, int brightness = 100)
+    {
+        double bright = 0.6 + 0.4 * Math.Clamp(brightness, 0, 100) / 100;
+        Show(on ? ProductColors(_shape).Select(c => Color.FromRgb((byte)(c.R * bright), (byte)(c.G * bright), (byte)(c.B * bright))).ToArray() : null);
+    }
+
+    private static Color[] ProductColors(RoomDeviceShape shape)
+    {
+        static Color[] Of(params uint[] colors) => colors.Select(c => Color.FromRgb((byte)(c >> 16), (byte)(c >> 8), (byte)c)).ToArray();
+        return shape switch
+        {
+            RoomDeviceShape.Bulb => Of(0xA855F7),
+            RoomDeviceShape.Bars => Of(0x22D3EE, 0x3B82F6, 0xA855F7, 0xEC4899, 0xFB7185),
+            RoomDeviceShape.WallBars => Of(0x22D3EE, 0x3B82F6, 0x8B5CF6, 0xEC4899, 0xF97316, 0xFACC15),
+            RoomDeviceShape.Rope => Of(0x2DD4BF, 0x3B82F6, 0xA855F7, 0xF43F5E, 0xFB923C),
+            RoomDeviceShape.Backlight or RoomDeviceShape.GamingBacklight => Of(0x22D3EE, 0x6366F1, 0xD946EF, 0xF43F5E),
+            _ => Of(0xF43F5E, 0xFACC15, 0x22C55E, 0x22D3EE, 0x6366F1, 0xD946EF),
+        };
+    }
+
+    /// <summary>Live colors, bright enough for a small picture. The brightest one becomes full, unless it's nearly black.</summary>
+    public void ShowBright(Color[]? colors)
+    {
+        int max = colors is { Length: > 0 } ? colors.Max(c => Math.Max(c.R, Math.Max(c.G, c.B))) : 0;
+        double gain = max == 0 ? 1 : Math.Min(5, 255.0 / max);
+        Show(colors?.Select(c =>
+        {
+            double r = c.R * gain, g = c.G * gain, b = c.B * gain, grey = (r + g + b) / 3;
+            byte Strong(double v) => (byte)Math.Clamp(grey + (v - grey) * 1.5, 0, 255);
+            return Color.FromRgb(Strong(r), Strong(g), Strong(b));
+        }).ToArray());
+    }
+
     /// <summary>The drawing that fits a Govee model, by model number and then by name.</summary>
     public static RoomDeviceShape ShapeFor(GoveeDeviceConfig dev)
     {

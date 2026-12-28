@@ -15,6 +15,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Changed
 - **The light cards in Room > Screen Sync** show your real lights, glowing in the colors they get. The part of the screen is only there to pick when Auto is off (or the light isn't in your room layout yet), and choices that did nothing are gone.
+- Room > Devices: lights that are on show their full colors, like on the box. Grey means off.
 - New picture for the Govee DreamView gaming lights.
 - **Screen Sync and Game Mode react much faster.** The lights now really get 30 updates per second (it was about 21, and choosing 60 fps made it slower instead of faster), and small changes no longer trail behind.
 - Screen Sync: **Sensitivity** now sets how fast the lights follow small changes. Lower is calmer, higher is quicker.

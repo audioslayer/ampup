@@ -1215,6 +1215,11 @@ public partial class RoomView
         int total = _stageLights.Where(l => l.Lit()).Sum(l => l.Zones), first = 0;
         foreach (var light in _stageLights)
         {
+            if (light.DetailText == null) // on the Devices tab: what it is, not what it's doing
+            {
+                light.Picture.ShowProduct(light.On?.Invoke() ?? light.Lit(), light.Brightness());
+                continue;
+            }
             if (colors == null || !light.Lit())
             {
                 light.Picture.Show(null);

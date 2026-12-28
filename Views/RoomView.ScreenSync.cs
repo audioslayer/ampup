@@ -447,7 +447,7 @@ public partial class RoomView
     private void ShowScreenLightColors()
     {
         foreach (var (light, picture) in _screenLightPictures)
-            picture.Show(light.PoweredOn && light.SyncWithAmpUp ? _dreamSync?.ColorsOf(light.Ip)?.Select(c => Color.FromRgb(c.R, c.G, c.B)).ToArray() : null);
+            picture.ShowBright(light.PoweredOn && light.SyncWithAmpUp ? _dreamSync?.ColorsOf(light.Ip)?.Select(c => Color.FromRgb(c.R, c.G, c.B)).ToArray() : null);
     }
 
     /// <summary>The part of the screen a light gets from its place in the room layout. Null = it isn't in there.</summary>
@@ -458,7 +458,7 @@ public partial class RoomView
         var mapper = new AmpUp.Core.Engine.ScreenSpatialMapper();
         mapper.Recalculate(_config.RoomLayout);
         if (mapper.GetRegion(dev.Ip) is not { } region) return null;
-        if (mapper.GetRegion(dev.Ip + ":R") is { } right && right.PrimaryEdge != region.PrimaryEdge) return "Left and right side";
+        if (mapper.GetRegion(dev.Ip + ":R") is { } right && right.PrimaryEdge != region.PrimaryEdge) return "Both sides";
         part = new Rect(region.XStart, region.YStart, Math.Max(0, region.XEnd - region.XStart), Math.Max(0, region.YEnd - region.YStart));
         return region.PrimaryEdge switch
         {
@@ -543,10 +543,11 @@ public partial class RoomView
                 Pick("Auto", "Pick", !mapping.UseAutoSpatial, own => mapping.UseAutoSpatial = !own)),
             pick,
         };
+        FrameworkElement? colors = null;
         if (hasSections)
-            body.Add(SettingLine("Colors", "Smooth: follows the edge of the screen, with soft changes along the light.\n"
+            colors = SettingLine("Colors", "Smooth: follows the edge of the screen, with soft changes along the light.\n"
                 + "Vivid: looks further into the screen, and bright, colorful things get their own spot. More colors at once, but busier.",
-                Pick("Smooth", "Vivid", dev.ColorVariety == LightColorVariety.Vivid, vivid => dev.ColorVariety = vivid ? LightColorVariety.Vivid : LightColorVariety.Smooth)));
+                Pick("Smooth", "Vivid", dev.ColorVariety == LightColorVariety.Vivid, vivid => dev.ColorVariety = vivid ? LightColorVariety.Vivid : LightColorVariety.Smooth));
         Refresh();
 
         // Its picture, name and menu on top
@@ -571,7 +572,16 @@ public partial class RoomView
         var stack = new StackPanel();
         stack.Children.Add(head);
         foreach (var line in body) stack.Children.Add(line);
-        var card = MakeCard(stack, 12);
+        // At the bottom, so the rows of cards side by side line up when one of them is taller
+        var layout = new DockPanel { LastChildFill = false };
+        DockPanel.SetDock(stack, Dock.Top);
+        layout.Children.Add(stack);
+        if (colors != null)
+        {
+            DockPanel.SetDock(colors, Dock.Bottom);
+            layout.Children.Add(colors);
+        }
+        var card = MakeCard(layout, 12);
         card.CornerRadius = new CornerRadius(14);
 
         // Show on the big screen what this light looks at
