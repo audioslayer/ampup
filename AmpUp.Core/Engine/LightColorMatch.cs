@@ -18,11 +18,18 @@ public static class LightColorMatch
     /// <summary>
     /// LEDs show weak channels much stronger than a monitor does (red 220,40,50 turns pink). 2.2 would be
     /// a full display gamma, but that made orange red on most lights, so 1.5 until the light is matched.
+    /// The white mixed into a color gets more than this, see <see cref="WhiteDepth"/>.
     /// </summary>
     public const float DefaultDepth = 1.5f;
     public const float DefaultDim = 1f;
     public const int MinWhite = 30;
     public const float MinDepth = 1f, MaxDepth = 3f, MinDim = 0.7f, MaxDim = 2.4f;
+
+    /// <summary>
+    /// Depth for the white mixed into a color (its weakest channel). That is what turns red pink, and
+    /// taking it out doesn't move orange toward red. 1.5 gives 2.2, a display's gamma; 1 stays 1.
+    /// </summary>
+    private static float WhiteDepth(float depth) => Math.Max(depth, Math.Min(1f + (depth - 1f) * 2.4f, 2.6f));
 
     public static (byte R, byte G, byte B) Apply((byte R, byte G, byte B) c, ILightColorMatch light)
         => Apply(c, light.ColorDepth, light.DimCurve, light.WhiteBalanceR, light.WhiteBalanceG, light.WhiteBalanceB);
@@ -36,8 +43,15 @@ public static class LightColorMatch
         dim = float.IsFinite(dim) ? Math.Clamp(dim, MinDim, MaxDim) : DefaultDim;
         // The strongest channel sets how bright it is, the others relative to it set the color
         float level = MathF.Pow(max / 255f, dim) * 255f;
+        int min = Math.Min(c.R, Math.Min(c.G, c.B));
+        // Blue in a red shows as pink long before green shows as orange, so it eases off later
+        float easeOff = max == c.R && c.B > c.G ? 1f : 0.5f;
+        float whiteDepth = WhiteDepth(depth);
+        // The further a channel is above the white part, the more it belongs to the hue itself
+        float DepthOf(byte v) => max == min ? depth
+            : whiteDepth + (depth - whiteDepth) * Math.Min(1f, (v - min) / (float)(max - min) / easeOff);
         byte Channel(byte v, int white) =>
-            (byte)Math.Clamp(MathF.Pow(v / (float)max, depth) * level * Math.Clamp(white, 0, 100) / 100f + 0.5f, 0f, 255f);
+            (byte)Math.Clamp(MathF.Pow(v / (float)max, DepthOf(v)) * level * Math.Clamp(white, 0, 100) / 100f + 0.5f, 0f, 255f);
         return (Channel(c.R, whiteR), Channel(c.G, whiteG), Channel(c.B, whiteB));
     }
 

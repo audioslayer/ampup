@@ -906,6 +906,23 @@ using (var obsRgb = new RgbController())
     var orange = LightColorMatch.Apply((255, 128, 0));
     Check(orange.R == 255 && orange.G is > 85 and < 95 && orange.B == 0, $"An unmatched light shows orange as before ({orange})");
     Check(LightColorMatch.Apply((255, 128, 0), depth: 2.2f).G < orange.G, "More color depth makes orange redder");
+    Check(orange == ((byte)255, (byte)91, (byte)0), $"Orange stays orange ({orange})");
+    foreach (var red in new (byte, byte, byte)[] { (200, 47, 47), (220, 40, 50), (220, 0, 44), (200, 80, 80) })
+    {
+        var shown = LightColorMatch.Apply(red);
+        Console.WriteLine($"  red {red} -> {shown}");
+        Check(shown.R == red.Item1 && Math.Max(shown.G, shown.B) <= shown.R * 0.14, $"Red {red} doesn't turn pink ({shown})");
+    }
+    Check(LightColorMatch.Apply((200, 90, 40), depth: 1f) == ((byte)200, (byte)90, (byte)40), "Depth 1 sends the color as it is");
+    bool smooth = true; // neighbouring colors must stay neighbours, or a fade would jump
+    for (int g = 0; g < 255; g++)
+        for (int b = 0; b < 255; b += 5)
+        {
+            var c1 = LightColorMatch.Apply((255, (byte)g, (byte)b));
+            var c2 = LightColorMatch.Apply((255, (byte)(g + 1), (byte)b));
+            if (c2.G < c1.G || c2.G - c1.G > 6 || Math.Abs(c2.B - c1.B) > 6) smooth = false;
+        }
+    Check(smooth, "Colors change without jumps");
     Check(LightColorMatch.Apply((64, 64, 64), dim: 2f).R < 20 && LightColorMatch.Apply((255, 255, 255), dim: 2f).R == 255, "Dim curve darkens dark colors only");
     Check(LightColorMatch.Scale((200, 100, 50), 2f) == ((byte)255, (byte)128, (byte)64), "Brighter keeps the hue instead of clipping");
     bool roundTrip = true, oneFull = true;

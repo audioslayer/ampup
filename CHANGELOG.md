@@ -17,6 +17,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Screen Sync: the lights follow the real brightness of the screen. They no longer get extra bright or extra dark for a few seconds after a scene change.
 
 ### Fixed
+- **Screen Sync: red no longer looks pink on the lights** - the white mixed into a color is taken out more strongly, orange stays as it was
 - Screen Sync on HDR monitors: very bright colors keep their hue, so fire and explosions stay orange instead of turning yellow.
 - Screen Sync: dark scenes fade smoothly instead of jumping between off and lit, and lights that follow half or all of the screen mix colors more cleanly.
 - **Screen Sync and Game Mode on HDR monitors** saw an overexposed picture: grey was read as white, orange as yellow and dark green as bright green. They now read the real HDR picture. If you turned Saturation up to make up for it, try it closer to 1.0×.
