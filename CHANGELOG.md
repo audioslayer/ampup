@@ -23,7 +23,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ### Changed
 - **The Room Effects Space template** is now the ten best effects plus cool and warm white, on two pages, instead of 40 effects on seven. Spaces you already have stay as they are.
 - **Every section of every light gets used.** Each wall panel and light bar shows most of an effect instead of two or three colors of it, and a light that isn't in your room layout shows the whole effect instead of half.
-- **Ocean, Aurora and Nebula are repainted for the room:** at least twice the colors on lights with sections, and about twice as bright. On the knobs they stay as they were.
+- **Ocean, Aurora and Nebula are repainted for the room:** about twice the colors on lights with sections, and about twice as bright. On the knobs they stay as they were.
 - **Music Reactive keeps the whole picture of a room effect** and lets the beat play on it, section by section.
 - Corsair fans show room scenes by where each LED really is, and the DreamView G1S Pro shows nine zones instead of six in calm effects.
 - A room effect key turns the lights on when they're all off.
