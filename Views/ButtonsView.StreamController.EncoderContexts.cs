@@ -184,6 +184,7 @@ public partial class ButtonsView
 
         picker.AddCategory("Lights & Integrations");
         picker.AddItem("Room lights", "room_lights", MaterialIconKind.HomeLightbulbOutline, yellow, "Brightness of all your room lights");
+        foreach (var room in AmpUp.Services.RoomKnobs.All) picker.AddItem(room.Name, room.Target, room.Icon, room.Color, room.What);
         picker.AddItem("Discord input volume", App.DiscordInputVolumeTarget, MaterialIconKind.Microphone, Color.FromRgb(0x58, 0x65, 0xF2), "Discord's mic input volume over Discord RPC");
         picker.AddItem("Discord output volume", App.DiscordOutputVolumeTarget, MaterialIconKind.Headset, Color.FromRgb(0x58, 0x65, 0xF2), "Discord's output volume (center = 100%) over Discord RPC");
 
@@ -667,7 +668,7 @@ public partial class ButtonsView
             "chrome" => "Chrome",
             "sc_space_cycle" => "Cycle Spaces",
             "sc_page_cycle" => "Cycle Pages",
-            _ => target,
+            _ => AmpUp.Services.RoomKnobs.Find(target)?.Name ?? target,
         };
     }
 
@@ -675,6 +676,8 @@ public partial class ButtonsView
     {
         if (string.IsNullOrWhiteSpace(target)) return "Value range";
         string normalized = target.ToLowerInvariant();
+        if (normalized == AmpUp.Services.RoomKnobs.Speed) return "Speed range";
+        if (normalized == AmpUp.Services.RoomKnobs.White) return "Warm to cool range";
         return normalized == "room_lights"
                || normalized == "led_brightness"
                || normalized == "monitor"

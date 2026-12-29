@@ -258,6 +258,7 @@ public partial class RoomView : UserControl
             if (!string.IsNullOrEmpty(config.Ambience.RoomColor2))
                 _roomColor2 = (Color)ColorConverter.ConvertFromString(config.Ambience.RoomColor2);
             _roomEffectSpeed = config.Ambience.RoomEffectSpeed > 0 ? config.Ambience.RoomEffectSpeed : 50;
+            if (config.Ambience.RoomBaseSpeed <= 0) config.Ambience.RoomBaseSpeed = _roomEffectSpeed;
             _roomTemperatureKelvin = Math.Clamp(config.Ambience.RoomTemperatureKelvin, 1500, 9000);
             // The palette wasn't saved before 2.1. Without one the effects play in their own colors.
             _roomColorsAuto = config.Ambience.RoomColorsAuto || config.Ambience.RoomPalette is not { Stops.Count: >= 2 };
@@ -3632,6 +3633,7 @@ public partial class RoomView : UserControl
             return;
         }
 
+        var shown = _shown;
         StopRoomPattern();
         _activePattern = RoomTemperaturePatternId;
         _lastSentRoomTemperatureKelvin = _roomTemperatureKelvin;
@@ -3649,13 +3651,23 @@ public partial class RoomView : UserControl
             _onSave?.Invoke(_config);
         }
 
-        StartRoomTemperatureFrameLoop(rgb);
-        SendRgbicTemperatureFallback(rgb, brightness);
+        StartRoomTemperatureFrameLoop(rgb, shown);
+        if (_fade != null)
+        {
+            // The frames fade every light over; anything sent straight to a light now would jump ahead of them
+            int settled = _roomTemperatureKelvin;
+            _ = Dispatcher.InvokeAsync(async () =>
+            {
+                await Task.Delay(1300);
+                if (IsWhiteLightOn && _roomTemperatureKelvin == settled) SendRgbicTemperatureFallback(rgb, _config?.Ambience.BrightnessScale ?? brightness);
+            });
+        }
+        else SendRgbicTemperatureFallback(rgb, brightness);
 
-        if (_corsairSync?.IsAvailable == true && _config?.Corsair.Enabled == true)
+        if (_fade == null && _corsairSync?.IsAvailable == true && _config?.Corsair.Enabled == true)
             _ = _corsairSync.SetStaticColorAllAsync(rgb.R, rgb.G, rgb.B);
 
-        if (_config?.Ambience.SyncRoomToTurnUp == true)
+        if (_fade == null && _config?.Ambience.SyncRoomToTurnUp == true)
         {
             var frame = new byte[45];
             for (int i = 0; i < 15; i++)
@@ -3680,10 +3692,13 @@ public partial class RoomView : UserControl
         }
     }
 
-    private void StartRoomTemperatureFrameLoop(Color color)
+    private void StartRoomTemperatureFrameLoop(Color color, RoomPicture? shown)
     {
         StopRoomPattern();
         _activePattern = RoomTemperaturePatternId;
+        FadeFrom(shown);
+        _tunedFor = null;
+        _glide?.Stop();
         _lastSentRoomTemperatureKelvin = _roomTemperatureKelvin;
         _roomPatternCorsairOnly = false;
 
@@ -3700,19 +3715,7 @@ public partial class RoomView : UserControl
         for (int k = 0; k < 5; k++)
             _roomRgb.SetKnobPosition(k, 1.0f);
 
-        _roomRgb.UpdateGlobalConfig(new GlobalLightConfig
-        {
-            Enabled = true,
-            Effect = LightEffect.SingleColor,
-            R = color.R,
-            G = color.G,
-            B = color.B,
-            R2 = color.R,
-            G2 = color.G,
-            B2 = color.B,
-            EffectSpeed = _roomEffectSpeed,
-            PaletteName = "",
-        });
+        _roomRgb.UpdateGlobalConfig(WhiteConfig(color));
         _roomRgb.OnFrameReady += OnRoomFrame;
         _roomRgb.SetOutput((_, _, _) => { }, () => true, 30);
 
@@ -4111,9 +4114,15 @@ public partial class RoomView : UserControl
         }
         patternId = normalizedPattern;
 
+        var shown = _shown;
         StopRoomPattern();
         _activePattern = patternId;
         _roomPatternCorsairOnly = corsairOnly;
+        if (!corsairOnly)
+        {
+            FadeFrom(shown);
+            RestoreTuning(patternId);
+        }
 
         var color1 = c1 ?? _roomColor1;
         var color2 = c2 ?? _roomColor2;
@@ -4260,6 +4269,131 @@ public partial class RoomView : UserControl
         App.Rgb?.SetScreenSyncColors(null); // restore Lights tab effect on Turn Up
     }
 
+    // ── From one effect to the next ───────────────────────────────────
+
+    private volatile RoomPicture? _shown; // written by the render thread
+    private RoomFade? _fade;
+
+    /// <summary>Let the effect that is starting fade in over what the lights show, if they show anything.</summary>
+    private void FadeFrom(RoomPicture? shown)
+    {
+        long now = Environment.TickCount64;
+        // The same effect again means new colors: that should feel direct, but not jump
+        bool same = string.Equals(shown?.Effect, _activePattern, StringComparison.OrdinalIgnoreCase);
+        _fade = shown == null || now - shown.Tick > 400 || IsScreenSyncOn ? null
+            : new RoomFade(shown, same ? 0.35f : 1.1f, _roomEffectSpeed, now);
+    }
+
+    /// <summary>The effect or white light that is on, by name.</summary>
+    public string? ActiveEffect => _activePattern;
+    public bool IsWhiteLightOn => _activePattern == RoomTemperaturePatternId;
+    public string EffectName(LightEffect effect) => _roomEffectPicker?.LabelOf(effect) ?? AmpUp.Services.RoomKeyChoices.Spaced(effect.ToString());
+
+    /// <summary>Speed for the effect that's playing, from the slider or a knob.</summary>
+    public void SetEffectSpeed(int value)
+    {
+        _roomEffectSpeed = Math.Clamp(value, 1, 100);
+        if (_config != null) _config.Ambience.RoomEffectSpeed = _roomEffectSpeed;
+        if (_roomRgb != null && Enum.TryParse<LightEffect>(_activePattern, true, out var effect))
+            // Same color rules as StartRoomPattern, so moving the slider doesn't recolor the effect
+            _roomRgb.UpdateGlobalConfig(RoomEffectConfig(effect, _roomColorsAuto && !_musicOwnsPattern));
+        if (!Remember(t => t.Speed = _roomEffectSpeed) && _config != null) _config.Ambience.RoomBaseSpeed = _roomEffectSpeed;
+        QueueSave();
+    }
+
+    /// <summary>The user set the room's brightness while this effect plays.</summary>
+    public void RememberBrightness(int value)
+    {
+        _glide?.Stop();
+        if (Remember(t => t.Brightness = Math.Clamp(value, 1, 100))) QueueSave();
+    }
+
+    private bool Remember(Action<RoomEffectTuning> set)
+    {
+        if (_config is not { Ambience.RememberEffectTuning: true } || _musicOwnsPattern || IsScreenSyncOn || !Enum.TryParse<LightEffect>(_activePattern, true, out _)) return false;
+        var old = TuningOf(_activePattern!);
+        var tuning = new RoomEffectTuning { Effect = _activePattern!, Speed = old?.Speed, Brightness = old?.Brightness };
+        set(tuning);
+        _config.Ambience.EffectTuning = _config.Ambience.EffectTuning.Where(t => t != old).Append(tuning).ToList();
+        return true;
+    }
+
+    private RoomEffectTuning? TuningOf(string effect) =>
+        _config?.Ambience.EffectTuning.FirstOrDefault(t => string.Equals(t.Effect, effect, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>Back to the speed and brightness this effect was left at.</summary>
+    private void RestoreTuning(string effect)
+    {
+        if (_config is not { Ambience.RememberEffectTuning: true }) return;
+        var tuning = TuningOf(effect);
+        _roomEffectSpeed = Math.Clamp(tuning?.Speed ?? _config.Ambience.RoomBaseSpeed, 1, 100);
+        // Only on a change of effect: the same one starting again keeps the brightness the room has now
+        if (string.Equals(_tunedFor, effect, StringComparison.OrdinalIgnoreCase)) return;
+        _tunedFor = effect;
+        if (tuning?.Brightness is { } bright) GlideBrightness(bright);
+        else _glide?.Stop();
+    }
+
+    private string? _tunedFor; // the effect whose brightness was restored last
+    private System.Windows.Threading.DispatcherTimer? _glide;
+
+    /// <summary>Brightness for the whole room, reached during the fade. Lights that are dimmer than the others stay so.</summary>
+    private void GlideBrightness(int target)
+    {
+        _glide?.Stop();
+        if (_config == null) return;
+        var (room, corsair) = (_config.Ambience, _config.Corsair);
+        int from = Math.Clamp(room.BrightnessScale, 1, 100), written = room.BrightnessScale;
+        if (from == target) return;
+        float ratio = target / (float)from;
+        var lights = room.GoveeDevices.Select(d => (Light: d, From: d.BrightnessScale, To: Math.Clamp((int)MathF.Round(d.BrightnessScale * ratio), 1, 100))).ToArray();
+        int fans = corsair.LightBrightness, fansTo = Math.Clamp((int)MathF.Round(fans * ratio), 0, 200);
+        const int steps = 20;
+        int step = 0;
+        var timer = _glide = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(50) };
+        timer.Tick += (_, _) =>
+        {
+            if (room.BrightnessScale != written) { timer.Stop(); return; } // someone else sets it now
+            float at = ++step / (float)steps;
+            int Between(int a, int b) => (int)MathF.Round(a + (b - a) * at);
+            room.BrightnessScale = written = Between(from, target);
+            foreach (var (light, a, b) in lights) light.BrightnessScale = Between(a, b);
+            corsair.LightBrightness = Between(fans, fansTo);
+            if (step < steps) return;
+            timer.Stop();
+            (Application.Current as App)?.SendRestoredBrightness();
+            QueueSave();
+        };
+        timer.Start();
+    }
+
+    /// <summary>White light from a knob: the first turn switches the room to it, the next ones only change its tone.</summary>
+    /// <returns>True when the room just switched to white.</returns>
+    public bool TurnWhiteLight(int kelvin)
+    {
+        if (_config == null) return false;
+        if (!IsWhiteLightOn || _roomRgb == null || IsScreenSyncOn || _vuFillActive || IsMusicReactiveOn)
+        {
+            ShowWhiteLight(kelvin);
+            return true;
+        }
+        _roomTemperatureKelvin = kelvin;
+        _lastSentRoomTemperatureKelvin = kelvin;
+        var rgb = KelvinToRgb(kelvin);
+        _config.Ambience.RoomTemperatureKelvin = kelvin;
+        _config.Ambience.RoomColor1 = _config.Ambience.RoomColor2 = $"#{rgb.R:X2}{rgb.G:X2}{rgb.B:X2}";
+        _roomRgb.UpdateGlobalConfig(WhiteConfig(rgb));
+        if (_nowDetail != null && _roomTabIndex == 0) RefreshEffectTab();
+        QueueSave();
+        return false;
+    }
+
+    private GlobalLightConfig WhiteConfig(Color c) => new()
+    {
+        Enabled = true, Effect = LightEffect.SingleColor, R = c.R, G = c.G, B = c.B, R2 = c.R, G2 = c.G, B2 = c.B,
+        EffectSpeed = _roomEffectSpeed, PaletteName = "",
+    };
+
     private int _roomFrameCount;
     // Replaced on every start; its state is only touched by the room render thread
     private volatile AmpUp.Core.Engine.MusicReactiveRenderer _musicRenderer = new();
@@ -4269,6 +4403,14 @@ public partial class RoomView : UserControl
         var config = _config; // snapshot for thread safety (called from timer thread)
         if (config == null) return;
         _roomFrameCount++;
+
+        // The last effect fades into this one
+        RoomScene? picture = _roomRgb?.Scene;
+        long tick = Environment.TickCount64;
+        var fade = _fade;
+        if (fade?.IsDone(tick) == true) { Interlocked.CompareExchange(ref _fade, null, fade); fade = null; }
+        if (fade != null) (linearColors, picture) = fade.Apply(linearColors, picture, tick);
+        _shown = _roomPatternCorsairOnly ? null : new RoomPicture((byte[])linearColors.Clone(), picture, tick, _activePattern);
 
         // Average the 15 LED colors to get a single room color
         int totalR = 0, totalG = 0, totalB = 0;
@@ -4318,7 +4460,7 @@ public partial class RoomView : UserControl
         }
 
         // A scene is drawn section by section, with the beat on top. VU Fill and Multicolor paint their own picture.
-        RoomScene? scene = _vuFillActive ? null : _roomRgb?.Scene;
+        RoomScene? scene = _vuFillActive ? null : picture;
         if (scene != null && musicReactive && analyzer != null)
             scene = _musicRenderer.Light is { } beat ? scene.Value with { Beat = beat } : null;
 
@@ -4335,7 +4477,7 @@ public partial class RoomView : UserControl
                 _sync?.OnRoomFrame(
                     frameForSync,
                     config.Ambience,
-                    allowNativeSegmentEffects: _corsairMusicTimer?.IsEnabled != true && !_vuFillActive,
+                    allowNativeSegmentEffects: _corsairMusicTimer?.IsEnabled != true && !_vuFillActive && fade == null,
                     forceMirrorPerDevice: RepeatsOnEachLight(config),
                     preserveSegmentOrder: RepeatsOnEachLight(config),
                     scene: scene);
@@ -4368,7 +4510,7 @@ public partial class RoomView : UserControl
             && config.Corsair.LightSyncMode != "vu_reactive")
         {
             float boost = config.Corsair.LightBrightness / 100f;
-            if ((_vuFillActive || musicReactive || scene != null || !TrySyncCorsairNativeRoomEffect(boost))
+            if ((_vuFillActive || musicReactive || scene != null || fade != null || !TrySyncCorsairNativeRoomEffect(boost))
                 && !TrySyncCorsairSpatialFrame(frameForSync, boost, scene))
             {
                 var boosted = new byte[45];

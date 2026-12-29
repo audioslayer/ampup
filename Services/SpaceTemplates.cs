@@ -80,14 +80,21 @@ public static class SpaceTemplates
             if (action == "open_folder") btn.FolderName = "Room Effects";
             folder.Buttons.Add(btn);
         }
-        // Middle knob = room light brightness while this Space is open
+        // While this Space is open the knobs are effect, brightness and speed
         folder.EncoderContexts.Add(new N3EncoderContextConfig
         {
             Page = -1,
-            Knobs = { new KnobConfig { Idx = 1, Label = "Room Brightness", Target = "room_lights", Curve = ResponseCurve.Logarithmic } },
+            Knobs = RoomKnobSet(),
         });
         return folder;
     }
+
+    private static List<KnobConfig> RoomKnobSet() => new()
+    {
+        new() { Idx = 0, Label = "Room effect", Target = RoomKnobs.Effect },
+        new() { Idx = 1, Label = "Room Brightness", Target = "room_lights", Curve = ResponseCurve.Logarithmic },
+        new() { Idx = 2, Label = "Effect speed", Target = RoomKnobs.Speed },
+    };
 
     /// <summary>The ten best room effects, and two keys that switch every light on in plain white.</summary>
     internal static ButtonFolderConfig BuildRoomEffects() => RoomSpace("Room Effects", new[]
@@ -139,11 +146,11 @@ public static class SpaceTemplates
             folder.DisplayKeys.Add(key);
             folder.Buttons.Add(button);
         }
-        // Middle knob = room light brightness while this Space is open
+        // While this Space is open the knobs are effect, brightness and speed
         folder.EncoderContexts.Add(new N3EncoderContextConfig
         {
             Page = -1,
-            Knobs = { new KnobConfig { Idx = 1, Label = "Room Brightness", Target = "room_lights", Curve = ResponseCurve.Logarithmic } },
+            Knobs = RoomKnobSet(),
         });
         return folder;
     }

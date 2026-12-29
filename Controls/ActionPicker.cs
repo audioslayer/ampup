@@ -88,6 +88,9 @@ public class ActionPicker : System.Windows.Controls.Border
         // Room / integrations
         ["room_toggle"]             = (MaterialIconKind.LightbulbGroup, "Room lights on / off", "Toggle all room lights (Govee + Corsair)"),
         ["room_effect"]             = (MaterialIconKind.Palette, "Room effect", "Switch the active room lighting effect"),
+        ["room_effect_next"]        = (MaterialIconKind.SkipNext, "Next room effect", "On to your next favorite effect"),
+        ["room_effect_prev"]        = (MaterialIconKind.SkipPrevious, "Previous room effect", "Back to the favorite before it"),
+        ["room_effect_random"]      = (MaterialIconKind.DiceMultiple, "Surprise me", "A random one of your favorite effects"),
         ["group_toggle"]            = (MaterialIconKind.Group, "Device group on / off", "Turn a device group on or off"),
         ["corsair_toggle"]          = (MaterialIconKind.LightbulbOn, "iCUE lights on / off", "Toggle Corsair iCUE lighting"),
         ["ha_toggle"]               = (MaterialIconKind.ToggleSwitch, "Toggle entity", "Turn a Home Assistant entity on or off"),

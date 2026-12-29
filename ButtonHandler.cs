@@ -88,6 +88,8 @@ public class ButtonHandler : IDisposable
     public event Action? OnSpotifyLikeToggle;
     /// <summary>Fires when room_effect action is triggered — set the active room effect by name (LightEffect enum string).</summary>
     public event Action<string>? OnRoomEffectSet;
+    /// <summary>One favorite room effect on (1) or back (-1), or a random other one (0).</summary>
+    public event Action<int>? OnRoomEffectStep;
     /// <summary>govee_toggle for one device (arg = IP or "cloud:&lt;deviceId&gt;").</summary>
     public event Action<string>? OnGoveeDeviceToggle;
     /// <summary>Fires with group name when group_toggle action is triggered — toggle a device group.</summary>
@@ -360,6 +362,15 @@ public class ButtonHandler : IDisposable
                     // path = LightEffect name (e.g. "Fire", "Ocean", "Aurora")
                     if (!string.IsNullOrEmpty(path))
                         OnRoomEffectSet?.Invoke(path);
+                    break;
+                case "room_effect_next":
+                    OnRoomEffectStep?.Invoke(1);
+                    break;
+                case "room_effect_prev":
+                    OnRoomEffectStep?.Invoke(-1);
+                    break;
+                case "room_effect_random":
+                    OnRoomEffectStep?.Invoke(0);
                     break;
                 case "room_toggle":
                     // Toggle ALL room lights (Govee + Corsair) on/off

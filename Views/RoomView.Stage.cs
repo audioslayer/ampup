@@ -62,6 +62,7 @@ public partial class RoomView
     private Border _nowColor = null!; // instead of the picture, for white light and no effect
     private TextBlock _nowName = null!, _nowDetail = null!;
     private FrameworkElement _speedCell = null!, _brightnessCell = null!;
+    private StyledSlider _speedSlider = null!, _brightnessSlider = null!;
     private UniformGrid _modeTiles = null!;
     private readonly List<(Func<bool> On, Action<bool> Show)> _modes = new();
 
@@ -341,13 +342,8 @@ public partial class RoomView
 
         _speedCell = BuildStageSlider(MaterialIconKind.Speedometer, "Speed", "Animation speed. Higher = faster.", _roomEffectSpeed, value =>
         {
-            _roomEffectSpeed = value;
-            if (_config != null) _config.Ambience.RoomEffectSpeed = value;
-            if (_roomRgb != null && Enum.TryParse<LightEffect>(_activePattern, true, out var effect))
-                // Same color rules as StartRoomPattern, so moving the slider doesn't recolor the effect
-                _roomRgb.UpdateGlobalConfig(RoomEffectConfig(effect, _roomColorsAuto && !_musicOwnsPattern));
-            QueueSave();
-        });
+            SetEffectSpeed(value);
+        }, out _speedSlider);
         _brightnessCell = BuildStageSlider(MaterialIconKind.Brightness6, "Brightness", "Brightness of all room lights", _config!.Ambience.BrightnessScale, value =>
         {
             if (_config == null) return;
@@ -361,9 +357,10 @@ public partial class RoomView
                     if (!segmentSynced) _ = AmbienceSync.SendBrightnessAsync(dev.Ip, value);
                 }
             }
+            RememberBrightness(value);
             RefreshStageLights();
             QueueSave();
-        });
+        }, out _brightnessSlider);
 
         var row = new Grid { Margin = new Thickness(16, 12, 16, 14) };
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -382,12 +379,12 @@ public partial class RoomView
         return row;
     }
 
-    private FrameworkElement BuildStageSlider(MaterialIconKind kind, string name, string tooltip, int value, Action<int> set)
+    private FrameworkElement BuildStageSlider(MaterialIconKind kind, string name, string tooltip, int value, Action<int> set, out StyledSlider made)
     {
         var icon = UiKit.Icon(kind, 15);
         var label = new TextBlock { Text = name, FontSize = 12, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 0, 10, 0) };
         label.SetResourceReference(TextBlock.ForegroundProperty, "TextSecBrush");
-        var slider = MakeSlider(1, 100, value);
+        var slider = made = MakeSlider(1, 100, value);
         var number = MakeValueText($"{value}%");
         slider.ValueChanged += (_, _) =>
         {
@@ -780,6 +777,12 @@ public partial class RoomView
             case ColorsPanel:
                 stage.PanelTag.Text = "Colors";
                 stage.PanelBody.Children.Add(BuildColorSettings());
+                stage.PanelBody.Children.Add(PanelCard("Speed and brightness", "Each effect comes back at the speed and brightness you last gave it. The others keep the brightness the room has.",
+                    BuildSwitchTile(MaterialIconKind.History, ThemeManager.Accent, "Remember for each effect", "Its own speed and brightness", _config!.Ambience.RememberEffectTuning, on =>
+                    {
+                        _config.Ambience.RememberEffectTuning = on;
+                        QueueSave();
+                    }, out _)));
                 break;
             default:
                 stage.PanelTag.Text = _stageLights[show].Name;
@@ -1090,6 +1093,7 @@ public partial class RoomView
         bool wasLoading = _loading;
         _loading = true;
         _shownState = (_activePattern, IsScreenSyncOn);
+        ShowStageLevels();
 
         foreach (var (on, show) in _modes) show(on());
         // Settings of a mode that was switched off
@@ -1205,6 +1209,18 @@ public partial class RoomView
         return _roomRgb == null ? null : Read(_roomFrame);
     }
 
+    /// <summary>Knobs and the effects themselves change speed and brightness too.</summary>
+    private void ShowStageLevels()
+    {
+        if (_config == null || _stage?.Panel == null || _speedSlider == null || _brightnessSlider == null) return;
+        bool wasLoading = _loading;
+        _loading = true;
+        if ((int)_speedSlider.Value != _roomEffectSpeed) _speedSlider.Value = _roomEffectSpeed;
+        int bright = Math.Clamp(_config.Ambience.BrightnessScale, 1, 100);
+        if ((int)_brightnessSlider.Value != bright) _brightnessSlider.Value = bright;
+        _loading = wasLoading;
+    }
+
     private double _effectPeak; // brightest color of the last seconds, 0-255
 
     private void PaintStage()
@@ -1216,6 +1232,7 @@ public partial class RoomView
         {
             if (_stage != null) foreach (var (on, show) in _modes) show(on());
             RefreshStageLights();
+            ShowStageLevels();
         }
 
         var colors = CurrentRoomColors();

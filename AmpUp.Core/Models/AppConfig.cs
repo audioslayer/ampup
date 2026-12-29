@@ -865,6 +865,20 @@ public class AmbienceConfig
     public ColorPalette? RoomPalette { get; set; } // the room's own palette, null = never picked one
     public int RoomTemperatureKelvin { get; set; } = 3500;
     public int RoomEffectSpeed { get; set; } = 50;
+    /// <summary>Speed for effects without their own; 0 = not known yet.</summary>
+    public int RoomBaseSpeed { get; set; }
+    /// <summary>Every effect comes back at the speed and brightness it was last set to.</summary>
+    public bool RememberEffectTuning { get; set; } = true;
+    /// <summary>Replaced as a whole when it changes, since saving can happen on another thread.</summary>
+    public List<RoomEffectTuning> EffectTuning { get; set; } = new();
+}
+
+/// <summary>What was set while a room effect played. Null = never touched.</summary>
+public class RoomEffectTuning
+{
+    public string Effect { get; set; } = "";
+    public int? Speed { get; set; }
+    public int? Brightness { get; set; }
 }
 
 public class HALightConfig

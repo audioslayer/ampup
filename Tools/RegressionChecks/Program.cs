@@ -532,12 +532,70 @@ foreach (var effect in Enum.GetValues<LightEffect>().Where(e => RoomScenes.Has(e
     Check(key.DynamicStateSource == "room_music_reactive", "A key that opens a Space can keep glowing for Music Reactive");
 }
 
+// ── One effect fades into the next ──
+{
+    static byte[] Strip(byte r, byte b) { var f = new byte[45]; for (int i = 0; i < 15; i++) (f[i * 3], f[i * 3 + 2]) = (r, b); return f; }
+    static int Off((byte R, byte G, byte B) a, (byte R, byte G, byte B) b) => Math.Abs(a.R - b.R) + Math.Abs(a.G - b.G) + Math.Abs(a.B - b.B);
+    var (red, blue) = (Strip(200, 0), Strip(0, 200));
+    var plain = new RoomFade(new RoomPicture(red, null, 0, "A"), 1f, 50, 1000);
+    var (start, none) = plain.Apply(blue, null, 1000);
+    var (middle, _) = plain.Apply(blue, null, 1500);
+    var (end, _) = plain.Apply(blue, null, 2000);
+    Check(none == null && start[0] == 200 && Math.Abs(middle[0] - 100) <= 1 && Math.Abs(middle[2] - 100) <= 1 && end[0] == 0 && end[2] == 200, "Two plain effects fade into each other");
+    Check(!plain.IsDone(1999) && plain.IsDone(2000), "A fade ends");
+
+    var ocean = new RoomScene(LightEffect.Ocean, 5f);
+    var ink = new RoomScene(LightEffect.InkDrop, 9f);
+    var painted = new RoomFade(new RoomPicture(red, ocean, 0, "Ocean"), 1f, 50, 0);
+    Check(Off(painted.Apply(blue, ink, 0).Scene!.Value.At(0.3f, 0.6f), ocean.At(0.3f, 0.6f)) <= 3, "A fade starts with the old picture");
+    Check(Off(painted.Apply(blue, ink, 1000).Scene!.Value.At(0.3f, 0.6f), ink.At(0.3f, 0.6f)) == 0, "A fade ends with the new picture");
+    Check(painted.Apply(blue, null, 0).Scene is { } toStrip && Off(toStrip.At(0.3f, 0.6f), ocean.At(0.3f, 0.6f)) <= 3
+        && painted.Apply(blue, null, 1000).Scene!.Value.At(0.3f, 0.6f) == (0, 0, 200), "A painted effect fades into a plain one");
+    float jump = 0f;
+    var last = painted.Apply(blue, ink, 0).Scene!.Value.At(0.3f, 0.6f);
+    for (long t = 33; t <= 1000; t += 33) { var c = painted.Apply(blue, ink, t).Scene!.Value.At(0.3f, 0.6f); jump = Math.Max(jump, Off(c, last)); last = c; }
+    Check(jump < 90, $"A fade has no jumps (largest step {jump:F0} of 765)");
+
+    // Browsing fast: every fade starts from the one before, without piling up
+    var shown = new RoomPicture(red, ocean, 0, "Ocean");
+    int layers = 0;
+    for (int n = 1; n <= 40; n++)
+    {
+        var (frame, scene) = new RoomFade(shown, 1f, 50, n * 100).Apply(blue, ink with { Time = n }, n * 100 + 50);
+        shown = new RoomPicture(frame, scene, n * 100 + 50, "x");
+        layers = 0;
+        for (var under = scene!.Value.Under; under != null; under = under.Scene.Under) layers++;
+    }
+    Check(layers <= 4, $"Browsing fast doesn't pile up fades ({layers} layers)");
+}
+
+// ── Light knobs ──
+{
+    var picks = new AppConfig { FavoriteEffects = new() { "Ocean", "Aurora", "nonsense", "Ocean", "Fire" } };
+    var pool = AmpUp.Services.RoomKnobs.Pool(picks);
+    var dice = new Random(1);
+    Check(pool.SequenceEqual(new[] { LightEffect.Ocean, LightEffect.Aurora, LightEffect.Fire }), "The effect knob goes through the favorites");
+    Check(AmpUp.Services.RoomKnobs.Pool(new AppConfig()).Count == 16, "Without favorites the effect knob goes through the painted scenes");
+    Check(AmpUp.Services.RoomKnobs.Step(pool, LightEffect.Fire, 1, dice) == LightEffect.Ocean && AmpUp.Services.RoomKnobs.Step(pool, LightEffect.Ocean, -1, dice) == LightEffect.Fire, "The effect knob goes round");
+    Check(AmpUp.Services.RoomKnobs.Step(pool, LightEffect.Lava, 1, dice) == LightEffect.Ocean && AmpUp.Services.RoomKnobs.Step(pool, null, -1, dice) == LightEffect.Fire, "From another effect it starts at the first or last favorite");
+    Check(Enumerable.Range(0, 50).All(_ => AmpUp.Services.RoomKnobs.Step(pool, LightEffect.Ocean, 0, dice) != LightEffect.Ocean), "Surprise me always changes the effect");
+    Check(AmpUp.Services.RoomKnobs.KelvinAt(0f) == 1800 && AmpUp.Services.RoomKnobs.KelvinAt(1f) == 6500
+        && AmpUp.Services.RoomKnobs.LevelOf("room_white", new AmbienceConfig { RoomTemperatureKelvin = AmpUp.Services.RoomKnobs.KelvinAt(0.4f) }) is { } back && MathF.Abs(back - 0.4f) < 0.012f, "The white knob runs from warm to cool and knows where it is");
+    var kept = new AppConfig();
+    kept.Ambience.EffectTuning.Add(new RoomEffectTuning { Effect = "Ocean", Speed = 20 });
+    var read = Newtonsoft.Json.JsonConvert.DeserializeObject<AppConfig>(Newtonsoft.Json.JsonConvert.SerializeObject(kept))!;
+    Check(read.Ambience.EffectTuning is [{ Effect: "Ocean", Speed: 20, Brightness: null }] && read.Ambience.RememberEffectTuning, "Each effect's speed and brightness are saved");
+    foreach (var action in new[] { "room_effect_next", "room_effect_prev", "room_effect_random" })
+        Check(AmpUp.Controls.ActionPicker.ActionMeta.ContainsKey(action), $"{action} is in the action list");
+}
+
 // ── Ready-made light Spaces ──
 foreach (var space in new[] { "Room Effects", "Room Music" })
 {
     var built = AmpUp.Services.SpaceTemplates.All.Single(t => t.Name == space).Build();
     var keys = built.DisplayKeys.Zip(built.Buttons, (Key, Button) => (Key, Button)).ToArray();
     Check(keys.Length == 12 && built.PageCount == 2, $"{space} has two full pages");
+    Check(built.EncoderContexts.Single().Knobs.Select(k => k.Target).SequenceEqual(new[] { "room_effect_cycle", "room_lights", "room_speed" }), $"{space}: the knobs are effect, brightness and speed");
     Check(keys.All(k => k.Button.Idx == k.Key.Idx + 100 && k.Key.DynamicStateSource == $"{k.Button.Action}:{k.Button.Path}"),
         $"{space}: every key glows for what it does");
     Check(keys.All(k => k.Button.Action switch

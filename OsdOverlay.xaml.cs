@@ -116,6 +116,10 @@ public partial class OsdOverlay : Window
     public void ShowNotice(string category, string title, string symbolName, string colorHex, double seconds)
         => Display(Math.Max(0.5, seconds), () => _card.ShowNotice(category, title, symbolName, colorHex));
 
+    /// <summary>A room effect that was just picked, playing in a small room.</summary>
+    public void ShowRoomEffect(string detail, string name, AmpUp.Core.Models.LightEffect effect)
+        => Display(DeviceDuration, () => _card.ShowRoomEffect(detail, name, effect));
+
     private void Display(double seconds, Action fill, bool keepsOpen = false)
     {
         if (_open && keepsOpen)
@@ -199,6 +203,8 @@ public partial class OsdOverlay : Window
         _ when target.StartsWith("ha_") => MaterialIconKind.HomeAssistant,
         _ when target.StartsWith("govee") => MaterialIconKind.LedStripVariant,
         "led_brightness" => MaterialIconKind.Brightness6,
+        "room_lights" => MaterialIconKind.HomeLightbulbOutline,
+        _ when AmpUp.Services.RoomKnobs.Find(target) is { } room => room.Icon,
         "none" or "" => null,
         _ => MaterialIconKind.Application
     };

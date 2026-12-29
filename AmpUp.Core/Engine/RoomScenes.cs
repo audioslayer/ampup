@@ -8,10 +8,37 @@ namespace AmpUp.Core.Engine;
 /// <param name="Colors">The palette picked for it, or null for its own colors.</param>
 public readonly record struct RoomScene(LightEffect Effect, float Time, BeatLight? Beat = null, SceneColors? Colors = null)
 {
+    /// <summary>The picture this one is fading in over, or null.</summary>
+    public SceneUnder? Under { get; init; }
+
+    /// <summary>A plain 15-LED effect taking part in a fade, instead of a painted one.</summary>
+    private byte[]? Strip { get; init; }
+
+    public static RoomScene FromStrip(byte[] frame45) => new(default, 0f) { Strip = frame45 };
+
+    private (byte R, byte G, byte B) Picture(float x, float y, float jump)
+    {
+        (byte R, byte G, byte B) c;
+        if (Strip is { } strip)
+        {
+            // Strips run along each light too, about as they do when they play on their own
+            float led = Math.Clamp(x * 14f + (y - 0.5f) * 6f, 0f, 14f);
+            int low = Math.Min((int)led, 13);
+            float t = led - low;
+            byte Of(int channel) => (byte)(strip[low * 3 + channel] + (strip[low * 3 + 3 + channel] - strip[low * 3 + channel]) * t + 0.5f);
+            c = (Of(0), Of(1), Of(2));
+        }
+        else c = RoomScenes.At(Effect, x, y, Time + jump, Colors);
+        if (Under is not { Amount: < 1f } under) return c;
+        var old = under.Scene.Picture(x, y, jump);
+        byte Mix(byte from, byte to) => (byte)(from + (to - from) * under.Amount + 0.5f);
+        return (Mix(old.R, c.R), Mix(old.G, c.G), Mix(old.B, c.B));
+    }
+
     /// <summary>The color for a place in the room, with the music in it.</summary>
     public (byte R, byte G, byte B) At(float x, float y)
     {
-        var (r, g, b) = RoomScenes.At(Effect, x, y, Time + (Beat?.Jump ?? 0f), Colors);
+        var (r, g, b) = Picture(x, y, Beat?.Jump ?? 0f);
         if (Beat == null) return (r, g, b);
         // The beat also travels along each light, not only from light to light
         float led = Math.Clamp(x + (y - 0.5f) * 0.45f, 0f, 1f) * 14f;

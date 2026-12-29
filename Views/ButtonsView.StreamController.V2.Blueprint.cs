@@ -650,7 +650,7 @@ public partial class ButtonsView
                     if (button != null && !string.IsNullOrWhiteSpace(button.Action) && button.Action != "none")
                         extras.Insert(0, "Press: " + V2LabelText(button, V2Gesture.Tap));
                     // Stepping through Spaces or pages has no level to show.
-                    ctl.ShowsLevel = kind != null && target is not ("sc_space_cycle" or "sc_page_cycle");
+                    ctl.ShowsLevel = kind != null && target is not ("sc_space_cycle" or "sc_page_cycle" or AmpUp.Services.RoomKnobs.Effect);
                     callout.Extra = string.Join(" \u00B7 ", extras);
                     UpdateBlueprintCalloutLevel(callout);
                 }

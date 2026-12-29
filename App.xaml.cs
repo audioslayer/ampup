@@ -427,6 +427,7 @@ public partial class App : Application
         _buttons.OnSpotifyShuffleToggle+= () => { _ = _spotify?.ToggleShuffleAsync(); };
         _buttons.OnSpotifyLikeToggle   += () => { _ = _spotify?.ToggleLikeAsync(); };
         _buttons.OnRoomEffectSet += HandleRoomEffectSet;
+        _buttons.OnRoomEffectStep += StepRoomEffect;
         _buttons.OnLightingModeToggle += HandleLightingModeToggle;
         _buttons.OnRoomLight += HandleRoomLight;
         _buttons.OnGoveeDeviceToggle += HandleGoveeDeviceToggle;
@@ -1804,6 +1805,13 @@ public partial class App : Application
                     ApplyRoomLightsBrightness(norm, pctRoom);
                 }
             }
+            else if (AmpUp.Services.RoomKnobs.HasLevel(knob.Target))
+            {
+                if (Environment.TickCount64 - _startupTick >= 8000
+                    && !IsResumeSettling
+                    && (DateTime.UtcNow - _connectedAt).TotalMilliseconds >= 2000)
+                    ApplyRoomKnob(knob.Target, VolumePipeline.ComputeVolume(e.Value, knob));
+            }
             else if (knob.Target.StartsWith("group:", StringComparison.OrdinalIgnoreCase))
             {
                 // Device Group — unified brightness control for grouped devices
@@ -2025,6 +2033,11 @@ public partial class App : Application
                 int pctRoom = (int)Math.Round(norm * 100);
                 ApplyRoomLightsBrightness(norm, pctRoom);
             }
+        }
+        else if (AmpUp.Services.RoomKnobs.HasLevel(knob.Target))
+        {
+            if (Environment.TickCount64 - _startupTick >= 8000 && !IsResumeSettling)
+                ApplyRoomKnob(knob.Target, VolumePipeline.ComputeVolume(rawValue, knob));
         }
         else if (knob.Target.StartsWith("group:", StringComparison.OrdinalIgnoreCase))
         {
@@ -2251,6 +2264,10 @@ public partial class App : Application
             _ when knob.Target.StartsWith("corsair_") => "Fan",
             _ => "VolumeHigh"
         };
+        if (knob.Target == AmpUp.Services.RoomKnobs.White)
+            (label, symbol) = ($"White light · {AmpUp.Services.RoomKnobs.KelvinAt(vol)} K", "WeatherSunny");
+        else if (knob.Target == AmpUp.Services.RoomKnobs.Speed)
+            (label, symbol, displayPct) = ("Effect speed", "Speedometer", Math.Max(displayPct, 1));
         if (!EnsureOsd()) return;
         _osdOverlay!.ShowVolume(label, displayPct, symbol);
     }
@@ -2402,6 +2419,11 @@ public partial class App : Application
             CycleN3Page(Math.Sign(e.Delta));
             return;
         }
+        if (knob.Target == AmpUp.Services.RoomKnobs.Effect)
+        {
+            if (Environment.TickCount64 - _startupTick >= 8000 && e.Delta != 0) StepRoomEffect(Math.Sign(e.Delta));
+            return;
+        }
 
         int current;
         if (knob.Target.StartsWith("obs:", StringComparison.OrdinalIgnoreCase)
@@ -2421,6 +2443,12 @@ public partial class App : Application
             // Continue from the real room brightness: each Space has its own encoder
             // position, so the first click after switching Spaces used to jump.
             current = roomRaw;
+        }
+        else if (AmpUp.Services.RoomKnobs.LevelOf(knob.Target, _config.Ambience) is { } roomLevel)
+        {
+            // Continue from the real setting; the encoder's own position is finer, so keep it while they agree
+            bool agrees = knob.LastRawValue >= 0 && Math.Abs(VolumePipeline.ComputeVolume(knob.LastRawValue, knob) - roomLevel) <= 0.012f;
+            current = agrees ? knob.LastRawValue : VolumePipeline.ComputeRawValue(roomLevel, knob);
         }
         else if (CanReadN3TargetVolume(knob.Target) && _mixer.GetVolume(knob) is var liveVolume && liveVolume >= 0f)
         {
@@ -2485,6 +2513,7 @@ public partial class App : Application
             && normalized != "monitor"
             && normalized != "led_brightness"
             && normalized != "room_lights"
+            && AmpUp.Services.RoomKnobs.Find(normalized) == null
             && normalized != "govee"
             && normalized != "corsair_pump_fan"
             && normalized != "corsair_case_fan"
@@ -4205,6 +4234,103 @@ public partial class App : Application
         });
     }
 
+    // ── Light knobs ───────────────────────────────────────────────────
+
+    private readonly Random _surprise = new();
+    private LightEffect? _browsedEffect; // picked with the knob or a key, not on the lights yet
+    private System.Windows.Threading.DispatcherTimer? _browseTimer;
+
+    /// <summary>One favorite on (1) or back (-1), or a random one (0). The name shows right away; the lights follow
+    /// when the knob rests for a moment, so turning past an effect doesn't start it.</summary>
+    private void StepRoomEffect(int steps) => Dispatcher.BeginInvoke(() =>
+    {
+        if (_config == null) return;
+        try
+        {
+            var view = _mainWindow?.GetRoomView();
+            var pool = AmpUp.Services.RoomKnobs.Pool(_config);
+            var now = _browsedEffect ?? (Enum.TryParse<LightEffect>(view?.ActiveEffect ?? _config.Ambience.RoomEffect, true, out var playing) ? playing : null);
+            var next = AmpUp.Services.RoomKnobs.Step(pool, now, steps, _surprise);
+            _browsedEffect = next;
+            if (_browseTimer == null)
+            {
+                _browseTimer = new() { Interval = TimeSpan.FromMilliseconds(180) };
+                _browseTimer.Tick += (_, _) =>
+                {
+                    _browseTimer.Stop();
+                    if (_browsedEffect is { } chosen) HandleRoomEffectSet(chosen.ToString());
+                    _browsedEffect = null;
+                };
+            }
+            _browseTimer.Stop();
+            _browseTimer.Start();
+            if (_config.Osd.ShowVolume && EnsureOsd())
+                _osdOverlay!.ShowRoomEffect($"Room effect · {pool.IndexOf(next) + 1} of {pool.Count}", view?.EffectName(next) ?? AmpUp.Services.RoomKeyChoices.Spaced(next.ToString()), next);
+        }
+        catch (Exception ex) { Logger.Log($"StepRoomEffect failed: {ex.Message}"); }
+    });
+
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, float> _roomKnobPending = new();
+
+    /// <summary>Effect speed or white light from a knob. Fast turns are merged, so the UI thread only does the last one.</summary>
+    private void ApplyRoomKnob(string target, float level)
+    {
+        bool waiting = _roomKnobPending.ContainsKey(target);
+        _roomKnobPending[target] = level;
+        if (target == AmpUp.Services.RoomKnobs.Speed) _config.Ambience.RoomEffectSpeed = Math.Max(1, (int)Math.Round(level * 100)); // the next click continues from it
+        else _config.Ambience.RoomTemperatureKelvin = AmpUp.Services.RoomKnobs.KelvinAt(level);
+        if (waiting) return;
+        Dispatcher.BeginInvoke(() =>
+        {
+            if (!_roomKnobPending.TryRemove(target, out float now) || _mainWindow?.GetRoomView() is not { } view) return;
+            try
+            {
+                if (target == AmpUp.Services.RoomKnobs.Speed) view.SetEffectSpeed(Math.Max(1, (int)Math.Round(now * 100)));
+                else
+                {
+                    if (!DynamicKeyStateProvider.IsRoomLit(HasCorsairLights)) TurnRoomLightsOn();
+                    if (view.TurnWhiteLight(AmpUp.Services.RoomKnobs.KelvinAt(now))) RefreshStreamControllerDynamicStateVisuals();
+                    _whiteRest ??= NewWhiteRest();
+                    _whiteRest.Stop();
+                    _whiteRest.Start();
+                }
+            }
+            catch (Exception ex) { Logger.Log($"Room knob {target} failed: {ex.Message}"); }
+        });
+    }
+
+    private System.Windows.Threading.DispatcherTimer? _whiteRest;
+
+    /// <summary>Lights that only the cloud reaches get the white once, when the knob rests.</summary>
+    private System.Windows.Threading.DispatcherTimer NewWhiteRest()
+    {
+        var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(700) };
+        timer.Tick += (_, _) =>
+        {
+            timer.Stop();
+            if (_mainWindow?.GetRoomView()?.IsWhiteLightOn != true) return;
+            SendCloudWhite(_config.Ambience.RoomTemperatureKelvin);
+            RefreshStreamControllerDynamicStateVisuals();
+        };
+        return timer;
+    }
+
+    /// <summary>The brightness an effect was left at, for lights that aren't dimmed through their colors. Lights that are off stay off.</summary>
+    internal void SendRestoredBrightness()
+    {
+        foreach (var dev in _config.Ambience.GoveeDevices)
+        {
+            if (!dev.PoweredOn) continue;
+            if (_goveeBle?.Handles(dev) == true) _goveeBle.SetBrightness(dev, dev.BrightnessScale);
+            else if (!string.IsNullOrWhiteSpace(dev.Ip))
+            {
+                if (AmbienceSync.GetSegmentCount(dev) > 0 && dev.UseSegmentProtocol && dev.SyncWithAmpUp) continue;
+                _ = AmbienceSync.SendBrightnessAsync(dev.Ip, dev.BrightnessScale);
+            }
+            else SendCloudBrightnessThrottled(dev, dev.BrightnessScale, false);
+        }
+    }
+
     private void StartGoveeLanPowerRefreshForStartup()
     {
         if (_config?.Ambience?.GoveeEnabled != true || _config.Ambience.GoveeDevices.Count == 0)
@@ -4647,7 +4773,10 @@ public partial class App : Application
         }
         // Off keeps the last brightness, so turning the lights on elsewhere isn't stuck at 1%
         if (pctRoom > 0)
+        {
             _config.Ambience.BrightnessScale = pctRoom;
+            Dispatcher.BeginInvoke(() => _mainWindow?.GetRoomView()?.RememberBrightness(pctRoom));
+        }
         Dispatcher.BeginInvoke(() => _mainWindow?.UpdateGoveeDeviceBrightness(null, norm, pctRoom > 0));
     }
 

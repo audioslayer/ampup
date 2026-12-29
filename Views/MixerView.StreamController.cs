@@ -224,7 +224,7 @@ public partial class MixerView
     // ── Refresh ───────────────────────────────────────────────────────
 
     /// <summary>Knobs that flip through Spaces or pages, or do nothing, have no level.</summary>
-    private static bool ScHasLevel(string target) => target is not ("none" or "" or "sc_space_cycle" or "sc_page_cycle");
+    private static bool ScHasLevel(string target) => target is not ("none" or "" or "sc_space_cycle" or "sc_page_cycle" or AmpUp.Services.RoomKnobs.Effect);
 
     private void RefreshN3Knobs()
     {
@@ -246,7 +246,7 @@ public partial class MixerView
                 if (KnobRangeText(_scRangeSliders[i]) is { } range) parts.Add(range);
                 parts.Add($"{_scSensitivitySliders[i].Value:F1}% per click");
             }
-            else parts.Add(target == "sc_space_cycle" ? "One click = next Space" : target == "sc_page_cycle" ? "One click = next page" : "Pick what this knob controls");
+            else parts.Add(target == "sc_space_cycle" ? "One click = next Space" : target == "sc_page_cycle" ? "One click = next page" : target == AmpUp.Services.RoomKnobs.Effect ? "One click = next favorite effect" : "Pick what this knob controls");
             SetKnobDetail(ui, _scTargetPickers[i], KnobApps(target, ScKnob(i)), parts);
             _scStage.Paint(i);
         }
@@ -426,6 +426,7 @@ public partial class MixerView
         if (_mixer == null || !ScHasLevel(knob.Target)) return (0, 0);
         float at = App.StreamControllerKnobPositions[knob.Idx];
         if (App.TryGetObsMixerLevels(knob, at, out float volume, out float peak)) return (volume, peak); // from OBS itself
+        if (_config != null && AmpUp.Services.RoomKnobs.LevelOf(knob.Target, _config.Ambience) is { } room) return (room, 0);
         if (knob.Target.StartsWith("ha_") || knob.Target.Split(':')[0] is "monitor" or "led_brightness") return (at, 0);
         volume = _mixer.GetVolume(knob);
         return (volume > 0 ? volume : at, Math.Min(_mixer.GetPeakLevel(knob) * 2.3f, 1f));

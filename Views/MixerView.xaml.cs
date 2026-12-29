@@ -62,6 +62,9 @@ public partial class MixerView : UserControl
         { "discord_output_volume", "Discord output volume" },
         { "sc_space_cycle", "Switch Spaces" },
         { "sc_page_cycle", "Switch pages" },
+        { AmpUp.Services.RoomKnobs.Effect, "Room effect" },
+        { AmpUp.Services.RoomKnobs.Speed, "Room effect speed" },
+        { AmpUp.Services.RoomKnobs.White, "Room white light" },
     };
 
     /// <summary>Old auto-generated title-case name ("Active Window", "Master") — used to detect
@@ -338,7 +341,7 @@ public partial class MixerView : UserControl
         if (_config?.Knobs.FirstOrDefault(k => k.Idx == idx) is { } knob)
         {
             var baseTarget = knob.Target.Contains(':') ? knob.Target.Split(':')[0] : knob.Target;
-            bool isNonAudio = baseTarget.StartsWith("ha_") || baseTarget == "monitor" || baseTarget == "led_brightness";
+            bool isNonAudio = baseTarget.StartsWith("ha_") || baseTarget == "monitor" || baseTarget == "led_brightness" || AmpUp.Services.RoomKnobs.HasLevel(baseTarget);
             // Only update knob arc directly for non-audio targets.
             // Audio targets are driven by LiveTimer_Tick via WASAPI — updating here
             // would fight with the WASAPI-reported volume causing oscillation.
@@ -504,7 +507,7 @@ public partial class MixerView : UserControl
             try
             {
                 var baseTarget = knob.Target.Contains(':') ? knob.Target.Split(':')[0] : knob.Target;
-                bool isNonAudio = baseTarget.StartsWith("ha_") || baseTarget == "monitor" || baseTarget == "led_brightness";
+                bool isNonAudio = baseTarget.StartsWith("ha_") || baseTarget == "monitor" || baseTarget == "led_brightness" || AmpUp.Services.RoomKnobs.HasLevel(baseTarget);
 
                 float vol;
                 float peak;
@@ -812,6 +815,10 @@ public partial class MixerView : UserControl
             if (goveeEnabled || corsairEnabled)
                 picker.AddItem("Room lights", "room_lights", MaterialIconKind.HomeLightbulbOutline, clrRoom,
                     "Brightness of all your room lights", keywords: "room brightness govee corsair");
+            if (goveeEnabled || corsairEnabled)
+                foreach (var room in AmpUp.Services.RoomKnobs.All)
+                    if (includeN3Nav || AmpUp.Services.RoomKnobs.HasLevel(room.Target)) // a knob with a start and an end can't step round
+                        picker.AddItem(room.Name, room.Target, room.Icon, room.Color, room.What, keywords: room.Keywords);
 
             if (hasGroups)
             {
@@ -1595,6 +1602,7 @@ public partial class MixerView : UserControl
         if (reserved.Contains(target)) return false;
 
         return !target.StartsWith("ha_", StringComparison.OrdinalIgnoreCase)
+            && !target.StartsWith("room_", StringComparison.OrdinalIgnoreCase)
             && !target.StartsWith("vm_", StringComparison.OrdinalIgnoreCase)
             && !target.StartsWith("sc_", StringComparison.OrdinalIgnoreCase);
     }

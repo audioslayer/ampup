@@ -589,6 +589,8 @@ public class BindingsView : UserControl
             "led_brightness" => MaterialIconKind.Brightness6,
             "discord_input_volume" => MaterialIconKind.Microphone,
             "discord_output_volume" => MaterialIconKind.Headset,
+            "room_lights" => MaterialIconKind.HomeLightbulbOutline,
+            _ when AmpUp.Services.RoomKnobs.Find(t) is { } room => room.Icon,
             _ when t.StartsWith("ha_") => MaterialIconKind.HomeAssistant,
             _ when t.StartsWith("govee") => MaterialIconKind.LightbulbOutline,
             _ when t.StartsWith("corsair_") => MaterialIconKind.Fan,
@@ -609,6 +611,7 @@ public class BindingsView : UserControl
         "any" or "apps" => Color.FromRgb(0x26, 0xC6, 0xDA),
         "system" or "output_device" => Color.FromRgb(0x42, 0xA5, 0xF5),
         "monitor" or "led_brightness" => Color.FromRgb(0xFF, 0xD5, 0x4F),
+        _ when AmpUp.Services.RoomKnobs.Find(target) is { } room => room.Color,
         _ => ThemeManager.Accent,
     };
 
@@ -657,6 +660,7 @@ public class BindingsView : UserControl
             "led_brightness" => "Turn Up LED brightness",
             "discord_input_volume" => "Discord input volume",
             "discord_output_volume" => "Discord output volume",
+            _ when AmpUp.Services.RoomKnobs.Find(t) is { } room => room.Name,
             _ when t.StartsWith("ha_") => FormatHATarget(t),
             _ when t.StartsWith("govee:") => "Govee",
             _ when t == "govee" => "Govee",

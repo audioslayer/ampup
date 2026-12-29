@@ -13,6 +13,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - **Four new Music Reactive styles:** Color Drop (every beat pours a new color over the room), Ping Pong (beats jump from side to side), Comets, and Energy (grows from calm blue to gold as the song builds).
 - **Four new VU Fill modes:** Sound River, Head-On (bass and high notes crash into each other), Beat Pads and Ripples.
 - **Keys and buttons for one music mode:** Music Reactive and VU Fill actions can now start a specific style. Press again to stop, and N3 keys glow for the one that's playing.
+- **Light knobs:** an N3 knob can go through your favorite room effects, with the name and a small picture of the room on screen. The lights change when you stop turning. On the N3 and the Turn Up, a knob can also set the effect speed, or a white light from warm to cool.
+- **Next, previous and surprise me** actions for room effects. They use your favorites, or the 16 new effects if you have fewer than two.
 - **All lights on** action: every room light in plain cool, bright, warm or candle white.
 - **New neon pictures for N3 light keys:** 77 icons for every effect in the pack, the music modes, Screen Sync, Game Mode and white light.
 - **Room Music** Space template with twelve music modes.
@@ -22,6 +24,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Changed
 - **The Room Effects Space template** is now the ten best effects plus cool and warm white, on two pages, instead of 40 effects on seven. Spaces you already have stay as they are.
+- In the Room Effects and Room Music Space templates, the three knobs are now effect, brightness and speed.
+- **Room effects fade into each other** instead of switching with a cut.
+- **Each room effect remembers its own speed and brightness.** Turn it off in Room > Colors if you want the same for all.
 - **Every section of every light gets used.** Each wall panel and light bar shows most of an effect instead of two or three colors of it, and a light that isn't in your room layout shows the whole effect instead of half.
 - **Ocean, Aurora and Nebula are repainted for the room:** about twice the colors on lights with sections, and about twice as bright. On the knobs they stay as they were.
 - **50 older effects are repainted for the room too**, from Fire, Candle and Lightning to Black Hole, Fireflies, Spots and Lava Lamp. Every section shows its own color, the dark ones are two to ten times as bright, and each has a set of colors of its own. They still follow a palette if you pick one, except the few with fixed colors such as Matrix and Inferno. On the knobs they stay as they were.

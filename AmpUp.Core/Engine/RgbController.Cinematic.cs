@@ -20,10 +20,13 @@ public partial class RgbController
     /// <summary>This engine draws for the room lights, where many older effects have more detail than on the knobs.</summary>
     public bool RoomLook { get; set; }
 
+    /// <summary>Scene seconds per second at this speed setting.</summary>
+    public static float SceneRate(int speed) => 0.25f + Math.Clamp(speed, 1, 100) / 100f * 1.5f;
+
     /// <summary>One line through the scene. Time adds up, so moving the Speed slider never makes it jump.</summary>
     private void RenderScene(GlobalLightConfig gl)
     {
-        _sceneTime += _refreshMs / 1000f * (0.25f + Math.Clamp(gl.EffectSpeed, 1, 100) / 100f * 1.5f);
+        _sceneTime += _refreshMs / 1000f * SceneRate(gl.EffectSpeed);
         // No palette means the colors the effect was designed with
         bool picked = gl.Palette != null || !string.IsNullOrEmpty(gl.PaletteName);
         if (picked && (_sceneColors == null || !ReferenceEquals(_sceneColorsOf, _globalPalette)) && _globalPalette is { } palette)

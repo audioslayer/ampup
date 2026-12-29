@@ -153,7 +153,7 @@ public sealed class OsdCard : Grid
     /// <summary>A new level; the bar slides to it.</summary>
     public void ShowVolume(string label, int percent, string symbolName)
     {
-        Fill("Volume", label, symbolName, ThemeManager.Accent);
+        Fill(symbolName is "Speedometer" or "WeatherSunny" ? "Room lights" : "Volume", label, symbolName, ThemeManager.Accent);
         _value.Text = $"{percent}%";
         _value.Visibility = _bar.Visibility = _arrow.Visibility = Visibility.Visible;
         _canOpen = true;
@@ -185,6 +185,12 @@ public sealed class OsdCard : Grid
 
     public void ShowNotice(string kind, string title, string symbolName, string colorHex) =>
         Fill(SentenceCase(kind), title, symbolName, HaloWheel.ParseColor(colorHex) ?? ThemeManager.Accent);
+
+    public void ShowRoomEffect(string detail, string name, LightEffect effect)
+    {
+        Fill(detail, name, "PaletteOutline", ThemeManager.Accent);
+        _icon.Content = new MiniLights(MiniLights.Scene.Room, effect);
+    }
 
     /// <summary>"ADDED TO LIKED SONGS" reads as "Added to liked songs", like the rest of the app.</summary>
     private static string SentenceCase(string text) =>
@@ -287,6 +293,7 @@ public sealed class OsdCard : Grid
         "ha_light" => "Home Assistant light",
         "ha_media" => "Home Assistant speaker",
         _ when target.StartsWith("govee:") => "Govee",
+        _ when AmpUp.Services.RoomKnobs.Find(target) is { } room => room.Name,
         _ => char.ToUpper(target[0]) + target[1..].Replace('_', ' ')
     };
 
@@ -301,6 +308,7 @@ public sealed class OsdCard : Grid
         _ when target.StartsWith("govee") => Color.FromRgb(0xFF, 0x6F, 0x00),
         "system" or "any" or "active_window" => Color.FromRgb(0x42, 0xA5, 0xF5),
         "led_brightness" => Color.FromRgb(0xFF, 0xD5, 0x4F),
+        _ when AmpUp.Services.RoomKnobs.Find(target) is { } room => room.Color,
         _ => ThemeManager.Accent
     };
 
