@@ -551,6 +551,15 @@ foreach (var effect in Enum.GetValues<LightEffect>().Where(e => RoomScenes.Has(e
     Check(places["bars"][0] > places["bars"][5] && leftWall[0] < leftWall[11], "A reversed light is passed the other way");
     Check(path.Of("gone", 5) == null && path.At("gone", 0.5f) == null, "A light that isn't on the path keeps to itself");
 
+    // Lights on the right wall come by how far back they hang, not by how far right
+    room.Devices.Add(new() { DeviceId = "pc", X = 11.5, Y = 3, Z = 2.5, SegmentCount = 12, LengthFt = 0.5 });
+    room.Devices.Add(new() { DeviceId = "rope", X = 11.5, Y = 5.2, Z = 6.5, SegmentCount = 42, LengthFt = 3 });
+    where.Recalculate(room);
+    var round = where.PathThrough(lights.Append(("pc", 12, false)));
+    float Middle(string id, int from, int count, int sections) => round.Of(id, sections)!.Skip(from).Take(count).Average();
+    var tour = new[] { Middle("wall", 12, 12, 24), Middle("screen", 0, 9, 9), Middle("wall", 0, 12, 24), Middle("pc", 0, 12, 12), Middle("rope", 0, 42, 42), Middle("bars", 0, 6, 12), Middle("bars", 6, 6, 12), Middle("lamp", 0, 1, 1) };
+    Check(tour.SequenceEqual(tour.Order()), "The path follows the walls round the room " + string.Join(" ", tour.Select(p => p.ToString("F2"))));
+
     // At any moment a comet is in one place, not in every light at once
     foreach (var effect in new[] { LightEffect.CometTrail, LightEffect.Scanner, LightEffect.PingPong })
     {

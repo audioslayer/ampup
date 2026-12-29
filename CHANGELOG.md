@@ -25,7 +25,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ### Changed
 - **The Room Effects Space template** is now the ten best effects plus cool and warm white, on two pages, instead of 40 effects on seven. Spaces you already have stay as they are.
 - In the Room Effects and Room Music Space templates, the three knobs are now effect, brightness and speed.
-- **What moves in a room effect now travels through all your lights,** one after the other in the order of your room layout, instead of crossing every light at the same time: the wave in Ocean, the pulses in Circuit, comets, scanners, racers and more. They also move slower, so you can follow them.
+- **What moves in a room effect now travels through all your lights,** one after the other along the walls of your room layout, instead of crossing every light at the same time: the wave in Ocean, the pulses in Circuit, comets, scanners, racers and more. They also move slower, so you can follow them.
 - **Room effects fade into each other** instead of switching with a cut.
 - **Each room effect remembers its own speed and brightness.** Turn it off in Room > Colors if you want the same for all.
 - **Every section of every light gets used.** Each wall panel and light bar shows most of an effect instead of two or three colors of it, and a light that isn't in your room layout shows the whole effect instead of half.

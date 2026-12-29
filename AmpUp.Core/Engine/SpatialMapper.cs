@@ -124,18 +124,15 @@ public class SpatialMapper
     /// The strip covers the lights, not the empty walls around them: the outermost lights get its ends, and a light
     /// with sections always gets a few LEDs, or a small light in a big room would only ever show one flat color.
     /// </summary>
-    private float OnStrip(float at) => _span < 1f ? at : (at - _low) / _span * 14f; // lights all in one spot stay there
-
-    private float _low, _span;
-
     private void UseWholeStrip()
     {
         float low = _deviceLedPositions.Values.Min(p => p.Start), high = _deviceLedPositions.Values.Max(p => p.End);
         float span = high - low;
-        (_low, _span) = (low, span);
         foreach (var (id, p) in _deviceLedPositions.ToArray())
         {
-            float start = OnStrip(p.Start), end = OnStrip(p.End);
+            // Lights all in one spot stay there
+            float Place(float at) => span < 1f ? at : (at - low) / span * 14f;
+            float start = Place(p.Start), end = Place(p.End);
             var device = _layout.Devices.FirstOrDefault(d => id == d.DeviceId || id == d.DeviceId + ":R");
             if (device?.SegmentCount > 1 && end - start < MinSpread)
             {
@@ -157,28 +154,50 @@ public class SpatialMapper
     }
 
     /// <summary>
-    /// One path through these lights in the order they hang. A light without a place comes first, a monitor light
-    /// hangs where the monitor is.
+    /// One path through these lights: along the walls, all the way round the room (or by the direction picked for the
+    /// room, if that isn't left to right). A light without a place comes first, a monitor light hangs where the monitor is.
     /// </summary>
     public LightPath PathThrough(IEnumerable<(string Id, int Sections, bool AtMonitor)> lights)
     {
         var stops = new List<LightPath.Stop>();
-        float? monitor = _layout.Monitor is { } m && _layout.Devices.Count > 0
-            ? OnStrip(ProjectPosition(m.X, m.Y, m.Z, _layout.Direction, _layout.WidthFt, _layout.DepthFt, _layout.HeightFt) * 14f) : null;
+        float? monitor = _layout.Monitor is { } m && _layout.Devices.Count > 0 ? Order(m.X, m.Y, m.Z) : null;
         foreach (var (id, sections, atMonitor) in lights)
         {
             bool reversed = _deviceReversed.TryGetValue(id, out var r) && r;
-            if (!_deviceLedPositions.TryGetValue(id, out var place))
+            if (_layout.Devices.FirstOrDefault(d => d.DeviceId == id) is not { } place)
                 stops.Add(new(id, false, sections, false, atMonitor && monitor is { } at ? at : -1f));
-            else if (sections > 1 && _deviceLedPositions.TryGetValue(id + ":R", out var right))
+            else if (sections > 1 && place.SplitLR && place.SegmentCount > 1)
             {
                 // The first half of the sections is the right unit
-                stops.Add(new(id, false, sections / 2, reversed, (right.Start + right.End) / 2f));
-                stops.Add(new(id, true, sections - sections / 2, reversed, (place.Start + place.End) / 2f));
+                stops.Add(new(id, false, sections / 2, reversed, Order(place.X + place.SplitGapFt / 2, place.Y, place.Z)));
+                stops.Add(new(id, true, sections - sections / 2, reversed, Order(place.X - place.SplitGapFt / 2, place.Y, place.Z)));
             }
-            else stops.Add(new(id, false, sections, reversed, (place.Start + place.End) / 2f));
+            else stops.Add(new(id, false, sections, reversed, Order(place.X, place.Y, place.Z)));
         }
+        if (_layout.Direction == EffectDirection.LeftToRight) StartAfterWidestGap(stops, 2f * (float)(_layout.WidthFt + _layout.DepthFt));
         return new LightPath(stops);
+    }
+
+    private float Order(double x, double y, double z)
+    {
+        double w = _layout.WidthFt, d = _layout.DepthFt;
+        if (_layout.Direction != EffectDirection.LeftToRight) return ProjectPosition(x, y, z, _layout.Direction, w, d, _layout.HeightFt);
+        // Feet along the walls to the spot nearest to it: front wall, right wall, back wall, left wall
+        (x, y) = (Math.Clamp(x, 0, w), Math.Clamp(y, 0, d));
+        double front = y, right = w - x, back = d - y, left = x, nearest = Math.Min(Math.Min(front, right), Math.Min(back, left));
+        return (float)(nearest == front ? x : nearest == right ? w + y : nearest == back ? w + d + (w - x) : 2 * w + d + (d - y));
+    }
+
+    /// <summary>The walls go round, so the path begins where the widest stretch without a light ends.</summary>
+    private static void StartAfterWidestGap(List<LightPath.Stop> stops, float round)
+    {
+        var at = stops.Where(s => s.Order >= 0f).Select(s => s.Order).Order().ToArray();
+        if (at.Length < 2) return;
+        float widest = at[0] + round - at[^1], start = at[0];
+        for (int i = 1; i < at.Length; i++)
+            if (at[i] - at[i - 1] > widest) (widest, start) = (at[i] - at[i - 1], at[i]);
+        for (int i = 0; i < stops.Count; i++)
+            if (stops[i].Order >= 0f && stops[i].Order < start) stops[i] = stops[i] with { Order = stops[i].Order + round };
     }
 
     /// <summary>The LED (0–14) and the place on the light (0–1) of each section.</summary>
