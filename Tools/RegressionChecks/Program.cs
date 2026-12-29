@@ -716,6 +716,71 @@ foreach (var effect in Enum.GetValues<LightEffect>().Where(e => RoomScenes.Has(e
     }
 }
 
+// ── The Space map: no wire crosses another or runs behind a card ──
+{
+    var dice = new Random(7);
+    int crossed = 0, behind = 0, overlap = 0, lost = 0, maps = 400;
+    string worst = "";
+    var bySize = new SortedDictionary<int, int>();
+    for (int m = 0; m < maps; m++)
+    {
+        int n = dice.Next(0, 15);
+        var spaces = Enumerable.Range(0, n).Select(i => ($"S{i}", new System.Windows.Size(dice.Next(3) switch { 0 => 610, 1 => 412, _ => 214 }, 196))).ToList();
+        var links = new List<AmpUp.Services.SpaceMapLayout.Link>();
+        // Every key opens one Space; Home also has the round buttons and knobs below its keys
+        var free = spaces.Select(s => s.Item1).Append("").ToDictionary(s => s, s => Enumerable.Range(0, s == "" ? 12 : 6).OrderBy(_ => dice.Next()).ToList());
+        for (int i = 0; i < n; i++)
+            for (int k = dice.Next(5) == 0 ? 0 : 1 + dice.Next(2); k > 0; k--) // some have no way in, some two
+            {
+                string from = dice.Next(3) > 0 || i == 0 ? "" : $"S{dice.Next(n)}";
+                if (free[from].Count == 0) continue;
+                int slot = free[from][0];
+                free[from].RemoveAt(0);
+                links.Add(new(from, $"S{i}", (slot < 6 ? 69 + slot / 3 * 64 : 268 + (slot - 6) / 3 * 44) + (slot % 3 - 1) * 7));
+            }
+        links.RemoveAll(l => l.From == l.To);
+        var map = new AmpUp.Services.SpaceMapLayout(spaces, new System.Windows.Size(214, 338), links);
+        var cards = spaces.Select(s => (Name: s.Item1, Area: new System.Windows.Rect(map.At[s.Item1], s.Item2))).Append((Name: "", Area: new System.Windows.Rect(map.At[""], new System.Windows.Size(214, 338)))).ToList();
+        for (int a = 0; a < cards.Count; a++)
+        {
+            for (int b = 0; b < a; b++) if (cards[a].Area.IntersectsWith(cards[b].Area)) overlap++;
+            if (cards[a].Area.Left < 0 || cards[a].Area.Top < 0 || cards[a].Area.Right > map.Width + 0.01 || cards[a].Area.Bottom > map.Height + 0.01) lost++;
+        }
+        if (map.Wires.Count != map.Reached.Count - 1) lost++;
+        var pieces = map.Wires.SelectMany((w, i) => w.Points.Zip(w.Points.Skip(1), (p, q) => (Wire: i, Line: new System.Windows.Rect(p, q)))).ToList();
+        foreach (var (wire, line) in pieces)
+        {
+            foreach (var card in cards)
+            {
+                var inside = card.Area;
+                inside.Inflate(-1, -1);
+                if (inside.IntersectsWith(line)) behind++;
+            }
+            foreach (var other in pieces.Where(o => o.Wire < wire && o.Line.IntersectsWith(line)))
+            {
+                if (map.Wires[wire].Link is var x && map.Wires[other.Wire].Link is var y && x.From == y.From && x.Y == y.Y) continue; // one key opens both
+                crossed++;
+                bySize[n] = bySize.GetValueOrDefault(n) + 1;
+                if (worst == "") worst = $"map {m}: {map.Wires[wire].Link} / {map.Wires[other.Wire].Link}";
+            }
+        }
+    }
+    Check(overlap == 0 && lost == 0, $"Space map: every card has its own place and every Space its wire ({overlap}, {lost})");
+    Check(behind == 0, $"Space map: no wire runs behind a card ({behind})");
+    Console.WriteLine("     crossings by number of Spaces: " + string.Join(" ", bySize.Select(b => $"{b.Key}:{b.Value}")));
+    Check(bySize.Where(b => b.Key <= 5).Sum(b => b.Value) == 0, "Space map: up to five Spaces never have crossing wires");
+    Check(crossed < maps * 2.5, $"Space map: wires hardly cross with up to 14 Spaces ({crossed / (double)maps:F1} per random map; first: {worst})");
+
+    // Six Spaces like a real setup: three from Home, two from the last of them, one that nothing opens
+    var usual = new AmpUp.Services.SpaceMapLayout(new[] { ("Spotify", 214.0), ("Lights", 412), ("Effects", 412), ("Music", 412), ("Podcasts", 214), ("Lighting", 412) }
+        .Select(s => (s.Item1, new System.Windows.Size(s.Item2, 196))).ToList(), new System.Windows.Size(214, 338),
+        new AmpUp.Services.SpaceMapLayout.Link[] { new("", "Spotify", 62), new("", "Podcasts", 69), new("", "Lighting", 76), new("Lighting", "Music", 76), new("Lighting", "Effects", 140) });
+    var parts = usual.Wires.SelectMany((w, i) => w.Points.Zip(w.Points.Skip(1), (p, q) => (Wire: i, Line: new System.Windows.Rect(p, q)))).ToList();
+    Check(!parts.Any(a => parts.Any(b => a.Wire < b.Wire && a.Line.IntersectsWith(b.Line))), "Space map: a usual setup has no crossings at all");
+    Check(usual.At["Spotify"].Y < usual.At["Podcasts"].Y && usual.At["Podcasts"].Y < usual.At["Lighting"].Y && usual.At["Music"].X > usual.At["Lighting"].X && !usual.Reached.Contains("Lights"),
+        "Space map: Spaces follow the order of the keys that open them, from left to right");
+}
+
 // ── Light knobs ──
 {
     var picks = new AppConfig { FavoriteEffects = new() { "Ocean", "Aurora", "nonsense", "Ocean", "Fire" } };

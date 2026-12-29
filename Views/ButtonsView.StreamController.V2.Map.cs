@@ -13,8 +13,8 @@ using Material.Icons.WPF;
 namespace AmpUp.Views;
 
 /// <summary>
-/// Map view of the N3 Buttons page: every Space as a small 3x2 card, with a colored wire from
-/// each key, side button or knob press to the Space it opens. A Space nothing opens says so.
+/// Map view of the N3 Buttons page: every Space as a small card with all its pages side by side, with a colored wire from
+/// the key, side button or knob press that opens it (see <see cref="Services.SpaceMapLayout"/>). A Space nothing opens says so.
 /// Clicking a key selects it (and shows its Space on the N3), so the command bar can rewire it.
 /// </summary>
 public partial class ButtonsView
@@ -22,7 +22,14 @@ public partial class ButtonsView
     private const double MapKey = 58, MapGap = 6, MapPad = 14, MapHead = 40;
     private const double MapCardW = 3 * MapKey + 2 * MapGap + 2 * MapPad;
     private const double MapCardH = MapHead + 2 * MapKey + MapGap + MapPad;
-    private const double MapColGap = 74, MapRowGap = 34;
+    private const double MapPageStep = 3 * MapKey + 2 * MapGap + 22; // from one page to the next
+    private const int MapMaxPages = 3; // more would shrink the whole map; the rest is only counted
+
+    private static double MapWidthOf(int pages) => MapCardW + (Math.Min(pages, MapMaxPages) - 1) * MapPageStep;
+
+    /// <summary>Top left corner of a key on its Space's card. Slots count on through the pages.</summary>
+    private static Point MapKeyAt(int slot) =>
+        new(MapPad + slot / StreamControllerKeysPerPage * MapPageStep + slot % 3 * (MapKey + MapGap), MapHead + slot % StreamControllerKeysPerPage / 3 * (MapKey + MapGap));
 
     private Border? _v2MapCard;
     private Grid? _v2MapHost;
@@ -80,43 +87,34 @@ public partial class ButtonsView
         canvas.Children.Clear();
         var n3 = _config.N3;
 
-        // Home sits on the left, over the side buttons and knobs; the Spaces fill columns to its right.
+        // Home sits on the left, over the side buttons and knobs; the Spaces it opens follow in columns to its right.
         int count = n3.Folders.Count;
-        int columns = Math.Max(1, count <= 4 ? 2 : count <= 9 ? 3 : 4);
-        int rows = Math.Max(1, (int)Math.Ceiling(count / (double)columns));
-        double homeX = 0, spacesX = MapCardW + MapColGap + 30;
-        double leftH = MapCardH + 24 + 118;
-        double gridH = rows * MapCardH + (rows - 1) * MapRowGap;
-        double height = Math.Max(leftH, gridH);
-        canvas.Width = count == 0 ? MapCardW + 420 : spacesX + columns * MapCardW + (columns - 1) * MapColGap;
-        canvas.Height = height;
+        var pagesOf = new Dictionary<string, int> { [""] = Math.Max(1, n3.PageCount) };
+        foreach (var f in n3.Folders) pagesOf[f.Name] = Math.Max(1, f.PageCount);
+        double controlsY = MapCardH + 24; // side buttons and knobs reach every Space, so they get their own card under Home
+        static Point ControlOffset(int i) => new(MapPad + MapKey / 2 + i % 3 * (MapKey + MapGap), 28 + 20 + i / 3 * 44);
 
-        var at = new Dictionary<string, Point> { [""] = new(homeX, (height - leftH) / 2) };
-        for (int i = 0; i < count; i++)
-            at[n3.Folders[i].Name] = new(spacesX + i % columns * (MapCardW + MapColGap), (height - gridH) / 2 + i / columns * (MapCardH + MapRowGap));
-
-        // Side buttons and knobs reach every Space, so they get their own card under Home.
-        var controls = new Point(homeX, at[""].Y + MapCardH + 24);
-        Point ControlSpot(int i) => new(controls.X + MapPad + MapKey / 2 + i % 3 * (MapKey + MapGap), controls.Y + 28 + 20 + i / 3 * 44);
-
-        // Collect the wires first: they also tell which Spaces can be reached.
-        // Spot = the key itself, Card = the card it sits on.
-        var wires = new List<(Point Spot, Rect Card, string To)>();
-        Rect CardAt(Point p) => new(p.X, p.Y, MapCardW, MapCardH);
+        // Everything that opens a Space, and where it sits on its card
+        var openers = new List<(string From, Point? Key, double Y, string To)>();
+        // Keys in one row leave the card a few pixels apart so their wires stay separate
+        static double Spread(double x) => (x - MapCardW / 2) / (MapKey + MapGap) * 7;
         foreach (var (space, buttons, backKey) in n3.Folders.Select(f => (f.Name, f.Buttons, f.BackKeyEnabled)).Prepend(("", n3.Buttons, false)))
         {
-            int limit = (space.Length == 0 ? Math.Max(1, n3.PageCount) : Math.Max(1, n3.Folders.First(f => f.Name == space).PageCount)) * StreamControllerKeysPerPage;
-            foreach (var b in buttons)
+            int limit = pagesOf[space] * StreamControllerKeysPerPage;
+            foreach (var b in buttons.OrderBy(b => b.Idx))
             {
                 int key = b.Idx - StreamControllerDisplayKeyBase;
                 if (key < 0 || key >= limit) continue;
-                int slot = key + (backKey ? 1 : 0);
-                foreach (var to in V2SpacesOpenedBy(b))
+                if (backKey && key == StreamControllerKeysPerPage - 1) continue; // the Back key pushed it off the first page
+                int slot = key + (backKey && key < StreamControllerKeysPerPage ? 1 : 0);
+                foreach (var to in V2SpacesOpenedBy(b).Distinct())
                 {
-                    var spot = slot < StreamControllerKeysPerPage
-                        ? new Point(at[space].X + MapPad + MapKey / 2 + slot % 3 * (MapKey + MapGap), at[space].Y + MapHead + MapKey / 2 + slot / 3 * (MapKey + MapGap))
-                        : new Point(at[space].X + MapCardW, at[space].Y + 20); // on a later page
-                    wires.Add((spot, CardAt(at[space]), to));
+                    if (slot >= StreamControllerKeysPerPage * MapMaxPages) openers.Add((space, null, MapHead - 10, to)); // on a page that isn't drawn
+                    else
+                    {
+                        var center = MapKeyAt(slot) + new Vector(MapKey / 2, MapKey / 2);
+                        openers.Add((space, center, center.Y + Spread(center.X), to));
+                    }
                 }
             }
         }
@@ -124,19 +122,26 @@ public partial class ButtonsView
         {
             var b = n3.Buttons.FirstOrDefault(x => x.Idx == StreamControllerSideButtonBase + i);
             if (b == null) continue;
-            foreach (var to in V2SpacesOpenedBy(b)) wires.Add((ControlSpot(i), new Rect(controls.X, controls.Y, MapCardW, 118), to));
+            var center = ControlOffset(i) + new Vector(0, controlsY);
+            foreach (var to in V2SpacesOpenedBy(b).Distinct()) openers.Add(("", center, center.Y + Spread(center.X), to));
         }
+        openers.RemoveAll(o => o.To.Length == 0 || o.To == o.From || !pagesOf.ContainsKey(o.To));
         // A knob that flips through the Spaces reaches all of them.
         bool knobReachesAll = Enumerable.Range(0, 3).Any(i => n3.Knobs.Any(k => k.Idx == i && k.Target == "sc_space_cycle"));
-        var reached = wires.Select(w => w.To).ToHashSet();
 
-        // Wires run behind the cards so they never cross key art; a dot on the key shows its wire's color.
-        var links = wires.Where(w => w.To.Length > 0 && at.ContainsKey(w.To)).Distinct().ToList();
-        foreach (var w in links) AddV2MapWire(canvas, w.Spot, w.Card, CardAt(at[w.To]), V2SpaceColor(w.To));
+        var map = new Services.SpaceMapLayout(n3.Folders.Select(f => (f.Name, new Size(MapWidthOf(pagesOf[f.Name]), MapCardH))).DistinctBy(f => f.Name).ToList(),
+            new Size(MapWidthOf(pagesOf[""]), controlsY + 118), openers.Select(o => new Services.SpaceMapLayout.Link(o.From, o.To, o.Y)).ToList());
+        var (at, reached) = (map.At, map.Reached);
+        canvas.Width = count == 0 ? MapWidthOf(pagesOf[""]) + 420 : map.Width;
+        canvas.Height = map.Height;
+        var controls = at[""] + new Vector(0, controlsY);
+        Point ControlSpot(int i) => controls + (Vector)ControlOffset(i);
 
-        canvas.Children.Add(BuildV2MapSpace("", at[""], Math.Max(1, n3.PageCount), n3.DisplayKeys, n3.Buttons, back: false, reachable: true));
+        foreach (var wire in map.Wires) AddV2MapWire(canvas, wire.Points, V2SpaceColor(wire.Link.To));
+
+        canvas.Children.Add(BuildV2MapSpace("", at[""], pagesOf[""], n3.DisplayKeys, n3.Buttons, back: false, reachable: true));
         foreach (var f in n3.Folders)
-            canvas.Children.Add(BuildV2MapSpace(f.Name, at[f.Name], Math.Max(1, f.PageCount), f.DisplayKeys, f.Buttons, f.BackKeyEnabled, reached.Contains(f.Name) || knobReachesAll));
+            canvas.Children.Add(BuildV2MapSpace(f.Name, at[f.Name], pagesOf[f.Name], f.DisplayKeys, f.Buttons, f.BackKeyEnabled, reached.Contains(f.Name) || knobReachesAll));
         AddV2MapControls(canvas, controls, ControlSpot);
 
         if (count == 0)
@@ -144,18 +149,16 @@ public partial class ButtonsView
             var hint = UiKit.MutedText("Spaces you create show up here, wired to the keys that open them.", 14);
             hint.TextWrapping = TextWrapping.Wrap;
             hint.Width = 300;
-            At(hint, MapCardW + 60, height / 2 - 24);
+            At(hint, MapWidthOf(pagesOf[""]) + 60, map.Height / 2 - 24);
             canvas.Children.Add(hint);
         }
 
-        foreach (var group in links.GroupBy(w => w.Spot))
+        // The color of a key's dot says which Space it opens, also for a second way into one that has its wire elsewhere
+        foreach (var group in openers.Where(o => o.Key != null).GroupBy(o => (o.From, o.Key)))
         {
             int n = 0;
-            foreach (var w in group)
-            {
-                if (w.Spot.X >= w.Card.Right) continue; // a later page: the wire leaves from the header
-                AddV2MapDot(canvas, new Point(w.Spot.X + 19 - 13 * n++, w.Spot.Y - 19), 12, V2SpaceColor(w.To));
-            }
+            foreach (var o in group)
+                AddV2MapDot(canvas, at[o.From] + (Vector)o.Key!.Value + new Vector(19 - 13 * n++, -19), 12, V2SpaceColor(o.To));
         }
     }
 
@@ -167,27 +170,28 @@ public partial class ButtonsView
         canvas.Children.Add(dot);
     }
 
-    private static void AddV2MapWire(Canvas canvas, Point spot, Rect source, Rect target, Color color)
+    /// <summary>Straight pieces with round corners.</summary>
+    private static void AddV2MapWire(Canvas canvas, IReadOnlyList<Point> points, Color color)
     {
-        // Leave on the side facing the target; Spaces in the same column connect on their left.
-        bool right = target.Left > source.Right;
-        bool enterRight = target.Right < source.Left;
-        // Keys in one row leave the card a few pixels apart so their wires stay separate.
-        double lane = (spot.X - (source.Left + source.Width / 2)) / (MapKey + MapGap) * 9;
-        var from = new Point(right ? source.Right : source.Left, spot.X >= source.Right ? spot.Y : spot.Y + lane);
-        var to = new Point(enterRight ? target.Right : target.Left, target.Top + 20);
-        double reach = Math.Max(36, Math.Abs(to.X - from.X) * 0.45);
-        double bendOut = right ? reach : -reach, bendIn = enterRight ? reach : -reach;
-        var figure = new PathFigure { StartPoint = from };
-        figure.Segments.Add(new BezierSegment(new Point(from.X + bendOut, from.Y), new Point(to.X + bendIn, to.Y), to, true));
-        var brush = new SolidColorBrush(color);
+        var figure = new PathFigure { StartPoint = points[0] };
+        for (int i = 1; i < points.Count - 1; i++)
+        {
+            Vector back = points[i - 1] - points[i], on = points[i + 1] - points[i];
+            if (back.Length < 0.1 || on.Length < 0.1) continue;
+            double r = Math.Min(12, Math.Min(back.Length, on.Length) / 2);
+            back.Normalize();
+            on.Normalize();
+            figure.Segments.Add(new LineSegment(points[i] + back * r, true));
+            figure.Segments.Add(new QuadraticBezierSegment(points[i], points[i] + on * r, true));
+        }
+        figure.Segments.Add(new LineSegment(points[^1], true));
         canvas.Children.Add(new Path
         {
-            Data = new PathGeometry { Figures = { figure } }, Stroke = brush, StrokeThickness = 2.4, Opacity = 0.9, IsHitTestVisible = false,
-            Effect = new DropShadowEffect { Color = color, BlurRadius = 9, ShadowDepth = 0, Opacity = 0.7 },
+            Data = new PathGeometry { Figures = { figure } }, Stroke = new SolidColorBrush(color), StrokeThickness = 2.2, IsHitTestVisible = false,
+            Effect = new DropShadowEffect { Color = color, BlurRadius = 8, ShadowDepth = 0, Opacity = 0.55 },
         });
-        AddV2MapDot(canvas, from, 9, color);
-        AddV2MapDot(canvas, to, 12, color);
+        AddV2MapDot(canvas, points[0], 9, color);
+        AddV2MapDot(canvas, points[^1], 12, color);
     }
 
     private FrameworkElement BuildV2MapSpace(string space, Point at, int pages, List<StreamControllerDisplayKeyConfig> keys, List<ButtonConfig> buttons, bool back, bool reachable)
@@ -199,7 +203,7 @@ public partial class ButtonsView
         var head = new DockPanel { Width = MapCardW - 2 * MapPad + 8, Height = 28, LastChildFill = true, Background = Brushes.Transparent, Cursor = Cursors.Hand, ToolTip = "Show it on the device" };
         var icon = new MaterialIcon { Kind = V2SpaceIcon(space), Width = 17, Height = 17, Foreground = new SolidColorBrush(color), VerticalAlignment = VerticalAlignment.Center };
         head.Children.Add(icon);
-        string note = !reachable ? "No way in" : pages > 1 ? $"{pages} pages" : "";
+        string note = !reachable ? "No way in" : pages > MapMaxPages ? $"{pages} pages" : "";
         if (note.Length > 0)
         {
             var tag = new TextBlock { Text = note, FontSize = 11, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 0, 4, 0) };
@@ -207,7 +211,7 @@ public partial class ButtonsView
             else
             {
                 tag.Foreground = new SolidColorBrush(V2SelectColor);
-                tag.ToolTip = "No key, button or knob opens this Space. Pick a key and choose this Space to connect it.";
+                tag.ToolTip = "Nothing leads here from Home. Pick a key and choose this Space to connect it.";
             }
             DockPanel.SetDock(tag, Dock.Right);
             head.Children.Add(tag);
@@ -228,20 +232,22 @@ public partial class ButtonsView
         At(head, MapPad, 6);
         body.Children.Add(head);
 
-        for (int slot = 0; slot < StreamControllerKeysPerPage; slot++)
+        int shown = Math.Min(pages, MapMaxPages);
+        for (int page = 1; page < shown; page++) body.Children.Add(BuildV2MapPageLine(space, page, current && _scCurrentPage == page, color));
+        for (int slot = 0; slot < shown * StreamControllerKeysPerPage; slot++)
         {
             bool isBack = back && slot == 0;
-            int idx = slot - (back ? 1 : 0);
+            int idx = slot - (back && slot < StreamControllerKeysPerPage ? 1 : 0); // Back only takes a place on the first page
             var cell = BuildV2MapKey(space, slot, isBack,
                 isBack ? null : keys.FirstOrDefault(k => k.Idx == idx),
                 isBack ? null : buttons.FirstOrDefault(b => b.Idx == StreamControllerDisplayKeyBase + idx), current);
-            At(cell, MapPad + slot % 3 * (MapKey + MapGap), MapHead + slot / 3 * (MapKey + MapGap));
+            At(cell, MapKeyAt(slot).X, MapKeyAt(slot).Y);
             body.Children.Add(cell);
         }
 
         var card = new Border
         {
-            Width = MapCardW, Height = MapCardH, CornerRadius = new CornerRadius(14), BorderThickness = new Thickness(current ? 2 : 1),
+            Width = MapWidthOf(pages), Height = MapCardH, CornerRadius = new CornerRadius(14), BorderThickness = new Thickness(current ? 2 : 1),
             BorderBrush = new SolidColorBrush(ThemeManager.WithAlpha(color, current ? (byte)0xEE : (byte)0x66)),
             Child = body,
         };
@@ -250,9 +256,34 @@ public partial class ButtonsView
         return card;
     }
 
+    /// <summary>"Page 2" above that page's keys, and a thin line between it and the page before. A click shows the page on the device.</summary>
+    private FrameworkElement BuildV2MapPageLine(string space, int page, bool current, Color color)
+    {
+        var part = new Canvas();
+        var label = new TextBlock { Text = $"Page {page + 1}", FontSize = 11, Padding = new Thickness(2, 6, 12, 6), Background = Brushes.Transparent, Cursor = Cursors.Hand, ToolTip = "Show this page on the device" };
+        if (current) label.Foreground = new SolidColorBrush(color);
+        else label.SetResourceReference(TextBlock.ForegroundProperty, "TextDimBrush");
+        label.MouseLeftButtonUp += (_, e) =>
+        {
+            e.Handled = true;
+            NavigateToFolderInEditor(space);
+            if (_scCurrentPage != page) NavigateStreamControllerPage(page - _scCurrentPage);
+            SetV2MapView(false);
+        };
+        At(label, 0, 6);
+        part.Children.Add(label);
+        var line = new Border { Width = 1, Height = 2 * MapKey + MapGap - 12, Background = new SolidColorBrush(ThemeManager.WithAlpha(color, 0x55)) };
+        At(line, -11.5, MapHead + 6);
+        part.Children.Add(line);
+        At(part, MapPad + page * MapPageStep, 0);
+        return part;
+    }
+
+    /// <param name="slot">Counts on through the pages.</param>
     private Border BuildV2MapKey(string space, int slot, bool isBack, StreamControllerDisplayKeyConfig? key, ButtonConfig? button, bool current)
     {
-        bool selected = current && !isBack && _scCurrentPage == 0 && _v2SelectionKind == V2SelectionKind.LcdKey
+        int page = slot / StreamControllerKeysPerPage;
+        bool selected = current && !isBack && _scCurrentPage == page && _v2SelectionKind == V2SelectionKind.LcdKey
                         && _scSelectedButtonIdx == button?.Idx;
         var image = new Image { Source = V2MapThumb(space, slot, isBack ? App.BuildBackKeyDisplay() : key), Stretch = Stretch.UniformToFill };
         RenderOptions.SetBitmapScalingMode(image, BitmapScalingMode.HighQuality);
@@ -273,8 +304,8 @@ public partial class ButtonsView
             e.Handled = true;
             CloseV2Catalog();
             NavigateToFolderInEditor(space);
-            if (_scCurrentPage != 0) NavigateStreamControllerPage(-_scCurrentPage);
-            OnV2KeyTileClick(slot);
+            if (_scCurrentPage != page) NavigateStreamControllerPage(page - _scCurrentPage);
+            OnV2KeyTileClick(slot % StreamControllerKeysPerPage);
             if (_v2OpenPanelTimer?.IsEnabled == true) OpenV2SidePanel();
         };
         return cell;
