@@ -6,7 +6,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ---
 
-## [Unreleased] - 2.1.0
+## [2.1.0] - 2026-12-29
 
 ### Added
 - **16 new room effects**, painted across the whole room: Synthwave, Hologram, Glow Tide, Ink Drop, Molten Gold, Storm Front, Neon City, Fusion Core, Neon Rain, Crystal Cave, Sakura, Circuit, Clash, Night Drive, Jellyfish and Toxic. Every section of a Govee light shows its own part of the picture.

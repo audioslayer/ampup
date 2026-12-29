@@ -18,7 +18,7 @@
 </p>
 
 <p align="center">
-  <a href="#new-in-20">New in 2.0</a> ·
+  <a href="#new-in-21">New in 2.1</a> ·
   <a href="#install">Install</a> ·
   <a href="#supported-hardware">Hardware</a> ·
   <a href="#features">Features</a> ·
@@ -37,6 +37,17 @@
 Amp Up replaces the original Turn Up desktop software with a fast, modern Windows app. It maps physical controls to Windows audio, apps, profiles, lighting, macros, devices, and automations while keeping the original mixer responsive and useful as a daily driver.
 
 The original **Turn Up mixer is the primary supported device**. Amp Up can also operate a TreasLin / VSDinside N3 natively, either by itself or alongside the Turn Up.
+
+## New in 2.1
+
+**Your whole room plays one picture.** Effects travel from light to light, and Screen Sync is faster and truer.
+
+- **16 new room effects,** 50 older ones repainted, and eight new music modes.
+- **Screen Sync and Game Mode react to sound:** the screen picks the colors, the bass flashes them.
+- **Proper HDR in Screen Sync,** and **Match colors** to line up each light with your screen.
+- **N3:** a Space map with every page, page arrows on the keys, and knobs for effects, speed, and white light.
+
+See the [2.1.0 release](https://github.com/audioslayer/ampup/releases/tag/v2.1.0) for everything that changed.
 
 ## New in 2.0
 
