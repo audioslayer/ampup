@@ -190,6 +190,7 @@ To connect, open **Tools → WebSocket Server Settings** in OBS, tick **Enable W
 - Add **Home Assistant lights** from a searchable picker grouped by room, then control power, brightness, and white balance and let room effects, Music Reactive, and VU Fill drive them (best for static colors and slow effects; optional Screen Sync).
 - Use static and animated room effects, Music Reactive (seven styles, from Bass Flash to Comets), VU Fill, Screen Sync, and Game Mode.
 - Screen Sync uses GPU capture (DXGI Desktop Duplication) with HDR tone-mapping. It samples the screen edges, picks dominant colors, and adjusts brightness to the scene.
+- Screen Sync and Game Mode can **react to sound**: screen colors that flash on bass hits, roll through the room or fill up with the loudness.
 - Screen Sync **Crop bars: Auto** leaves video bars out of the colors only while a browser or video player is fullscreen, so fullscreen YouTube on an ultrawide looks right while games and the desktop use the whole screen.
 - Set white balance per device and map light segments to screen edges, for example a rope light bent around a frame.
 - See your lights drawn like the real products, playing the effect live, and hover an effect to preview it before you pick it.

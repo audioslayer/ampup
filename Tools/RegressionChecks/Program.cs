@@ -627,6 +627,72 @@ foreach (var effect in Enum.GetValues<LightEffect>().Where(e => RoomScenes.Has(e
     Check(layers <= 4, $"Browsing fast doesn't pile up fades ({layers} layers)");
 }
 
+// ── Screen Sync that reacts to sound ──
+{
+    (byte R, byte G, byte B) orange = (120, 60, 10);
+    static BeatSnapshot Hit(int count, float age, float loud = 0.6f) => new(new BeatHit(count, 0.9f, age), default, default, loud, loud, loud, true);
+    foreach (var mode in new[] { ScreenSoundMode.BassFlash, ScreenSoundMode.Waves, ScreenSoundMode.VuFill })
+    {
+        var quiet = new ScreenSoundPulse();
+        for (int i = 0; i < 60; i++) quiet.Advance(default, mode, 100, 0.033f);
+        Check(quiet.Light(orange, 0.5f, 0.5f) == orange && quiet.Light(default, 0.5f, 0.5f) == default, $"{mode}: without sound the lights show the plain screen");
+        // A beat every half second for eight seconds
+        var pulse = new ScreenSoundPulse();
+        int count = 0;
+        float low = 999, high = 0, hue = 0, dark = 0;
+        var firstPeak = (Level: 0f, At: 0); var lastPeak = firstPeak;
+        for (int i = 0; i < 240; i++)
+        {
+            if (i % 15 == 1) count++;
+            float since = (i + 14) % 15 * 33f;
+            pulse.Advance(Hit(count, since, MathF.Exp(-since / 200f)), mode, 100, 0.033f);
+            if (i < 120) continue;
+            var c = pulse.Light(orange, 0.5f, 0.5f);
+            (low, high) = (Math.Min(low, c.R), Math.Max(high, c.R));
+            if (c.R > 40) hue = Math.Max(hue, Math.Abs(c.G / (float)c.R - 0.5f));
+            dark = Math.Max(dark, pulse.Light(default, 0.5f, 0.5f).R);
+            if (i >= 225 && pulse.Light(orange, 0.05f, 0f).R > firstPeak.Level) firstPeak = (pulse.Light(orange, 0.05f, 0f).R, i);
+            if (i >= 225 && pulse.Light(orange, 0.40f, 0f).R > lastPeak.Level) lastPeak = (pulse.Light(orange, 0.40f, 0f).R, i);
+        }
+        Check(high > low * 2.5f && high > orange.R, $"{mode}: a beat clearly shows ({low:F0} to {high:F0})");
+        Check(hue < 0.03f, $"{mode}: the screen's color stays the same color ({hue:F3})");
+        Check(dark is > 5 and < 60, $"{mode}: on a black screen a hit is a small glow ({dark})");
+        if (mode == ScreenSoundMode.Waves) Check(lastPeak.At > firstPeak.At + 5, $"Waves reach a later light later ({firstPeak.At}, {lastPeak.At})");
+    }
+    (float Low, float High) Range(int strength)
+    {
+        var p = new ScreenSoundPulse();
+        float low = 999, high = 0;
+        for (int i = 0; i < 240; i++) { p.Advance(Hit(i / 15, i % 15 * 33f), ScreenSoundMode.BassFlash, strength, 0.033f); if (i > 120) { float v = p.Light(orange, 0, 0).R; low = Math.Min(low, v); high = Math.Max(high, v); } }
+        return (low, high);
+    }
+    var (gentle, strong) = (Range(10), Range(100));
+    Check(gentle.High - gentle.Low < (strong.High - strong.Low) * 0.3f, $"Strength goes from gentle to full ({gentle}, {strong})");
+    var noise = new ScreenSoundPulse();
+    noise.Advance(default, ScreenSoundMode.BassFlash, 100, 0.033f);
+    noise.Advance(Hit(1, 0), ScreenSoundMode.BassFlash, 100, 0.033f);
+    var speck = noise.Light((4, 0, 0), 0, 0);
+    Check(speck.R - speck.G <= 12, $"Noise in a dark picture doesn't turn into a bright spot ({speck})");
+    // Gunfire: ten hits a second, but no more than about six flashes
+    var burst = new ScreenSoundPulse();
+    int flashes = 0; float before = 0; bool rising = false;
+    for (int i = 0; i < 300; i++)
+    {
+        burst.Advance(Hit(i / 10, i % 10 * 10f), ScreenSoundMode.BassFlash, 100, 0.01f);
+        float v = burst.Light(orange, 0, 0).R;
+        if (v > before + 8 && !rising) { flashes++; rising = true; } else if (v < before) rising = false;
+        before = v;
+    }
+    Check(flashes <= 20, $"Rapid fire isn't a strobe ({flashes} flashes in 3 s)");
+
+    var saved = Newtonsoft.Json.JsonConvert.DeserializeObject<ScreenSyncConfig>("{}")!;
+    Check(saved.SoundMode == ScreenSoundMode.Off, "Screen Sync stays as it was until sound is turned on");
+    var derive = typeof(ButtonHandler).Assembly.GetTypes().Single(t => t.Name == "DynamicKeyStateProvider").GetMethod("DeriveSource")!;
+    Check((string)derive.Invoke(null, new object?[] { new ButtonConfig { Action = "room_screen_sound", Path = "Waves" } })! == "room_screen_sound:Waves"
+        && (string)derive.Invoke(null, new object?[] { new ButtonConfig { Action = "room_screen_sound" } })! == "room_screen_sound", "A Screen Sync with sound key glows for its choice");
+    Check(AmpUp.Controls.ActionPicker.ActionMeta.ContainsKey("room_screen_sound") && System.IO.File.Exists(System.IO.Path.Combine(AppContext.BaseDirectory, "Icons", "fx_screensound.jpg")), "Screen Sync with sound is in the action list and has a picture");
+}
+
 // ── Light knobs ──
 {
     var picks = new AppConfig { FavoriteEffects = new() { "Ocean", "Aurora", "nonsense", "Ocean", "Fire" } };
@@ -1235,6 +1301,28 @@ using (var obsRgb = new RgbController())
     var mixed = zones.Last();
     Check(mixed.B is > 135 and < 148, $"Half bright, half dark averages as light does ({mixed})");
     screen.HalfDark = false;
+
+    // React to sound, all the way to the light
+    int kicks = 0;
+    var kickClock = System.Diagnostics.Stopwatch.StartNew();
+    controller.Beats = () =>
+    {
+        kicks = 1 + (int)(kickClock.ElapsedMilliseconds / 500);
+        return new BeatSnapshot(new BeatHit(kicks, 0.9f, kickClock.ElapsedMilliseconds % 500), default, default, 0.5f, 0.5f, 0.5f, true);
+    };
+    int asked = 0;
+    controller.WantsSoundChanged += () => asked++;
+    sync.SoundMode = ScreenSoundMode.BassFlash;
+    controller.UpdateConfig(sync, ambience);
+    Check(controller.WantsSound && asked == 1, "Turning sound on asks for the sound analysis");
+    Listen(2500);
+    var seen = new List<int>();
+    for (int i = 0; i < 40; i++) { Listen(33); seen.Add(last!.Value.B); }
+    Check(seen.Max() > seen.Min() * 1.6f && seen.Max() > 122, $"The light flashes with the bass ({seen.Min()} to {seen.Max()})");
+    sync.SoundMode = ScreenSoundMode.Off;
+    controller.UpdateConfig(sync, ambience);
+    Listen(700);
+    Check(!controller.WantsSound && asked == 2 && last is { R: 0, G: 0, B: > 110 and < 126 }, $"Off again, the light is back on the screen's color ({last})");
 
     // Response: the chosen frame rate is the real one, and Sensitivity decides how fast small changes arrive
     double Rate()

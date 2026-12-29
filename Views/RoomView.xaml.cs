@@ -644,6 +644,17 @@ public partial class RoomView : UserControl
                 RememberAudioMode();
                 QueueSave();
                 break;
+            case "room_screen_sound":
+                var sync = _config.Ambience.ScreenSync;
+                if (Enum.TryParse<ScreenSoundMode>(style, true, out var sound) && Enum.IsDefined(sound))
+                    sync.SoundMode = IsScreenSyncOn && sync.SoundMode == sound ? ScreenSoundMode.Off : sound;
+                else if (IsScreenSyncOn) // no choice: on to the next one
+                    sync.SoundMode = (ScreenSoundMode)(((int)sync.SoundMode + 1) % ScreenSounds.Length);
+                else if (sync.SoundMode == ScreenSoundMode.Off)
+                    sync.SoundMode = ScreenSoundMode.BassFlash;
+                if (IsScreenSyncOn) ApplyScreenSync();
+                else SetScreenSyncEnabled(true);
+                break;
             case "room_game_mode":
                 _config.Ambience.GameModeEnabled = !_config.Ambience.GameModeEnabled;
                 QueueSave();
@@ -4623,6 +4634,14 @@ public partial class RoomView : UserControl
         _vuFillActive && AmpUp.Core.Engine.VuFillOptions.RepeatsOnEachLight(config.Ambience.VuFillMode);
 
     private static readonly AmpUp.Core.Engine.SpatialMapper NoLayout = new();
+
+    /// <summary>For Screen Sync's sound waves: the way through the lights, and the Corsair piece of it. Capture thread.</summary>
+    public (AmpUp.Core.Engine.LightPath? Path, string? Corsair) SoundPath()
+    {
+        if (_config == null) return default;
+        try { return (PathNow(_config), _corsairSync?.Devices.FirstOrDefault(d => d.LedCount > 0)?.Id); }
+        catch (InvalidOperationException) { return (_path, null); } // the list of lights just changed
+    }
 
     private AmpUp.Core.Engine.LightPath? _path;
     private long _pathTick;

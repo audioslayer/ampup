@@ -463,6 +463,7 @@ public partial class ButtonsView
                 "room_vu_fill" => "Mode",
                 "room_music_reactive" => "Style",
                 "room_light" => "White",
+                "room_screen_sound" => "Sound",
                 "ha_color" or "ha_color_temp" or "govee_toggle" or "govee_color" => "Light",
                 "mute_mic" => "Microphone",
                 _ => "Device",
@@ -473,7 +474,7 @@ public partial class ButtonsView
             string? now = Services.RoomKeyChoices.Has(action) ? GetTextBoxValue(TuPathBox(_tuButton, _tuGesture))
                 : action == "signalrgb_effect_cycle" ? null
                 : action == "mute_mic" && string.IsNullOrEmpty(combo.SelectedSubTag) ? "default" : combo.SelectedSubTag;
-            int at = string.IsNullOrEmpty(now) && action is not ("room_vu_fill" or "room_music_reactive") ? -1 : options.FindIndex(o => o.Tag == (now ?? ""));
+            int at = string.IsNullOrEmpty(now) && action is not ("room_vu_fill" or "room_music_reactive" or "room_screen_sound") ? -1 : options.FindIndex(o => o.Tag == (now ?? ""));
             if (at < 0 && !string.IsNullOrEmpty(now))
             {
                 // Unplugged, or its integration is off: keep showing that something is set.

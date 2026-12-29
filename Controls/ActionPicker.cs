@@ -102,6 +102,7 @@ public class ActionPicker : System.Windows.Controls.Border
         ["govee_color"]             = (MaterialIconKind.Palette, "Light color", "Set a Govee light to a color"),
         ["govee_white_toggle"]      = (MaterialIconKind.LightbulbOn, "All lights white", "Every room light to full white; press again for off"),
         ["room_screen_sync"]        = (MaterialIconKind.MonitorShimmer, "Screen Sync", "Room lights follow your screen"),
+        ["room_screen_sound"]       = (MaterialIconKind.MusicBoxOutline, "Screen Sync with sound", "Screen colors that flash with the bass"),
         ["room_light"]              = (MaterialIconKind.LightbulbOn, "All lights on", "Every room light on, in cool or warm white"),
         ["room_vu_fill"]            = (MaterialIconKind.Equalizer, "VU Fill", "Music energy over the room effect"),
         ["room_music_reactive"]     = (MaterialIconKind.MusicNote, "Music Reactive", "The room effect dances to the beat"),

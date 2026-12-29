@@ -13,6 +13,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - **Four new Music Reactive styles:** Color Drop (every beat pours a new color over the room), Ping Pong (beats jump from side to side), Comets, and Energy (grows from calm blue to gold as the song builds).
 - **Four new VU Fill modes:** Sound River, Head-On (bass and high notes crash into each other), Beat Pads and Ripples.
 - **Keys and buttons for one music mode:** Music Reactive and VU Fill actions can now start a specific style. Press again to stop, and N3 keys glow for the one that's playing.
+- **Screen Sync and Game Mode can react to sound** (Room > Screen Sync > React to sound): the screen picks the colors and the sound the brightness. Bass flash lights the whole room on a bass hit, Waves sends each hit through your lights one after the other, and VU fill fills them up with the loudness. A slider goes from a gentle pulse to a full flash, and without sound the lights just follow the screen. There is an action for it too, for N3 keys and buttons.
 - **Light knobs:** an N3 knob can go through your favorite room effects, with the name and a small picture of the room on screen. The lights change when you stop turning. On the N3 and the Turn Up, a knob can also set the effect speed, or a white light from warm to cool.
 - **Next, previous and surprise me** actions for room effects. They use your favorites, or the 16 new effects if you have fewer than two.
 - **All lights on** action: every room light in plain cool, bright, warm or candle white.

@@ -380,6 +380,7 @@ public class ButtonHandler : IDisposable
                 case "room_game_mode":
                     OnLightingModeToggle?.Invoke(action);
                     break;
+                case "room_screen_sound":
                 case "room_vu_fill":
                 case "room_music_reactive":
                     // path = one mode or style (e.g. "River"), or empty for the last used

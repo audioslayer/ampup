@@ -967,6 +967,15 @@ public class ZoneDeviceMapping
 /// <summary>Screen Sync crop: Off, Auto (only while a video fills the screen), Always.</summary>
 public enum ScreenSyncCropMode { Off, Auto, Always }
 
+/// <summary>What the sound does to the colors of Screen Sync.</summary>
+public enum ScreenSoundMode
+{
+    Off,
+    BassFlash, // every light jumps up on a bass hit
+    Waves,     // each hit runs through the lights, one after the other
+    VuFill,    // every light fills up with the loudness
+}
+
 public class ContentBounds
 {
     public double LeftPct { get; set; } = 0;    // 0.0-0.5, inset from left edge
@@ -1000,6 +1009,10 @@ public class ScreenSyncConfig
     public ScreenSyncCropMode EffectiveCropMode =>
         CropMode ?? (CropBlackBars ? ScreenSyncCropMode.Always : ScreenSyncCropMode.Off);
     public bool SyncToTurnUp { get; set; } = false;
+    [JsonConverter(typeof(StringEnumConverter))]
+    public ScreenSoundMode SoundMode { get; set; } = ScreenSoundMode.Off;
+    /// <summary>1–100, from a gentle pulse to a full flash.</summary>
+    public int SoundStrength { get; set; } = 60;
     public ContentBounds ContentBounds { get; set; } = new();
     public List<ZoneDeviceMapping> DeviceMappings { get; set; } = new();
 }

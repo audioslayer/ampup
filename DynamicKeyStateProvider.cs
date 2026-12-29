@@ -80,6 +80,9 @@ internal static partial class DynamicKeyStateProvider
                 case "room_screen_sync":
                     return App.Config?.Ambience.ScreenSync.Enabled == true;
 
+                case "room_screen_sound":
+                    return App.Config?.Ambience.ScreenSync is { Enabled: true, SoundMode: not AmpUp.Core.Models.ScreenSoundMode.Off };
+
                 case "room_vu_fill":
                     return (System.Windows.Application.Current as App)?.MainWindowRoomView?.IsVuFillOn == true;
 
@@ -119,7 +122,7 @@ internal static partial class DynamicKeyStateProvider
         string current = key.DynamicStateSource ?? "";
         if (button == null) return;
         // A plain "VU Fill" key that got one mode has to follow that mode from now on
-        bool plainMode = current is "room_vu_fill" or "room_music_reactive" && current == button.Action;
+        bool plainMode = current is "room_vu_fill" or "room_music_reactive" or "room_screen_sound" && current == button.Action;
         if (current.Length > 0 && !IsBoundSource(current) && !plainMode) return;
         string derived = DeriveSource(button);
         if (derived != current)
@@ -221,6 +224,7 @@ internal static partial class DynamicKeyStateProvider
         ("discord_noise_suppression", "Discord noise suppression is on"),
         ("room_lights_on",  "Room lights are on"),
         ("room_screen_sync", "Screen Sync is on"),
+        ("room_screen_sound", "Screen Sync with sound is on"),
         ("room_vu_fill",    "VU Fill is on"),
         ("room_music_reactive", "Music Reactive is on"),
         ("room_game_mode",  "Game Mode is on"),
@@ -311,6 +315,8 @@ internal static partial class DynamicKeyStateProvider
                 return string.IsNullOrWhiteSpace(path) ? action : VuFillPrefix + path.Trim();
             case "room_music_reactive":
                 return string.IsNullOrWhiteSpace(path) ? action : MusicPrefix + path.Trim();
+            case "room_screen_sound":
+                return string.IsNullOrWhiteSpace(path) ? action : ScreenSoundPrefix + path.Trim();
             case "room_light":
                 return RoomLightPrefix + AmpUp.Services.RoomKeyChoices.KelvinOf(path);
             case "room_screen_sync":

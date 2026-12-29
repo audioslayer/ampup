@@ -210,6 +210,72 @@ public class DreamSyncController : IDisposable
         return grid;
     }
 
+    // ── React to sound ───────────────────────────────────────────────────────
+
+    /// <summary>The latest beat reading, from the app's sound analysis.</summary>
+    public Func<BeatSnapshot>? Beats { get; set; }
+
+    /// <summary>The way through all lights (null = each light on its own), and which piece of it <see cref="OnZoneColors"/> gets.</summary>
+    public Func<(LightPath? Path, string? Zones)>? SoundPath { get; set; }
+
+    /// <summary>True while Screen Sync runs and follows the sound too, so the sound has to be analyzed.</summary>
+    public bool WantsSound => _running && _config.SoundMode != ScreenSoundMode.Off;
+
+    public event Action? WantsSoundChanged;
+    private bool _wantedSound;
+
+    private void CheckSound()
+    {
+        if (_wantedSound == WantsSound) return;
+        _wantedSound = WantsSound;
+        WantsSoundChanged?.Invoke();
+    }
+
+    private ScreenSoundPulse? _sound; // capture thread only; null while off
+    private LightPath? _soundPath;
+    private string? _soundZones;
+    private long _soundTick;
+
+    private void AdvanceSound(ScreenSyncConfig cfg, bool testing)
+    {
+        if (testing || cfg.SoundMode == ScreenSoundMode.Off || Beats is not { } beats)
+        {
+            _sound = null;
+            return;
+        }
+        long now = System.Diagnostics.Stopwatch.GetTimestamp();
+        float dt = _sound == null ? 0.033f : (float)((now - _soundTick) / (double)System.Diagnostics.Stopwatch.Frequency);
+        _soundTick = now;
+        _sound ??= new ScreenSoundPulse();
+        _sound.Advance(beats(), cfg.SoundMode, cfg.SoundStrength, dt);
+        (_soundPath, _soundZones) = cfg.SoundMode == ScreenSoundMode.Waves && SoundPath != null ? SoundPath() : (null, null);
+    }
+
+    private void AddSound(GoveeDeviceConfig dev, (byte R, byte G, byte B)[] colors)
+    {
+        if (_sound == null) return;
+        int n = colors.Length, half = n > 1 && AmbienceSync.IsPairedDevice(dev.Sku) ? n / 2 : n;
+        var places = _soundPath?.Of(dev.Ip, n) ?? _soundPath?.Of(dev.DeviceId, n);
+        for (int i = 0; i < n; i++)
+        {
+            int count = i < half ? half : n - half;
+            float along = count > 1 ? (i < half ? i : i - half) / (count - 1f) : 0.5f;
+            colors[i] = _sound.Light(colors[i], places?[i] ?? along, along, soft: n == 1);
+        }
+    }
+
+    /// <summary>The same for the zones the Turn Up, Corsair and the pictures get: left to right, filling from the middle.</summary>
+    private void AddSound((byte R, byte G, byte B)[] zones)
+    {
+        if (_sound == null) return;
+        for (int i = 0; i < zones.Length; i++)
+        {
+            float x = zones.Length > 1 ? i / (zones.Length - 1f) : 0.5f;
+            float place = _soundZones != null && _soundPath?.At(_soundZones, x) is { } at ? at : x;
+            zones[i] = _sound.Light(zones[i], place, Math.Abs(x - 0.5f) * 2f);
+        }
+    }
+
     private readonly System.Collections.Concurrent.ConcurrentDictionary<string, (byte R, byte G, byte B)[]> _shown = new();
 
     /// <summary>The screen colors a Govee light is showing, left to right, for its picture. Null while it shows none.</summary>
@@ -273,6 +339,7 @@ public class DreamSyncController : IDisposable
             Start();
         else if (!config.Enabled && _running)
             Stop();
+        CheckSound();
     }
 
     public void SetSpatialMapper(ScreenSpatialMapper? mapper)
@@ -315,6 +382,7 @@ public class DreamSyncController : IDisposable
         };
         _loopThread.Start();
         Logger.Log("DreamSync: started");
+        CheckSound();
     }
 
     public void Stop()
@@ -344,6 +412,7 @@ public class DreamSyncController : IDisposable
         else _resetSendStateRequested = true;
         Status = "Stopped";
         Logger.Log("DreamSync: stopped");
+        CheckSound();
     }
 
     // ── Capture loop ─────────────────────────────────────────────────────────
@@ -462,6 +531,8 @@ public class DreamSyncController : IDisposable
                     // Snapshot spatial mapper under lock
                     ScreenSpatialMapper? spatialMapper;
                     lock (_lock) { spatialMapper = _spatialMapper; }
+
+                    AdvanceSound(cfg, test != null);
 
                     // Push to each configured Govee device (capped at 30fps — hardware limit)
                     // A few ms of slack, or at 60 fps every second frame just misses it and waits for the third
@@ -603,6 +674,7 @@ public class DreamSyncController : IDisposable
                                 if (testSections == null)
                                 {
                                     segColors = SmoothColors(mapping.DeviceIp, segColors, cfg.Sensitivity);
+                                    AddSound(dev, segColors);
                                     RememberColors(mapping.DeviceIp, segColors, AmbienceSync.IsPairedDevice(dev.Sku));
 
                                     int brightnessScale = AmbienceSync.FrameBrightness(dev, true);
@@ -631,7 +703,9 @@ public class DreamSyncController : IDisposable
                                     ? AverageRegion(grid, gridCols, gridRows, EdgeRegion(mapping.Side, gridRows))
                                     : SampleColorForSide(effectiveZones, effectiveZones.Length, mapping.Side);
                                 if (test?.Lights(mapping.DeviceIp) == false) color = default;
-                                color = SmoothColors(mapping.DeviceIp, new[] { color }, cfg.Sensitivity)[0];
+                                var single = SmoothColors(mapping.DeviceIp, new[] { color }, cfg.Sensitivity);
+                                AddSound(dev, single);
+                                color = single[0];
                                 RememberColors(mapping.DeviceIp, new[] { color }, false);
                                 color = ApplyBrightness(LightColorMatch.Apply(color, dev), AmbienceSync.FrameBrightness(dev, false));
 
@@ -656,6 +730,7 @@ public class DreamSyncController : IDisposable
 
                     // After the Govee lights: Corsair, Turn Up and the live preview listen here, and
                     // the iCUE calls take a moment
+                    AddSound(zones);
                     OnZoneColors?.Invoke(zones);
                     if (grid != null)
                     {

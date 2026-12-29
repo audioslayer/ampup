@@ -3541,6 +3541,7 @@ public partial class ButtonsView
             case "room_vu_fill":
             case "room_music_reactive":
             case "room_light":
+            case "room_screen_sound":
                 if (Services.RoomKeyChoices.For(btn.Action)!.FirstOrDefault(c => c.Tag == btn.Path) is { Name: { } chosen, Tag.Length: > 0 })
                     return $"{baseLabel} › {chosen}";
                 break;

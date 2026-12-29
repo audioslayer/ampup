@@ -351,6 +351,9 @@ public partial class App : Application
             screenMapper.Recalculate(_config.RoomLayout);
             _dreamSync.SetSpatialMapper(screenMapper);
         }
+        _dreamSync.Beats = () => _audioAnalyzer?.Beats.Read() ?? default;
+        _dreamSync.SoundPath = () => _mainWindow?.GetRoomView()?.SoundPath() ?? default;
+        _dreamSync.WantsSoundChanged += () => Dispatcher.BeginInvoke(UpdateAudioAnalyzer);
         _dreamSync.OnZoneColors += zones =>
         {
             // Build a 45-byte RGB array from zone colors (map zones to 15 LEDs)
@@ -4122,6 +4125,8 @@ public partial class App : Application
                 dark = dark && _config != null && !DynamicKeyStateProvider.IsRoomLit(HasCorsairLights);
                 if (dark) TurnRoomLightsOn();
                 _mainWindow?.GetRoomView()?.ToggleLightingMode(mode, keepOn: dark);
+                if (mode.StartsWith("room_screen_sound") && _config is { Osd.ShowVolume: true } && EnsureOsd())
+                    _osdOverlay!.ShowNotice("Screen Sync with sound", RoomView.ScreenSoundName(_config.Ambience.ScreenSync.SoundMode), "MusicNote", "#7C8CFF", _config.Osd.VolumeDuration);
             }
             catch (Exception ex) { Logger.Log($"HandleLightingModeToggle({mode}) failed: {ex.Message}"); }
             RefreshStreamControllerDynamicStateVisuals();
@@ -6094,6 +6099,8 @@ public partial class App : Application
         bool needsAudio = _config.Lights.Any(l => UsesAnalyzer(l.Effect, l.ReactiveMode))
             || (_config.GlobalLight.Enabled && UsesAnalyzer(_config.GlobalLight.Effect, _config.GlobalLight.ReactiveMode));
         if (_mainWindow?.GetRoomView()?.IsMusicReactiveActive == true)
+            needsAudio = true;
+        if (_dreamSync?.WantsSound == true)
             needsAudio = true;
         if (needsAudio || _previewNeedsAudio)
             _audioAnalyzer?.Start();

@@ -911,7 +911,7 @@ public partial class ButtonsView
             "multi_action" => b.ActionSequence.Count == 0,
             "toggle_action" => b.ToggleActionA is null or "" or "none" && b.ToggleActionB is null or "" or "none",
             "signalrgb_effect_cycle" or "signalrgb_restore" or "mute_app_group" or "add_active_app_to_group"
-                or "room_vu_fill" or "room_music_reactive" or "room_light" => false, // work without a choice
+                or "room_vu_fill" or "room_music_reactive" or "room_light" or "room_screen_sound" => false, // work without a choice
             _ => No(path),
         };
         return missing && V2SetupLabels(action) is { } text ? (text.Missing, text.Choose) : null;
@@ -931,6 +931,7 @@ public partial class ButtonsView
         "room_vu_fill" => ("", "", "Change mode"),
         "room_music_reactive" => ("", "", "Change style"),
         "room_light" => ("", "", "Change white"),
+        "room_screen_sound" => ("", "", "Change sound"),
         "signalrgb_effect_cycle" => ("", "", "Choose effects"),
         "signalrgb_restore" => ("", "", "Backup effect"),
         "mute_app_group" or "add_active_app_to_group" => ("", "", "Change knob"),

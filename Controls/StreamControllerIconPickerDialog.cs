@@ -1005,6 +1005,7 @@ public class StreamControllerIconPickerDialog : DialogFrame
             new("FX Warm White", "fx_warmwhite", "Creative", Color.FromRgb(0xFF, 0xAA, 0x46)),
             new("FX All Lights", "fx_alllights", "Creative", Color.FromRgb(0x69, 0xF0, 0xAE)),
             new("FX Screen Sync", "fx_screensync", "Creative", Color.FromRgb(0x8C, 0x46, 0xFF)),
+            new("FX Screen Sound", "fx_screensound", "Creative", Color.FromRgb(0x7C, 0x8C, 0xFF)),
             new("FX Game Mode", "fx_gamemode", "Creative", Color.FromRgb(0xFF, 0x6B, 0x35)),
             new("FX Effects", "fx_effects", "Creative", Color.FromRgb(0xE0, 0x40, 0xFB)),
             new("FX Color Drop", "fx_colordrop", "Creative", Color.FromRgb(0xFF, 0x3C, 0x82)),

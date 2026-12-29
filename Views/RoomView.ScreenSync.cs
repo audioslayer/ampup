@@ -305,6 +305,29 @@ public partial class RoomView
             row.ToolTip = tooltip;
             return row;
         }
+        var strength = Slider("Strength", "From a gentle pulse to a full flash", 1, 100, Math.Clamp(cfg.SoundStrength, 1, 100), v => $"{(int)v}%", v =>
+        {
+            _config!.Ambience.ScreenSync.SoundStrength = (int)v;
+            ApplyScreenSync();
+        });
+        strength.Margin = new Thickness(0, 8, 0, 0);
+        void ShowStrength() => strength.Visibility = cfg.SoundMode == ScreenSoundMode.Off ? Visibility.Collapsed : Visibility.Visible;
+        ShowStrength();
+        var soundPicker = Choice(ScreenSounds.Select(s => s.Name).ToArray(), (int)cfg.SoundMode, i =>
+        {
+            cfg.SoundMode = ScreenSounds[i].Mode;
+            ShowStrength();
+            ApplyScreenSync();
+        });
+        soundPicker.HorizontalAlignment = HorizontalAlignment.Left;
+        var soundCard = PanelCard("React to sound", "The screen picks the colors, the sound of your PC the brightness. Works in Game Mode too.\n\n"
+            + "Bass flash: every light jumps up on a bass hit, like an explosion.\n"
+            + "Waves: each hit runs through your lights, one after the other.\n"
+            + "VU fill: every light fills up with the loudness.\n\n"
+            + "Without sound the lights just follow the screen.", soundPicker, strength);
+        soundCard.Margin = new Thickness(0, 0, 0, 8);
+        panel.Children.Add(soundCard);
+
         var match = UiKit.LinkRow(MaterialIconKind.EyedropperVariant, "Match colors to the screen", true, OpenMatchColors, "Adjust each light until it looks like your screen");
         match.HorizontalAlignment = HorizontalAlignment.Left;
         match.Margin = new Thickness(-6, 0, 0, 2);
@@ -333,6 +356,11 @@ public partial class RoomView
         panel.Children.Add(lookCard);
         return panel;
     }
+
+    internal static readonly (ScreenSoundMode Mode, string Name)[] ScreenSounds =
+        { (ScreenSoundMode.Off, "Off"), (ScreenSoundMode.BassFlash, "Bass flash"), (ScreenSoundMode.Waves, "Waves"), (ScreenSoundMode.VuFill, "VU fill") };
+
+    internal static string ScreenSoundName(ScreenSoundMode mode) => ScreenSounds.First(s => s.Mode == mode).Name;
 
     private void OpenMatchColors()
     {
