@@ -707,10 +707,12 @@ foreach (var effect in Enum.GetValues<LightEffect>().Where(e => RoomScenes.Has(e
         using (var g = System.Drawing.Graphics.FromImage(picture)) g.Clear(System.Drawing.Color.FromArgb(120, 40, 40));
         renderer.GetMethod("DrawPageArrow")!.Invoke(null, new[] { picture, Enum.Parse(arrowType, way) });
         int Changed(int from, int to) => Enumerable.Range(from, to - from).Sum(x => Enumerable.Range(0, 60).Count(y => picture.GetPixel(x, y) != System.Drawing.Color.FromArgb(120, 40, 40)));
-        var (near, far) = way == "Left" ? (Changed(0, 18), Changed(18, 60)) : (Changed(42, 60), Changed(0, 42));
+        var (near, far) = way == "Left" ? (Changed(0, 35), Changed(35, 60)) : (Changed(25, 60), Changed(0, 25));
         Check(near > 200 && far == 0, $"The {way.ToLower()} arrow stays at its edge ({near}, {far})");
-        var glass = picture.GetPixel(way == "Left" ? 8 : 51, 16);
-        Check(glass.R > glass.G + 25, $"The picture shines through the glass ({glass.R}, {glass.G}, {glass.B})");
+        var behind = picture.GetPixel(way == "Left" ? 20 : 39, 38);
+        Check(Enumerable.Range(0, 60).All(x => picture.GetPixel(x, 50) == System.Drawing.Color.FromArgb(120, 40, 40)), "The arrow leaves the key's name alone");
+        Check(behind.R > behind.G + 15, $"The picture shines through ({behind.R}, {behind.G}, {behind.B})");
+        Check(Enumerable.Range(0, 60).Sum(x => Enumerable.Range(0, 60).Count(y => picture.GetPixel(x, y).GetBrightness() > 0.9f)) > 60, $"The {way.ToLower()} arrow is big and bright");
     }
 }
 

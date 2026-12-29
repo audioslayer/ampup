@@ -1605,54 +1605,45 @@ internal static class StreamControllerDisplayRenderer
         : slot == 5 && page < pageCount - 1 ? N3PageArrow.Right
         : N3PageArrow.None;
 
-    /// <summary>A see-through glass arrow floating over the outer edge of a key: there is another page this way.</summary>
+    /// <summary>A glow from the outer edge of a key that fades into its picture, with a big arrow on it: there is another page this way.</summary>
     public static void DrawPageArrow(DrawingBitmap bitmap, N3PageArrow arrow)
     {
         if (arrow == N3PageArrow.None) return;
-        float u = bitmap.Width / 60f;
-        bool left = arrow == N3PageArrow.Left;
-        // A little above the center, clear of the title
-        var glass = new System.Drawing.RectangleF((left ? 2f : 45f) * u, 13f * u, 13f * u, 26f * u);
-        var accent = DrawingColor.FromArgb(ThemeManager.Accent.R, ThemeManager.Accent.G, ThemeManager.Accent.B);
-
-        System.Drawing.Drawing2D.GraphicsPath Pill(System.Drawing.RectangleF r)
-        {
-            var path = new System.Drawing.Drawing2D.GraphicsPath();
-            path.AddArc(r.X, r.Y, r.Width, r.Width, 180, 180);
-            path.AddArc(r.X, r.Bottom - r.Width, r.Width, r.Width, 0, 180);
-            path.CloseFigure();
-            return path;
-        }
-
-        // The picture behind the glass, out of focus: made tiny and enlarged again
-        using var small = new DrawingBitmap(12, 12);
-        using (var s = DrawingGraphics.FromImage(small))
-        {
-            ConfigureGraphics(s);
-            s.DrawImage(bitmap, 0, 0, 12, 12);
-        }
-
         using var g = DrawingGraphics.FromImage(bitmap);
         ConfigureGraphics(g);
-        using var pill = Pill(glass);
-        using (var behind = new System.Drawing.TextureBrush(small, System.Drawing.Drawing2D.WrapMode.TileFlipXY))
+        // Plain blending: the high quality kind works in linear light and turns every soft fade grey
+        g.CompositingQuality = CompositingQuality.HighSpeed;
+        if (arrow == N3PageArrow.Left)
         {
-            behind.ScaleTransform(bitmap.Width / 12f, bitmap.Height / 12f);
-            g.FillPath(behind, pill);
+            // Drawn for the right edge, mirrored for the left
+            g.TranslateTransform(bitmap.Width, 0);
+            g.ScaleTransform(-1, 1);
         }
-        using (var shade = new System.Drawing.SolidBrush(DrawingColor.FromArgb(115, 8, 10, 16))) // so white stays readable on white
-            g.FillPath(shade, pill);
-        using (var tint = new System.Drawing.Drawing2D.LinearGradientBrush(System.Drawing.RectangleF.Inflate(glass, 1f, 1f),
-            DrawingColor.FromArgb(20, 255, 255, 255), DrawingColor.FromArgb(5, 255, 255, 255), 90f))
-            g.FillPath(tint, pill);
-        using (var rim = new System.Drawing.Drawing2D.LinearGradientBrush(System.Drawing.RectangleF.Inflate(glass, 1f, 1f),
-            DrawingColor.FromArgb(105, 255, 255, 255), DrawingColor.FromArgb(14, 255, 255, 255), 90f))
-        using (var edge = new DrawingPen(rim, 0.7f * u))
-            g.DrawPath(edge, pill);
+        float u = bitmap.Width / 60f;
+        int height = bitmap.Height;
+        var accent = DrawingColor.FromArgb(ThemeManager.Accent.R, ThemeManager.Accent.G, ThemeManager.Accent.B);
 
-        float x = glass.X + glass.Width / 2f, y = glass.Y + glass.Height / 2f, way = left ? -1f : 1f;
-        var tip = new System.Drawing.PointF[] { new(x - 1.9f * u * way, y - 4.8f * u), new(x + 2.4f * u * way, y), new(x - 1.9f * u * way, y + 4.8f * u) };
-        foreach (var (color, width) in new[] { (DrawingColor.FromArgb(45, accent), 7f), (DrawingColor.FromArgb(90, accent), 4.6f), (DrawingColor.White, 2.2f) }) // lit from behind
+        void Fade(float width, DrawingColor color, int alpha)
+        {
+            // Row by row: full beside the arrow, gone at the top and before the title starts
+            for (int row = 0; row < height; row++)
+            {
+                float away = ((row + 0.5f) / u - 26f) / 20f, light = 1f - away * away;
+                if (light <= 0f) continue;
+                var area = new System.Drawing.RectangleF(bitmap.Width - width * u, row, width * u, 1f);
+                using var brush = new System.Drawing.Drawing2D.LinearGradientBrush(System.Drawing.RectangleF.Inflate(area, 1f, 0f),
+                    DrawingColor.FromArgb(0, color), DrawingColor.FromArgb((int)(alpha * Math.Min(1f, light * 1.5f)), color), 0f);
+                g.FillRectangle(brush, area);
+            }
+        }
+        Fade(34f, DrawingColor.Black, 215); // quiets the picture behind the arrow
+        Fade(26f, accent, 165);
+        Fade(3f, accent, 255); // the lit edge itself
+
+        // A little above the center, clear of the title
+        float x = bitmap.Width - 10.5f * u, y = 27f * u;
+        var tip = new System.Drawing.PointF[] { new(x - 4f * u, y - 9f * u), new(x + 5f * u, y), new(x - 4f * u, y + 9f * u) };
+        foreach (var (color, width) in new[] { (DrawingColor.FromArgb(60, accent), 11f), (DrawingColor.FromArgb(120, accent), 7.5f), (DrawingColor.White, 4f) })
         {
             using var pen = new DrawingPen(color, width * u)
             {
