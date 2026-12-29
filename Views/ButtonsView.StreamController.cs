@@ -1828,7 +1828,7 @@ public partial class ButtonsView
             var btn = list.FirstOrDefault(b => b.Idx == _scSelectedButtonIdx);
             if (btn == null) return;
             SetGesturePath(btn, effect);
-            SetTextBoxValue(_scPathBox, effect); // the save reads it back from here
+            if (_scPathBox != null) SetTextBoxValue(_scPathBox, effect); // the save reads it back from here
             QueueSave();
         };
         panel.Children.Add(picker);
