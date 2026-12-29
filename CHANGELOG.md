@@ -22,7 +22,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Changed
 - **The Room Effects Space template** is now the ten best effects plus cool and warm white, on two pages, instead of 40 effects on seven. Spaces you already have stay as they are.
-- Room effects use more of each light: lights with several sections always spread the effect over a wider part of the room, and the whole effect lands on your lights instead of partly between them.
+- **Every section of every light gets used.** Each wall panel and light bar shows most of an effect instead of two or three colors of it, and a light that isn't in your room layout shows the whole effect instead of half.
+- **Ocean, Aurora and Nebula are repainted for the room:** at least twice the colors on lights with sections, and about twice as bright. On the knobs they stay as they were.
+- **Music Reactive keeps the whole picture of a room effect** and lets the beat play on it, section by section.
+- Corsair fans show room scenes by where each LED really is, and the DreamView G1S Pro shows nine zones instead of six in calm effects.
 - A room effect key turns the lights on when they're all off.
 - **New effect tiles, playing on the real thing.** Lights shows every effect on a small knob, Global on a small Turn Up, and Room on a small room with a lamp, light bars, wall lights, screen and PC. They run on the same engine as your lights, so what you see is what you get. Picking an effect on Lights opens its colors and speed.
 - **Mixer: choose what a knob controls from small knobs.** Their rings show how loud each app and device is right now, with the Turn Up's half ring or the N3's full one.
@@ -36,6 +39,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Screen Sync: the lights follow the real brightness of the screen. They no longer get extra bright or extra dark for a few seconds after a scene change.
 
 ### Fixed
+- Room effects ran through a pair of wall lights or light bars in the wrong order: left and right were swapped.
 - **Screen Sync: red no longer looks pink on the lights** - the white mixed into a color is taken out more strongly, orange stays as it was
 - Screen Sync on HDR monitors: very bright colors keep their hue, so fire and explosions stay orange instead of turning yellow.
 - Screen Sync: dark scenes fade smoothly instead of jumping between off and lit, and lights that follow half or all of the screen mix colors more cleanly.
