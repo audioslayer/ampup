@@ -15,6 +15,9 @@ public partial class RgbController
     /// <summary>The room scene in the frame that was just drawn, or null when a normal effect plays.</summary>
     public RoomScene? Scene => (RoomScene?)_scene;
 
+    /// <summary>This engine draws for the room lights, where Ocean, Aurora and Nebula have more detail than on the knobs.</summary>
+    public bool RoomLook { get; set; }
+
     /// <summary>One line through the scene. Time adds up, so moving the Speed slider never makes it jump.</summary>
     private void RenderScene(GlobalLightConfig gl)
     {

@@ -69,6 +69,9 @@ public sealed class MusicReactiveRenderer
 
     private readonly List<Comet> _comets = new();
 
+    /// <summary>The last frame as light only, to put on a room scene. Null when the style has its own colors.</summary>
+    public BeatLight? Light { get; private set; }
+
     /// <param name="frame">45 bytes: 15 LEDs × RGB from the room effect.</param>
     /// <param name="beat">Latest reading from <see cref="BeatTracker"/>.</param>
     /// <param name="settings">Style, sensitivity, speed and color mode.</param>
@@ -128,6 +131,7 @@ public sealed class MusicReactiveRenderer
         float glow = bassOnly ? 0f : _loudness * 0.18f;
 
         var output = new byte[Leds * 3];
+        var (levels, whites) = (new float[Leds], new float[Leds]);
         for (int led = 0; led < Leds; led++)
         {
             float wave = WaveAt(led);
@@ -161,10 +165,13 @@ public sealed class MusicReactiveRenderer
                 : EffectColor(frame, style == MusicReactiveStyle.ColorDrop ? led * 0.35f + Drop() / 24f : led + _shift, hit);
 
             float white = 255f * depth * (_sparkle[led] * 0.30f + (style == MusicReactiveStyle.Comets ? comet * comet * comet * 0.35f : _burst * 0.35f));
+            (levels[led], whites[led]) = (bright, white);
             output[led * 3] = LedColor.ToByte(r * bright + white);
             output[led * 3 + 1] = LedColor.ToByte(g * bright + white);
             output[led * 3 + 2] = LedColor.ToByte(b * bright + white);
         }
+        // Multicolor brings its own colors, so there is no picture to light up
+        Light = settings.MultiColor ? null : new BeatLight(levels, whites, style == MusicReactiveStyle.ColorDrop ? Drop() / 137.5f * 1.7f : 0f);
         return output;
     }
 

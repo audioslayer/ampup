@@ -358,7 +358,7 @@ public class AmbienceSync : IDisposable
                 var colors = new (int R, int G, int B)[zones];
                 for (int i = 0; i < zones; i++)
                 {
-                    var (r, g, b) = RoomScenes.At(playing.Effect, spots[i].X, spots[i].Y, playing.Time);
+                    var (r, g, b) = playing.At(spots[i].X, spots[i].Y);
                     colors[i] = ApplySettings(r, g, b, cfg);
                 }
                 SendDeviceFrame(device, colors, zones > 1 && device.UseSegmentProtocol);

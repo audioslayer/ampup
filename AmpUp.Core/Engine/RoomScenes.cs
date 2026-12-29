@@ -4,7 +4,28 @@ namespace AmpUp.Core.Engine;
 
 /// <summary>The scene that is playing and how far it is, so every light can draw its own part of it.</summary>
 /// <param name="Time">Seconds, already scaled by the Speed slider.</param>
-public readonly record struct RoomScene(LightEffect Effect, float Time);
+/// <param name="Beat">What Music Reactive does to it right now, or null.</param>
+public readonly record struct RoomScene(LightEffect Effect, float Time, BeatLight? Beat = null)
+{
+    /// <summary>The color for a place in the room, with the music in it.</summary>
+    public (byte R, byte G, byte B) At(float x, float y)
+    {
+        var (r, g, b) = RoomScenes.At(Effect, x, y, Time + (Beat?.Jump ?? 0f));
+        if (Beat == null) return (r, g, b);
+        // The beat also travels along each light, not only from light to light
+        float led = Math.Clamp(x + (y - 0.5f) * 0.45f, 0f, 1f) * 14f;
+        int low = Math.Min((int)led, 13);
+        float t = led - low;
+        float level = Beat.Level[low] * (1f - t) + Beat.Level[low + 1] * t, white = Beat.White[low] * (1f - t) + Beat.White[low + 1] * t;
+        return (LedColor.ToByte(r * level + white), LedColor.ToByte(g * level + white), LedColor.ToByte(b * level + white));
+    }
+}
+
+/// <summary>What a Music Reactive style does to the picture under it, per LED of the 15-LED strip.</summary>
+/// <param name="Level">Brightness, 0–1.</param>
+/// <param name="White">Added white, 0–255.</param>
+/// <param name="Jump">Seconds the picture is ahead: every Color Drop moves it on.</param>
+public sealed record BeatLight(float[] Level, float[] White, float Jump);
 
 /// <summary>
 /// Room effects drawn as a picture instead of a strip: a color for any place in the room at any moment.
@@ -20,6 +41,9 @@ public static class RoomScenes
         public static Rgb operator +(Rgb a, Rgb b) => new(a.R + b.R, a.G + b.G, a.B + b.B);
         public static Rgb operator *(Rgb a, float k) => new(a.R * k, a.G * k, a.B * k);
     }
+
+    /// <summary>Older effects that get a picture on the room lights. The knobs keep the strip they always had.</summary>
+    public static bool HasRoomLook(LightEffect effect) => effect is LightEffect.Ocean or LightEffect.Aurora or LightEffect.NebulaDrift;
 
     public static bool Has(LightEffect effect) => effect is >= LightEffect.Synthwave and <= LightEffect.Toxic;
 
@@ -46,6 +70,9 @@ public static class RoomScenes
             LightEffect.MidnightDrive => MidnightDrive(x, y, t),
             LightEffect.Jellyfish => Jellyfish(x, y, t),
             LightEffect.Toxic => Toxic(x, y, t),
+            LightEffect.Ocean => Ocean(x, y, t),
+            LightEffect.Aurora => Aurora(x, y, t),
+            LightEffect.NebulaDrift => Nebula(x, y, t),
             _ => default,
         };
         static byte B(float v) => (byte)(Math.Clamp(v, 0f, 1f) * 255f + 0.5f);
@@ -53,6 +80,51 @@ public static class RoomScenes
     }
 
     // ── Scenes ────────────────────────────────────────────────────────
+
+    private static readonly Rgb[] Sea = { Hex(0x0A14B4), Hex(0x0050FF), Hex(0x0096FF), Hex(0x00D2DC), Hex(0x00FFB4) };
+
+    /// <summary>Under water: indigo at the bottom, turquoise at the top, sunlight dancing on it, and a foam crest that rolls through.</summary>
+    private static Rgb Ocean(float x, float y, float t)
+    {
+        float swell = 0.16f * MathF.Sin(MathF.Tau * (x * 0.9f - t * 0.11f)) + 0.09f * MathF.Sin(MathF.Tau * (x * 2.1f + t * 0.08f));
+        float depth = 0.08f + y * 0.62f + swell + 0.34f * (Noise(x * 3f + t * 0.16f, y * 2.2f - t * 0.13f, 201) - 0.35f);
+        var c = Ramp(Sea, depth) * (0.62f + 0.38f * Noise(x * 4f - t * 0.2f, y * 3f + t * 0.1f, 202));
+        // Two nets of light sliding over each other are bright where they cross
+        float net = MathF.Pow(1f - MathF.Abs(2f * Noise(x * 6f + t * 0.32f, y * 4.5f, 203) - 1f), 5f) * MathF.Pow(1f - MathF.Abs(2f * Noise(x * 5f - t * 0.27f, y * 5f + t * 0.12f, 204) - 1f), 2f);
+        c = Mix(c, Hex(0x78FFF0), net * 0.85f);
+        float crest = x - (Frac(t / 9f) * 1.7f - 0.35f) + 0.16f * (y - 0.5f);
+        c = Mix(c, Hex(0x00FFD2), crest < 0f ? 0.65f * MathF.Exp(crest / 0.16f) : 0f);
+        return Mix(c, Hex(0xE6FFFF), 0.9f * Bump(crest, 0.045f));
+    }
+
+    private static readonly Rgb[] Sky = { Hex(0x00FF78), Hex(0x00FFBE), Hex(0x00AAFF), Hex(0x6432FF), Hex(0xD21EFF), Hex(0xFF3CA0) };
+
+    /// <summary>Northern lights: curtains that fold and drift, green at the hem, through cyan and violet to pink at the top.</summary>
+    private static Rgb Aurora(float x, float y, float t)
+    {
+        float fold = x + 0.13f * MathF.Sin(t * 0.33f + y * 2.4f) + 0.07f * MathF.Sin(t * 0.21f + x * 9f);
+        float curtain = MathF.Pow(0.5f + 0.5f * MathF.Sin(MathF.Tau * (fold * 1.5f - t * 0.055f)), 1.5f);
+        float rays = 0.62f + 0.38f * Noise(fold * 13f - t * 0.55f, t * 0.35f, 211);
+        float height = y * 0.66f + 0.38f * (Noise(x * 2.2f + t * 0.10f, t * 0.09f, 212) - 0.3f) + 0.16f * (1f - curtain);
+        var c = Ramp(Sky, height) * ((0.26f + 0.80f * curtain) * rays);
+        var night = Mix(Hex(0x0A1EA0), Hex(0x5A0AB4), y) * 0.42f; // never black between the curtains
+        return c + night * (1f - curtain);
+    }
+
+    private static readonly Rgb[] Gas = { Hex(0x1428FF), Hex(0x00B4FF), Hex(0x7828FF), Hex(0xFF1EC8), Hex(0xFF3C64), Hex(0xFF8C3C) };
+
+    /// <summary>Glowing gas clouds in blue, violet, pink and a little orange, with stars coming through.</summary>
+    private static Rgb Nebula(float x, float y, float t)
+    {
+        float bend = Noise(x * 2f + t * 0.06f, y * 1.6f - t * 0.05f, 221);
+        float gas = Noise(x * 2.8f + bend * 1.6f - t * 0.09f, y * 2.1f + bend + t * 0.04f, 222);
+        float dense = Noise(x * 5f - bend * 2f + t * 0.10f, y * 3.4f + t * 0.08f, 223);
+        var c = Ramp(Gas, (gas - 0.15f) * 1.45f) * (0.34f + 0.72f * dense);
+        int cell = (int)MathF.Floor(x * 24f) * 57 + (int)MathF.Floor(y * 12f);
+        float clock = t / (2.5f + 3f * Hash(cell, 224)) + Hash(cell, 225);
+        float star = Hash(cell, (int)MathF.Floor(clock) + 226) > 0.86f ? MathF.Sin(MathF.PI * Frac(clock)) : 0f;
+        return Mix(c, Hex(0xF0EBFF), star * star * 0.9f);
+    }
 
     private static readonly Rgb[] Retro = { Hex(0x2A00FF), Hex(0x8A00FF), Hex(0xFF0A8C), Hex(0xFF5A1F) };
 
@@ -83,12 +155,14 @@ public static class RoomScenes
         return c * (on * (0.60f + 0.40f * gap)) + Hex(0xFFE2B8) * (car * 0.85f);
     }
 
+    private static readonly Rgb[] Thunder = { Hex(0x00A0B4), Hex(0x0A28C8), Hex(0x2850FF), Hex(0x6428F0), Hex(0xB41EDC) };
+
     /// <summary>Slow indigo clouds; every few seconds lightning flickers inside one of them and leaves a violet glow.</summary>
     private static Rgb StormFront(float x, float y, float t)
     {
         float cloud = Noise(x * 3.2f + t * 0.16f, y * 1.8f + t * 0.05f, 21);
         float deep = Noise(x * 6.5f - t * 0.11f, y * 3f, 22);
-        var c = Mix(Hex(0x100C78), Hex(0x3264FF), cloud) * (0.22f + 0.62f * deep);
+        var c = Ramp(Thunder, (cloud - 0.12f) * 1.3f + 0.22f * (y - 0.5f)) * (0.26f + 0.66f * deep);
         const float every = 4.2f;
         for (int back = 0; back < 2; back++)
         {
@@ -242,13 +316,13 @@ public static class RoomScenes
         return Mix(c, Hex(0xE6FAFF), glint * 0.85f);
     }
 
-    private static readonly Rgb[] Blossom = { Hex(0xC80A64), Hex(0xFF1E78), Hex(0xFF508C), Hex(0xFF8C78) };
+    private static readonly Rgb[] Blossom = { Hex(0x8C28DC), Hex(0xD21482), Hex(0xFF1E78), Hex(0xFF508C), Hex(0xFF8C5A) };
 
     /// <summary>Cherry trees in a warm breeze: soft pinks, and pale petals drifting down across them.</summary>
     private static Rgb Sakura(float x, float y, float t)
     {
         float breeze = Noise(x * 2.4f - t * 0.22f, y * 1.6f + t * 0.06f, 101);
-        var c = Ramp(Blossom, breeze) * (0.58f + 0.38f * Noise(x * 5f + t * 0.17f, y * 3f, 102));
+        var c = Ramp(Blossom, (breeze - 0.18f) * 1.5f) * (0.58f + 0.38f * Noise(x * 5f + t * 0.17f, y * 3f, 102));
         float petals = 0f;
         for (int n = 0; n < 9; n++)
         {

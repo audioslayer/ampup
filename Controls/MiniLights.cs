@@ -107,7 +107,7 @@ public sealed class MiniLights : FrameworkElement
 
     private RgbController StartEngine()
     {
-        var engine = new RgbController();
+        var engine = new RgbController { RoomLook = _scene == Scene.Room };
         engine.SetBrightness(100);
         engine.SetAudioBandsProvider(ActedMusic);
         engine.SetKnobLevelProvider(_ => ActedMusic()[1]);

@@ -1788,7 +1788,7 @@ public partial class RoomView : UserControl
         }
 
         ResumeAllGoveeSync();
-        _roomRgb = new RgbController();
+        _roomRgb = new RgbController { RoomLook = true };
         _roomRgb.SetBrightness(100);
         _roomRgb.UpdateCustomPalettes(_config?.CustomPalettes);
         for (int k = 0; k < 5; k++)
@@ -3690,7 +3690,7 @@ public partial class RoomView : UserControl
         }
 
         _roomFrameCount = 0;
-        _roomRgb = new RgbController();
+        _roomRgb = new RgbController { RoomLook = true };
         _roomRgb.SetBrightness(100);
         for (int k = 0; k < 5; k++)
             _roomRgb.SetKnobPosition(k, 1.0f);
@@ -4172,7 +4172,7 @@ public partial class RoomView : UserControl
 
         // Create a headless RgbController to render effects
         _roomFrameCount = 0;
-        _roomRgb = new RgbController();
+        _roomRgb = new RgbController { RoomLook = true };
         _roomRgb.SetBrightness(100);
         _roomRgb.SetAudioBandsProvider(() => App.AudioAnalyzer?.SmoothedBands ?? Array.Empty<float>());
         _roomRgb.UpdateCustomPalettes(_config?.CustomPalettes);
@@ -4311,8 +4311,10 @@ public partial class RoomView : UserControl
             b = (byte)(totalB / 15);
         }
 
-        // A scene is drawn section by section, unless the music has already changed the frame
-        RoomScene? scene = musicReactive || _vuFillActive ? null : _roomRgb?.Scene;
+        // A scene is drawn section by section, with the beat on top. VU Fill and Multicolor paint their own picture.
+        RoomScene? scene = _vuFillActive ? null : _roomRgb?.Scene;
+        if (scene != null && musicReactive && analyzer != null)
+            scene = _musicRenderer.Light is { } beat ? scene.Value with { Beat = beat } : null;
 
         if (_stageShown) _roomFrame = (byte[])frameForSync.Clone(); // the stage on the Room page
 
@@ -4333,7 +4335,7 @@ public partial class RoomView : UserControl
                     scene: scene);
 
             // Lights without LAN that AmpUp reaches over Bluetooth: zone colors, a few per second each
-            App.GoveeBle?.OnRoomFrame(frameForSync, config.Ambience);
+            App.GoveeBle?.OnRoomFrame(frameForSync, config.Ambience, scene, detailed: !musicReactive && !_vuFillActive);
 
             // Cloud-only devices (no LAN IP) — throttle to ~1/sec (Cloud API rate limit)
             if (config.Ambience.GoveeCloudEnabled
@@ -4360,7 +4362,7 @@ public partial class RoomView : UserControl
             && config.Corsair.LightSyncMode != "vu_reactive")
         {
             float boost = config.Corsair.LightBrightness / 100f;
-            if ((_vuFillActive || musicReactive || !TrySyncCorsairNativeRoomEffect(boost))
+            if ((_vuFillActive || musicReactive || scene != null || !TrySyncCorsairNativeRoomEffect(boost))
                 && !TrySyncCorsairSpatialFrame(frameForSync, boost, scene))
             {
                 var boosted = new byte[45];
@@ -4483,9 +4485,17 @@ public partial class RoomView : UserControl
 
             if (scene is { } playing)
             {
-                colorsByDevice[device.Id] = Array.ConvertAll((_spatialMapper ?? NoLayout).SpotsOf(device.Id, device.LedCount), spot =>
+                var spots = (_spatialMapper ?? NoLayout).SpotsOf(device.Id, device.LedCount);
+                // Fans are round: where each LED really is looks better than its number in the chain
+                var real = _corsairSync.LedPlaces(device);
+                if (real?.Length == spots.Length)
                 {
-                    var (sr, sg, sb) = RoomScenes.At(playing.Effect, spot.X, spot.Y, playing.Time);
+                    float left = spots.Min(s => s.X), wide = Math.Max(spots.Max(s => s.X) - left, 0.2f);
+                    for (int i = 0; i < spots.Length; i++) spots[i] = (Math.Min(left + real[i].X * wide, 1f), real[i].Y);
+                }
+                colorsByDevice[device.Id] = Array.ConvertAll(spots, spot =>
+                {
+                    var (sr, sg, sb) = playing.At(spot.X, spot.Y);
                     return ((int)sr, (int)sg, (int)sb);
                 });
                 continue;

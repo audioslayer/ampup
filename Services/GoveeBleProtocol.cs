@@ -94,9 +94,10 @@ public static class GoveeBleProtocol
     // ── Models ────────────────────────────────────────────────────────────
 
     /// <summary>A group of segments that gets one color, at a left-to-right room position (0-1).</summary>
-    public sealed record Zone(string Name, uint Mask, float X);
+    public sealed record Zone(string Name, uint Mask, float X, float Y = 0.5f);
 
-    public sealed record Profile(string Sku, Zone[] Zones);
+    /// <param name="Fine">More, smaller zones for calm effects: prettier, but each one gets fewer updates.</param>
+    public sealed record Profile(string Sku, Zone[] Zones, Zone[] Fine);
 
     private static uint Bits(params int[] segments) => segments.Aggregate(0u, (m, s) => m | (1u << s));
 
@@ -117,6 +118,17 @@ public static class GoveeBleProtocol
             new Zone("Strip top/bottom right",   Bits(0, 1, 5, 6, 7),      0.62f),
             new Zone("Strip right side",         Bits(2, 3, 4),            0.80f),
             new Zone("Right bar",                Bits(19, 20, 21, 22, 23), 0.97f),
+        }, new[]
+        {
+            new Zone("Left bar bottom",   Bits(15, 16),     0.02f, 0.15f),
+            new Zone("Left bar top",      Bits(17, 18),     0.06f, 0.85f),
+            new Zone("Strip left side",   Bits(9, 10, 11),  0.22f, 0.40f),
+            new Zone("Strip top left",    Bits(12, 13, 14), 0.36f, 0.95f),
+            new Zone("Strip top right",   Bits(0, 1, 2),    0.60f, 0.95f),
+            new Zone("Strip right side",  Bits(3, 4, 5),    0.78f, 0.40f),
+            new Zone("Strip bottom",      Bits(6, 7, 8),    0.50f, 0.05f),
+            new Zone("Right bar bottom",  Bits(19, 20),     0.94f, 0.15f),
+            new Zone("Right bar top",     Bits(21, 22, 23), 0.98f, 0.85f),
         }),
     };
 
@@ -127,14 +139,14 @@ public static class GoveeBleProtocol
     /// Color for each zone from a room-effect frame: 15 RGB LEDs laid out left to right
     /// (45 bytes), sampled at the zone's position with linear interpolation.
     /// </summary>
-    public static (byte R, byte G, byte B)[] SampleZones(Profile profile, byte[] frame45)
+    public static (byte R, byte G, byte B)[] SampleZones(Zone[] zones, byte[] frame45)
     {
-        var result = new (byte, byte, byte)[profile.Zones.Length];
+        var result = new (byte, byte, byte)[zones.Length];
         int leds = frame45.Length / 3;
         if (leds == 0) return result;
-        for (int z = 0; z < profile.Zones.Length; z++)
+        for (int z = 0; z < zones.Length; z++)
         {
-            float pos = Math.Clamp(profile.Zones[z].X, 0f, 1f) * (leds - 1);
+            float pos = Math.Clamp(zones[z].X, 0f, 1f) * (leds - 1);
             int a = (int)Math.Floor(pos), b = Math.Min(a + 1, leds - 1);
             float t = pos - a;
             byte Lerp(int ch) => (byte)Math.Round(frame45[a * 3 + ch] * (1 - t) + frame45[b * 3 + ch] * t);

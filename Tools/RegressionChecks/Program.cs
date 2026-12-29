@@ -441,7 +441,7 @@ foreach (var mode in Enum.GetValues<VuFillMode>())
             option.Choices.Zip(looks, (c, l) => $"{c.Name} avg {l.Average:F1} peak {l.Bright:F0} top {l.Top:F1}")));
     }
 // ── Room scenes ──
-foreach (var effect in Enum.GetValues<LightEffect>().Where(RoomScenes.Has))
+foreach (var effect in Enum.GetValues<LightEffect>().Where(e => RoomScenes.Has(e) || RoomScenes.HasRoomLook(e)))
 {
     float shine = 0f, change = 0f, darkest = 1f;
     int moments = 0;
@@ -462,6 +462,32 @@ foreach (var effect in Enum.GetValues<LightEffect>().Where(RoomScenes.Has))
     }
     Check(shine / moments > 0.33f && darkest > 0.08f, $"Scene {effect} lights the room ({shine / moments:P0} on average, {darkest:P0} at its darkest)");
     Check(change / moments > 6f, $"Scene {effect} moves ({change / moments:F0} per half second)");
+}
+
+// ── Every light with sections is really used ──
+{
+    var room = new RoomLayout { Devices = {
+        new RoomDevicePlacement { DeviceId = "wall", X = 6.25, Y = 0.75, Z = 7, LengthFt = 1.5, SegmentCount = 24, SplitLR = true, SplitGapFt = 2 },
+        new RoomDevicePlacement { DeviceId = "bars", X = 10.5, Y = 6, Z = 5, LengthFt = 1.5, SegmentCount = 12, SplitLR = true, SplitGapFt = 2, Reversed = true } } };
+    var where = new SpatialMapper();
+    where.Recalculate(room);
+    var strip = new byte[45];
+    for (int i = 0; i < 15; i++) strip[i * 3] = (byte)(i * 18);
+    int Reach(string id, int sections, int from, int count)
+    {
+        var part = where.SampleForDevice(id, strip, sections).Skip(from).Take(count).Select(c => c.R / 18f).ToArray();
+        return (int)MathF.Round(part.Max() - part.Min());
+    }
+    Check(Reach("wall", 24, 0, 12) >= 8 && Reach("wall", 24, 12, 12) >= 8 && Reach("bars", 12, 0, 6) >= 8, "Each wall panel and bar shows most of a strip effect, not two LEDs of it");
+    Check(Reach("rope", 42, 0, 42) == 14, "A light that isn't in the layout shows the whole strip");
+    Check(where.SpotsOf("wall", 24) is var spots && spots[0].X > spots[12].X && spots[0].Y == 0f && spots[11].Y == 1f, "Wall panels: right one first, bottom to top");
+
+    // With music on, a scene keeps its picture and the beat only lights it
+    var beat = new BeatLight(Enumerable.Repeat(0.5f, 15).ToArray(), new float[15], 0f);
+    var calm = new RoomScene(LightEffect.InkDrop, 12f);
+    var (r, g, b) = calm.At(0.3f, 0.7f);
+    var (r2, g2, b2) = (calm with { Beat = beat }).At(0.3f, 0.7f);
+    Check(Math.Abs(r2 * 2 - r) <= 2 && Math.Abs(g2 * 2 - g) <= 2 && Math.Abs(b2 * 2 - b) <= 2, "Music dims and lights a scene without changing its colors");
 }
 
 // A plain VU Fill key that is given one mode glows for that mode only; a source picked by hand stays
@@ -909,11 +935,15 @@ using (var obsRgb = new RgbController())
         "Bluetooth address comes from the last 6 bytes of the Govee device id");
     var prof = AmpUp.Services.GoveeBleProtocol.GetProfile("h604c")!;
     uint all = 0; bool overlap = false;
-    foreach (var z in prof.Zones) { overlap |= (all & z.Mask) != 0; all |= z.Mask; }
-    Check(!overlap && all == 0x00FFFFFFu, "G1S Pro zones cover segments 0-23 exactly once");
+    foreach (var set in new[] { prof.Zones, prof.Fine })
+    {
+        (all, overlap) = (0, false);
+        foreach (var z in set) { overlap |= (all & z.Mask) != 0; all |= z.Mask; }
+        Check(!overlap && all == 0x00FFFFFFu, $"G1S Pro: {set.Length} zones cover segments 0-23 exactly once");
+    }
     var frame = new byte[45];
     for (int i = 0; i < 15; i++) { frame[i * 3] = (byte)(i * 18); frame[i * 3 + 2] = (byte)(252 - i * 18); }
-    var zc = AmpUp.Services.GoveeBleProtocol.SampleZones(prof, frame);
+    var zc = AmpUp.Services.GoveeBleProtocol.SampleZones(prof.Zones, frame);
     Check(zc[0].R < 20 && zc[0].B > 230 && zc[^1].R > 230 && zc[^1].B < 20 && zc[2].R < zc[3].R,
         "Room-effect frames map left-to-right onto the bars and strip");
     var ctl = typeof(App).Assembly.GetType("AmpUp.Services.GoveeBleController")!.GetMethod("Qualifies")!;
@@ -1150,7 +1180,8 @@ using (var obsRgb = new RgbController())
     var leds = new byte[45];
     for (int i = 0; i < 15; i++) leds[i * 3 + (i < 7 ? 0 : 2)] = 200;
     var halves = mapper.SampleForDevice("x", leds, 12);
-    Check(halves.Take(6).All(c => c.R > c.B) && halves.Skip(6).All(c => c.B > c.R), "Both halves of a pair are the same size, whatever the layout saved");
+    Check(halves.Take(6).Sum(c => c.B - c.R) > 0 && halves.Skip(6).Sum(c => c.R - c.B) > 0,
+        "A pair is wired right unit first, both halves the same size whatever the layout saved");
 }
 {
     // What the capture makes of a picture

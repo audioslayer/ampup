@@ -2436,7 +2436,7 @@ public partial class RgbController : IDisposable
 
     private void ApplyGlobalSpanEffect(GlobalLightConfig gl)
     {
-        if (RoomScenes.Has(gl.Effect))
+        if (RoomScenes.Has(gl.Effect) || (RoomLook && RoomScenes.HasRoomLook(gl.Effect)))
         {
             RenderScene(gl);
             return;

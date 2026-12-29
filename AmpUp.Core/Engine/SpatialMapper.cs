@@ -116,6 +116,10 @@ public class SpatialMapper
 
     private const float MinSpread = 3f; // LEDs a light with sections covers at least
 
+    /// <summary>A strip effect has one color per LED, so a light with sections shows this much of it. With only the
+    /// few LEDs next to it, a whole wall light would have two colors.</summary>
+    private const float StripSpread = 9f;
+
     /// <summary>
     /// The strip covers the lights, not the empty walls around them: the outermost lights get its ends, and a light
     /// with sections always gets a few LEDs, or a small light in a big room would only ever show one flat color.
@@ -146,7 +150,13 @@ public class SpatialMapper
     /// </summary>
     public (float X, float Y)[] SpotsOf(string deviceId, int sections)
     {
-        var spots = new (float X, float Y)[sections];
+        return Array.ConvertAll(PlacesOf(deviceId, sections, 0f), p => (p.Led / 14f, p.Along));
+    }
+
+    /// <summary>The LED (0–14) and the place on the light (0–1) of each section.</summary>
+    private (float Led, float Along)[] PlacesOf(string deviceId, int sections, float spread)
+    {
+        var spots = new (float Led, float Along)[sections];
         bool placed = _deviceLedPositions.TryGetValue(deviceId, out var whole);
         if (!placed) whole = (0f, 14f);
         bool pair = _deviceLedPositions.TryGetValue(deviceId + ":R", out var right) && sections > 1;
@@ -157,11 +167,18 @@ public class SpatialMapper
             bool second = pair && s >= half;
             int count = second ? sections - half : half, i = second ? s - half : s;
             if (reversed) i = count - 1 - i;
-            var range = pair && !second ? right : whole;
+            var range = Widen(pair && !second ? right : whole, sections > 3 ? spread : 0f);
             float along = count > 1 ? i / (float)(count - 1) : 0.5f;
-            spots[s] = ((range.Start + along * (range.End - range.Start)) / 14f, along);
+            spots[s] = (range.Start + along * (range.End - range.Start), along);
         }
         return spots;
+
+        static (float Start, float End) Widen((float Start, float End) range, float least)
+        {
+            if (range.End - range.Start >= least) return range;
+            float middle = Math.Clamp((range.Start + range.End) / 2f, least / 2f, 14f - least / 2f);
+            return (middle - least / 2f, middle + least / 2f);
+        }
     }
 
     /// <summary>
@@ -205,8 +222,8 @@ public class SpatialMapper
     {
         if (!_deviceLedPositions.TryGetValue(deviceId, out var pos))
         {
-            // Fallback: sample from center
-            return SampleAtPosition(linear45, 7f, segmentCount);
+            // Not in the layout: the whole strip along the light
+            return segmentCount <= 1 ? SampleAtPosition(linear45, 7f, 1) : SampleAtPosition(linear45, 0f, segmentCount);
         }
 
         if (segmentCount <= 1)
@@ -214,56 +231,10 @@ public class SpatialMapper
             // Single-color device: point sample at its position
             return SampleAtPosition(linear45, pos.Start, 1);
         }
-
-        // Check if this device is split into L/R halves
-        if (_deviceLedPositions.TryGetValue(deviceId + ":R", out var posR))
-        {
-            int splitAt = segmentCount / 2; // not the layout's own count, which can be older than the light's
-            bool reversed = _deviceReversed.TryGetValue(deviceId, out var rev) && rev;
-            var colors = new (int R, int G, int B)[segmentCount];
-            int rightStart = splitAt;
-
-            // Left half: segments 0..splitAt-1 from left position
-            float rangeL = pos.End - pos.Start;
-            for (int s = 0; s < splitAt; s++)
-            {
-                int si = reversed ? (splitAt - 1 - s) : s;
-                float ledPos = rangeL > 0
-                    ? pos.Start + si * rangeL / Math.Max(splitAt - 1, 1)
-                    : pos.Start;
-                colors[s] = SampleAtPosition(linear45, ledPos, 1)[0];
-            }
-
-            // Right half: segments splitAt..end from right position
-            bool revR = _deviceReversed.TryGetValue(deviceId + ":R", out var rr) && rr;
-            int rightCount = segmentCount - splitAt;
-            float rangeR = posR.End - posR.Start;
-            for (int s = 0; s < rightCount; s++)
-            {
-                int si = revR ? (rightCount - 1 - s) : s;
-                float ledPos = rangeR > 0
-                    ? posR.Start + si * rangeR / Math.Max(rightCount - 1, 1)
-                    : posR.Start;
-                colors[splitAt + s] = SampleAtPosition(linear45, ledPos, 1)[0];
-            }
-            return colors;
-        }
-
-        // Non-split segment device: spread segments across the device's LED range
-        {
-            bool reversed = _deviceReversed.TryGetValue(deviceId, out var rev) && rev;
-            var colors = new (int R, int G, int B)[segmentCount];
-            float range = pos.End - pos.Start;
-            for (int s = 0; s < segmentCount; s++)
-            {
-                int sampleIdx = reversed ? (segmentCount - 1 - s) : s;
-                float ledPos = range > 0
-                    ? pos.Start + sampleIdx * range / Math.Max(segmentCount - 1, 1)
-                    : pos.Start;
-                colors[s] = SampleAtPosition(linear45, ledPos, 1)[0];
-            }
-            return colors;
-        }
+        var places = PlacesOf(deviceId, segmentCount, StripSpread);
+        var colors = new (int R, int G, int B)[segmentCount];
+        for (int s = 0; s < segmentCount; s++) colors[s] = SampleAtPosition(linear45, places[s].Led, 1)[0];
+        return colors;
     }
 
     /// <summary>

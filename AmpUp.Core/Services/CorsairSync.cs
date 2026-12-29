@@ -179,6 +179,7 @@ public class CorsairSync : IDisposable
     private sealed class LedGeometryCache
     {
         public CorsairLedPosition[] Positions = Array.Empty<CorsairLedPosition>();
+        public (float X, float Y)[]? Places;
         public uint[] Ids = Array.Empty<uint>();
         public CorsairLedColor[] Buf = Array.Empty<CorsairLedColor>();
         public int LedCount;
@@ -189,6 +190,15 @@ public class CorsairSync : IDisposable
 
     private readonly ConcurrentDictionary<string, LedGeometryCache> _ledCache = new();
     private readonly ConcurrentDictionary<string, int> _lastWriteErrors = new();
+
+    /// <summary>Where each LED of a device sits on it: 0–1 to the right and up. Null when iCUE doesn't say.</summary>
+    public (float X, float Y)[]? LedPlaces(CorsairDevice device)
+    {
+        if (!IsAvailable || GetLedCache(device) is not { } cache) return null;
+        return cache.Places ??= cache.Positions.Take(cache.LedCount).Select(p => (
+            (float)Math.Clamp((p.cx - cache.MinX) / Math.Max(cache.Width, 1e-3), 0, 1),
+            1f - (float)Math.Clamp((p.cy - cache.MinY) / Math.Max(cache.Height, 1e-3), 0, 1))).ToArray();
+    }
 
     private LedGeometryCache? GetLedCache(CorsairDevice device)
     {

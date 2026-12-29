@@ -1177,7 +1177,7 @@ public partial class RoomView
     private void HoverPreview(LightEffect effect)
     {
         _hoverEnd.Stop();
-        _hoverRgb ??= new RgbController();
+        _hoverRgb ??= new RgbController { RoomLook = true };
         _hoverRgb.SetBrightness(100);
         _hoverRgb.UpdateCustomPalettes(_config?.CustomPalettes);
         _hoverRgb.SetAudioBandsProvider(() => App.AudioAnalyzer?.SmoothedBands ?? Array.Empty<float>());

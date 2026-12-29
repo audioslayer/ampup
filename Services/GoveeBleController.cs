@@ -18,6 +18,7 @@ internal sealed class GoveeBleController : IDisposable
         public required GoveeDeviceConfig Device;
         public required GoveeBleLink Link;
         public required GoveeBleProtocol.Profile Profile;
+        public GoveeBleProtocol.Zone[]? Parts; // the zones that were sent last
         public bool InCamera;
         public (byte R, byte G, byte B)?[] LastSent = Array.Empty<(byte, byte, byte)?>();
         public long[] LastSentTick = Array.Empty<long>();
@@ -81,8 +82,8 @@ internal sealed class GoveeBleController : IDisposable
                     Device = dev,
                     Profile = profile,
                     Link = new GoveeBleLink(addr, string.IsNullOrWhiteSpace(dev.Name) ? dev.Sku : dev.Name),
-                    LastSent = new (byte, byte, byte)?[profile.Zones.Length],
-                    LastSentTick = new long[profile.Zones.Length],
+                    LastSent = new (byte, byte, byte)?[Math.Max(profile.Zones.Length, profile.Fine.Length)],
+                    LastSentTick = new long[Math.Max(profile.Zones.Length, profile.Fine.Length)],
                 };
                 entry.Link.Connected += () => OnConnected(entry);
                 entry.Link.Notification += bytes => OnNotification(entry, bytes);
@@ -128,7 +129,9 @@ internal sealed class GoveeBleController : IDisposable
     /// A room effect / Music Reactive / VU Fill frame (15 RGB LEDs, left to right). Ignored while a
     /// light is in camera mode (Screen Sync) or switched off. Only zones that changed are sent.
     /// </summary>
-    public void OnRoomFrame(byte[] frame45, AmbienceConfig ambience)
+    /// <param name="scene">Room scenes are drawn zone by zone instead of from the frame.</param>
+    /// <param name="detailed">Calm effects get the small zones; music needs the few big ones, which update faster.</param>
+    public void OnRoomFrame(byte[] frame45, AmbienceConfig ambience, AmpUp.Core.Engine.RoomScene? scene = null, bool detailed = false)
     {
         if (ambience.ScreenSync.Enabled) return;
         long now = Environment.TickCount64;
@@ -137,7 +140,14 @@ internal sealed class GoveeBleController : IDisposable
             foreach (var e in _entries.Values)
             {
                 if (!e.Device.PoweredOn || !e.Device.SyncWithAmpUp || e.InCamera) continue;
-                var zones = GoveeBleProtocol.SampleZones(e.Profile, frame45);
+                var parts = detailed ? e.Profile.Fine : e.Profile.Zones;
+                if (e.Parts != parts)
+                {
+                    e.Parts = parts;
+                    e.Link.DropPending(k => k.StartsWith("zone", StringComparison.Ordinal));
+                    ForgetZones(e);
+                }
+                var zones = scene is { } playing ? Array.ConvertAll(parts, p => playing.At(p.X, p.Y)) : GoveeBleProtocol.SampleZones(parts, frame45);
                 for (int z = 0; z < zones.Length; z++)
                 {
                     var c = zones[z];
@@ -150,7 +160,7 @@ internal sealed class GoveeBleController : IDisposable
                     if (!changed) continue;
                     e.LastSent[z] = c;
                     e.LastSentTick[z] = now;
-                    e.Link.Send("zone" + z, GoveeBleProtocol.SegmentColor(c.R, c.G, c.B, e.Profile.Zones[z].Mask));
+                    e.Link.Send("zone" + z, GoveeBleProtocol.SegmentColor(c.R, c.G, c.B, parts[z].Mask));
                 }
             }
         }
