@@ -147,7 +147,7 @@ internal sealed class GoveeBleController : IDisposable
                     e.Link.DropPending(k => k.StartsWith("zone", StringComparison.Ordinal));
                     ForgetZones(e);
                 }
-                var zones = scene is { } playing ? Array.ConvertAll(parts, p => playing.At(p.X, p.Y)) : GoveeBleProtocol.SampleZones(parts, frame45);
+                var zones = scene is { } playing ? Array.ConvertAll(parts, p => playing.At(p.X, p.Y, playing.Path?.At(e.Device.DeviceId, p.X))) : GoveeBleProtocol.SampleZones(parts, frame45);
                 for (int z = 0; z < zones.Length; z++)
                 {
                     var c = zones[z];

@@ -14,34 +14,41 @@ public readonly record struct RoomScene(LightEffect Effect, float Time, BeatLigh
     /// <summary>A plain 15-LED effect taking part in a fade, instead of a painted one.</summary>
     private byte[]? Strip { get; init; }
 
-    public static RoomScene FromStrip(byte[] frame45) => new(default, 0f) { Strip = frame45 };
+    /// <summary>The way through the lights, for what travels in the effect. Null = every light on its own.</summary>
+    public LightPath? Path { get; init; }
 
-    private (byte R, byte G, byte B) Picture(float x, float y, float jump)
+    private bool StripTravels { get; init; }
+
+    /// <param name="travels">Run once through all lights instead of along each one.</param>
+    public static RoomScene FromStrip(byte[] frame45, bool travels = false) => new(default, 0f) { Strip = frame45, StripTravels = travels };
+
+    private (byte R, byte G, byte B) Picture(float x, float y, float jump, float? path)
     {
         (byte R, byte G, byte B) c;
         if (Strip is { } strip)
         {
             // Strips run along each light too, about as they do when they play on their own
-            float led = Math.Clamp(x * 14f + (y - 0.5f) * 6f, 0f, 14f);
+            float led = StripTravels && path is { } way ? way * 14f : Math.Clamp(x * 14f + (y - 0.5f) * 6f, 0f, 14f);
             int low = Math.Min((int)led, 13);
             float t = led - low;
             byte Of(int channel) => (byte)(strip[low * 3 + channel] + (strip[low * 3 + 3 + channel] - strip[low * 3 + channel]) * t + 0.5f);
             c = (Of(0), Of(1), Of(2));
         }
-        else c = RoomScenes.At(Effect, x, y, Time + jump, Colors);
+        else c = RoomScenes.At(Effect, x, y, Time + jump, Colors, path);
         if (Under is not { Amount: < 1f } under) return c;
-        var old = under.Scene.Picture(x, y, jump);
+        var old = under.Scene.Picture(x, y, jump, path);
         byte Mix(byte from, byte to) => (byte)(from + (to - from) * under.Amount + 0.5f);
         return (Mix(old.R, c.R), Mix(old.G, c.G), Mix(old.B, c.B));
     }
 
     /// <summary>The color for a place in the room, with the music in it.</summary>
-    public (byte R, byte G, byte B) At(float x, float y)
+    /// <param name="path">Its place on <see cref="Path"/>, or null to use x.</param>
+    public (byte R, byte G, byte B) At(float x, float y, float? path = null)
     {
-        var (r, g, b) = Picture(x, y, Beat?.Jump ?? 0f);
+        var (r, g, b) = Picture(x, y, Beat?.Jump ?? 0f, path);
         if (Beat == null) return (r, g, b);
         // The beat also travels along each light, not only from light to light
-        float led = Math.Clamp(x + (y - 0.5f) * 0.45f, 0f, 1f) * 14f;
+        float led = Math.Clamp(Beat.Travels && path is { } way ? way : x + (y - 0.5f) * 0.45f, 0f, 1f) * 14f;
         int low = Math.Min((int)led, 13);
         float t = led - low;
         float level = Beat.Level[low] * (1f - t) + Beat.Level[low + 1] * t, white = Beat.White[low] * (1f - t) + Beat.White[low + 1] * t;
@@ -53,7 +60,8 @@ public readonly record struct RoomScene(LightEffect Effect, float Time, BeatLigh
 /// <param name="Level">Brightness, 0–1.</param>
 /// <param name="White">Added white, 0–255.</param>
 /// <param name="Jump">Seconds the picture is ahead: every Color Drop moves it on.</param>
-public sealed record BeatLight(float[] Level, float[] White, float Jump);
+/// <param name="Travels">It shoots through all lights, one after the other.</param>
+public sealed record BeatLight(float[] Level, float[] White, float Jump, bool Travels = false);
 
 /// <summary>
 /// Room effects drawn as a picture instead of a strip: a color for any place in the room at any moment.
@@ -79,30 +87,32 @@ public static partial class RoomScenes
     /// <param name="y">Place on the light itself, 0 = its start or bottom, 1 = its end or top.</param>
     /// <param name="t">Scene time in seconds.</param>
     /// <param name="colors">The palette to use, for effects that follow one.</param>
-    public static (byte R, byte G, byte B) At(LightEffect effect, float x, float y, float t, SceneColors? colors = null)
+    /// <param name="path">Place on the way through all lights, 0–1. Whatever travels (a comet, a wave, a car) goes by this.</param>
+    public static (byte R, byte G, byte B) At(LightEffect effect, float x, float y, float t, SceneColors? colors = null, float? path = null)
     {
+        float w = path ?? x;
         var c = effect switch
         {
-            LightEffect.Synthwave => Synthwave(x, y, t),
-            LightEffect.NeonCity => NeonCity(x, y, t),
+            LightEffect.Synthwave => Synthwave(x, y, t, w),
+            LightEffect.NeonCity => NeonCity(x, y, t, w),
             LightEffect.StormFront => StormFront(x, y, t),
-            LightEffect.GlowTide => GlowTide(x, y, t),
-            LightEffect.FusionCore => FusionCore(x, y, t),
+            LightEffect.GlowTide => GlowTide(x, y, t, w),
+            LightEffect.FusionCore => FusionCore(x, y, t, w),
             LightEffect.Hologram => Hologram(x, y, t),
             LightEffect.InkDrop => InkDrop(x, y, t),
             LightEffect.MoltenGold => MoltenGold(x, y, t),
             LightEffect.NeonRain => NeonRain(x, y, t),
             LightEffect.CrystalCave => CrystalCave(x, y, t),
             LightEffect.Sakura => Sakura(x, y, t),
-            LightEffect.Circuit => Circuit(x, y, t),
-            LightEffect.Clash => Clash(x, y, t),
-            LightEffect.MidnightDrive => MidnightDrive(x, y, t),
-            LightEffect.Jellyfish => Jellyfish(x, y, t),
+            LightEffect.Circuit => Circuit(x, y, t, w),
+            LightEffect.Clash => Clash(x, y, t, w),
+            LightEffect.MidnightDrive => MidnightDrive(x, y, t, w),
+            LightEffect.Jellyfish => Jellyfish(x, y, t, w),
             LightEffect.Toxic => Toxic(x, y, t),
-            LightEffect.Ocean => Ocean(x, y, t),
+            LightEffect.Ocean => Ocean(x, y, t, w),
             LightEffect.Aurora => Aurora(x, y, t),
             LightEffect.NebulaDrift => Nebula(x, y, t),
-            _ => Look(effect, x, y, t, colors),
+            _ => Look(effect, x, y, t, colors, w),
         };
         static byte B(float v) => (byte)(Math.Clamp(v, 0f, 1f) * 255f + 0.5f);
         return (B(c.R), B(c.G), B(c.B));
@@ -113,7 +123,7 @@ public static partial class RoomScenes
     private static readonly Rgb[] Sea = { Hex(0x0A14B4), Hex(0x0050FF), Hex(0x0096FF), Hex(0x00D2DC), Hex(0x00FFB4) };
 
     /// <summary>Under water: indigo at the bottom, turquoise at the top, sunlight dancing on it, and a foam crest that rolls through.</summary>
-    private static Rgb Ocean(float x, float y, float t)
+    private static Rgb Ocean(float x, float y, float t, float w)
     {
         float swell = 0.16f * MathF.Sin(MathF.Tau * (x * 0.9f - t * 0.11f)) + 0.09f * MathF.Sin(MathF.Tau * (x * 2.1f + t * 0.08f));
         float depth = 0.08f + y * 0.62f + swell + 0.34f * (Noise(x * 3f + t * 0.16f, y * 2.2f - t * 0.13f, 201) - 0.35f);
@@ -121,7 +131,7 @@ public static partial class RoomScenes
         // Two nets of light sliding over each other are bright where they cross
         float net = MathF.Pow(1f - MathF.Abs(2f * Noise(x * 6f + t * 0.32f, y * 4.5f, 203) - 1f), 5f) * MathF.Pow(1f - MathF.Abs(2f * Noise(x * 5f - t * 0.27f, y * 5f + t * 0.12f, 204) - 1f), 2f);
         c = Mix(c, Hex(0x78FFF0), net * 0.85f);
-        float crest = x - (Frac(t / 9f) * 1.7f - 0.35f) + 0.16f * (y - 0.5f);
+        float crest = w - (Frac(t / 9f) * 1.7f - 0.35f);
         c = Mix(c, Hex(0x00FFD2), crest < 0f ? 0.65f * MathF.Exp(crest / 0.16f) : 0f);
         return Mix(c, Hex(0xE6FFFF), 0.9f * Bump(crest, 0.045f));
     }
@@ -158,19 +168,19 @@ public static partial class RoomScenes
     private static readonly Rgb[] Retro = { Hex(0x2A00FF), Hex(0x8A00FF), Hex(0xFF0A8C), Hex(0xFF5A1F) };
 
     /// <summary>An 80s sunset: violet to hot pink to orange, with cyan grid lines rolling through.</summary>
-    private static Rgb Synthwave(float x, float y, float t)
+    private static Rgb Synthwave(float x, float y, float t, float w)
     {
         float sky = 0.5f + 0.5f * MathF.Sin(MathF.Tau * (x * 0.55f + y * 0.35f - t * 0.07f));
         var c = Ramp(Retro, sky) * (0.62f + 0.38f * Noise(x * 3f - t * 0.3f, y * 2f, 11));
-        float line = Bump(x + y * 0.12f - (Frac(t / 3.4f) * 1.5f - 0.2f), 0.035f);
-        float echo = Bump(x + y * 0.12f - (Frac(t / 3.4f + 0.5f) * 1.5f - 0.2f), 0.022f) * 0.6f;
+        float d = Frac(t / 5.5f) * 1.5f - 0.2f - w; // above zero = the line has passed
+        float line = Bump(d, 0.035f), echo = d > 0f ? 0.55f * MathF.Exp(-d / 0.09f) : 0f;
         return Mix(c, Hex(0x18F0FF), Math.Min(1f, line + echo));
     }
 
     private static readonly Rgb[] Signs = { Hex(0xFF1470), Hex(0x00DCFF), Hex(0xFF7A00), Hex(0x9A28FF), Hex(0xFF1470), Hex(0x14FFB0) };
 
     /// <summary>Blocks of neon signs that buzz when they change, and a car's headlights passing now and then.</summary>
-    private static Rgb NeonCity(float x, float y, float t)
+    private static Rgb NeonCity(float x, float y, float t, float w)
     {
         int col = (int)MathF.Floor(x * 5.999f), row = (int)MathF.Floor(y * 2.999f), sign = col * 7 + row * 31;
         float clock = t / (6f + 5f * Hash(sign, 3)) + Hash(sign, 5);
@@ -180,7 +190,7 @@ public static partial class RoomScenes
         // A tube that has just been switched on stutters for half a second
         float on = age < 0.55f ? (Hash(sign, (int)(age * 11f) + turn * 97) > 0.45f ? 1f : 0.12f) : 0.88f + 0.08f * MathF.Sin(t * 9f + sign);
         float gap = Math.Min(Edge(Frac(x * 5.999f), 0.10f), Edge(Frac(y * 2.999f), 0.08f));
-        float car = Bump(x - (Frac(t / 7f) * 2.6f - 0.4f), 0.07f);
+        float car = Bump(w - (Frac(t / 9f) * 2.3f - 0.3f), 0.06f);
         return c * (on * (0.60f + 0.40f * gap)) + Hex(0xFFE2B8) * (car * 0.85f);
     }
 
@@ -210,15 +220,15 @@ public static partial class RoomScenes
     }
 
     /// <summary>A dark sea. Each wave lights up the plankton it touches: white-cyan crest, electric blue wake.</summary>
-    private static Rgb GlowTide(float x, float y, float t)
+    private static Rgb GlowTide(float x, float y, float t, float w)
     {
         var c = Mix(Hex(0x000A2E), Hex(0x003C8C), Noise(x * 2.4f - t * 0.12f, y * 2f, 41)) * 0.55f;
-        const float every = 4.6f, crossing = 3.4f;
+        const float every = 5.4f, crossing = 4.4f;
         for (int back = 0; back < 3; back++)
         {
             int n = (int)MathF.Floor(t / every) - back;
             bool left = (n & 1) == 0;
-            float along = (left ? x : 1f - x) + 0.10f * (Noise(y * 3f, n * 1.7f, 42) - 0.5f);
+            float along = (left ? w : 1f - w) + 0.02f * (Noise(y * 3f, n * 1.7f, 42) - 0.5f);
             float age = t - n * every - along * crossing;
             if (age < -0.4f) continue;
             float crest = age < 0f ? MathF.Exp(age / 0.10f) : MathF.Exp(-age / 0.22f);
@@ -231,10 +241,10 @@ public static partial class RoomScenes
     }
 
     /// <summary>A reactor: rings run into the middle faster and faster, then it lets go in a shockwave.</summary>
-    private static Rgb FusionCore(float x, float y, float t)
+    private static Rgb FusionCore(float x, float y, float t, float w)
     {
         const float cycle = 5.2f, release = 0.70f;
-        float p = Frac(t / cycle), d = MathF.Abs(x - 0.5f) * 1.7f + MathF.Abs(y - 0.5f) * 0.35f;
+        float p = Frac(t / cycle), d = MathF.Abs(w - 0.5f) * 1.8f + MathF.Abs(y - 0.5f) * 0.06f;
         float charge = Math.Min(p / release, 1f);
         if (p < release)
         {
@@ -365,20 +375,14 @@ public static partial class RoomScenes
         return Mix(c, Hex(0xFFD8E0), petals);
     }
 
-    /// <summary>A living circuit board: cyan and orange packets race both ways and flash where they meet.</summary>
-    private static Rgb Circuit(float x, float y, float t)
+    /// <summary>A living circuit board: a cyan and an orange packet run through all lights in opposite directions and flash where they meet.</summary>
+    private static Rgb Circuit(float x, float y, float t, float w)
     {
         float s = x * 0.82f + y * 0.18f;
         float node = Bump(Frac(s * 9f) - 0.5f, 0.10f) * (0.35f + 0.65f * MathF.Pow(0.5f + 0.5f * MathF.Sin(t * 1.3f + MathF.Floor(s * 9f) * 2.1f), 3f));
-        var c = Hex(0x003246) * 0.30f + Hex(0x0096B4) * (node * 0.32f);
-        float right = 0f, left = 0f;
-        for (int n = 0; n < 3; n++)
-        {
-            float a = Frac(t / (2.3f + n * 0.7f) + n * 0.37f) * 1.5f - 0.2f - s;
-            right = Math.Max(right, a > 0f ? MathF.Exp(-a / 0.13f) : Bump(a, 0.018f));
-            float b = s - (1.2f - Frac(t / (2.9f + n * 0.8f) + n * 0.29f) * 1.5f);
-            left = Math.Max(left, b > 0f ? MathF.Exp(-b / 0.13f) : Bump(b, 0.018f));
-        }
+        var c = Hex(0x005078) * 0.55f + Hex(0x00A0C8) * (node * 0.45f);
+        float a = Frac(t / 5f) * 1.5f - 0.2f - w, b = w - (1.2f - Frac(t / 6.2f + 0.4f) * 1.5f);
+        float right = a > 0f ? MathF.Exp(-a / 0.14f) : Bump(a, 0.018f), left = b > 0f ? MathF.Exp(-b / 0.14f) : Bump(b, 0.018f);
         // The nearer packet wins, or cyan and orange would mix to grey
         float who = Smooth((right - left) / 0.16f + 0.5f);
         c += Mix(Hex(0xFF4600), Hex(0x00D7FF), who) * Math.Max(left, right);
@@ -387,10 +391,10 @@ public static partial class RoomScenes
     }
 
     /// <summary>Red against blue. The line between them is pushed back and forth, and it sparks.</summary>
-    private static Rgb Clash(float x, float y, float t)
+    private static Rgb Clash(float x, float y, float t, float w)
     {
         float front = 0.5f + 0.22f * MathF.Sin(t * 0.43f) + 0.13f * MathF.Sin(t * 1.17f + 1.3f) + 0.06f * (Noise(y * 5f, t * 2.4f, 111) - 0.5f);
-        float d = x - front;
+        float d = w - front;
         float push = MathF.Pow(Noise(x * 5f + (d < 0f ? -t : t) * 1.5f, y * 3f, d < 0f ? 112 : 113), 1.4f);
         var red = Mix(Hex(0xC80014), Hex(0xFF5A00), push) * (0.20f + 0.85f * push);
         var blue = Mix(Hex(0x1E00DC), Hex(0x00AAFF), push) * (0.20f + 0.85f * push);
@@ -400,25 +404,25 @@ public static partial class RoomScenes
     }
 
     /// <summary>A late drive home: amber street lights slide by over a deep blue night, with a car coming the other way.</summary>
-    private static Rgb MidnightDrive(float x, float y, float t)
+    private static Rgb MidnightDrive(float x, float y, float t, float w)
     {
         var c = Mix(Hex(0x04063C), Hex(0x1428AA), Noise(x * 2f + t * 0.10f, y * 2f, 121)) * 0.55f;
         // Street lights come quicker or slower as the road does
-        float road = t * 0.42f + 0.35f * MathF.Sin(t * 0.21f);
+        float road = t * 0.19f + 0.18f * MathF.Sin(t * 0.21f);
         for (int n = 0; n < 2; n++)
         {
-            float d = x - (1.35f - Frac(road / 1.0f + n * 0.5f) * 1.7f) + (y - 0.5f) * 0.10f;
+            float d = w - (1.35f - Frac(road + n * 0.5f) * 1.7f);
             c += Hex(0xFF7814) * (d > 0f ? MathF.Exp(-d / 0.15f) : Bump(d, 0.06f));
         }
         float oncoming = Frac(t / 9.5f) * 9.5f;
-        if (oncoming < 1.6f) c = Mix(c, Hex(0xDCEBFF), Bump(x - (oncoming / 1.6f * 1.5f - 0.25f), 0.08f) * 0.9f);
+        if (oncoming < 3f) c = Mix(c, Hex(0xDCEBFF), Bump(w - (oncoming / 3f * 1.5f - 0.25f), 0.06f) * 0.9f);
         float braking = Frac(t / 13f) > 0.80f ? 1f : 0.35f;
         c += Hex(0xFF0010) * (MathF.Exp(-x / 0.10f) * braking * 0.7f);
         return c;
     }
 
     /// <summary>A jellyfish swimming: its bell squeezes in a slow rhythm and sends a ripple of light down the arms.</summary>
-    private static Rgb Jellyfish(float x, float y, float t)
+    private static Rgb Jellyfish(float x, float y, float t, float w)
     {
         const float beat = 2.9f;
         float p = Frac(t / beat), squeeze = p < 0.18f ? Smooth(p / 0.18f) : MathF.Exp(-(p - 0.18f) * 3.2f);
@@ -426,7 +430,7 @@ public static partial class RoomScenes
         var c = Mix(Hex(0x00083C), Hex(0x0046AA), Noise(x * 2.6f, y * 2f - t * 0.15f, 131)) * 0.45f;
         float bell = Bump(d, 0.25f - 0.09f * squeeze) * (0.45f + 0.55f * squeeze);
         c = c * (1f - bell) + Mix(Hex(0x8C14FF), Hex(0xFF46C8), squeeze) * bell;
-        float ripple = Bump(d - (p * 0.95f + 0.08f), 0.055f) * (1f - p);
+        float ripple = Bump(MathF.Abs(w - center) - (p * 0.80f + 0.08f), 0.055f) * (1f - p);
         c += Hex(0x00D2FF) * (ripple * 0.95f);
         return Mix(c, Hex(0xFFD2FA), Bump(d, 0.06f) * squeeze * 0.7f);
     }

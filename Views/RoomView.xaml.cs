@@ -4406,6 +4406,8 @@ public partial class RoomView : UserControl
 
         // The last effect fades into this one
         RoomScene? picture = _roomRgb?.Scene;
+        if (picture == null && _activePattern is "DuetChase" or "ColorJuggle" or "LaserGrid" && _roomRgb != null)
+            picture = RoomScene.FromStrip((byte[])linearColors.Clone(), travels: true);
         long tick = Environment.TickCount64;
         var fade = _fade;
         if (fade?.IsDone(tick) == true) { Interlocked.CompareExchange(ref _fade, null, fade); fade = null; }
@@ -4463,6 +4465,7 @@ public partial class RoomView : UserControl
         RoomScene? scene = _vuFillActive ? null : picture;
         if (scene != null && musicReactive && analyzer != null)
             scene = _musicRenderer.Light is { } beat ? scene.Value with { Beat = beat } : null;
+        if (scene != null) scene = scene.Value with { Path = PathNow(config) };
 
         if (_stageShown) _roomFrame = (byte[])frameForSync.Clone(); // the stage on the Room page
 
@@ -4621,6 +4624,28 @@ public partial class RoomView : UserControl
 
     private static readonly AmpUp.Core.Engine.SpatialMapper NoLayout = new();
 
+    private AmpUp.Core.Engine.LightPath? _path;
+    private long _pathTick;
+
+    /// <summary>The way through all lights that are on now. Lights come and go, so it is looked up again twice a second.</summary>
+    private AmpUp.Core.Engine.LightPath? PathNow(AppConfig config)
+    {
+        if (!config.Ambience.SpatialSync) return null; // every light shows the whole effect
+        if (_path != null && Environment.TickCount64 - _pathTick < 500) return _path;
+        _pathTick = Environment.TickCount64;
+        var lights = new List<(string Id, int Sections, bool AtMonitor)>();
+        if (!_roomPatternCorsairOnly && config.Ambience.GoveeEnabled)
+        {
+            if (_sync != null) lights.AddRange(_sync.PathLights(config.Ambience));
+            foreach (var dev in config.Ambience.GoveeDevices)
+                if (string.IsNullOrWhiteSpace(dev.Ip) && dev.PoweredOn && dev.SyncWithAmpUp && App.GoveeBle?.Handles(dev) == true)
+                    lights.Add((dev.DeviceId, 9, true));
+        }
+        if (_corsairSync?.IsAvailable == true && config.Corsair.Enabled)
+            lights.AddRange(from device in _corsairSync.Devices where !string.IsNullOrWhiteSpace(device.Id) && device.LedCount > 0 select (device.Id, 12, false));
+        return _path = (_spatialMapper ?? NoLayout).PathThrough(lights);
+    }
+
     private bool TrySyncCorsairSpatialFrame(byte[] frameForSync, float boost, RoomScene? scene)
     {
         if (_corsairSync?.IsAvailable != true || _config == null || _spatialMapper?.HasLayout != true && scene == null)
@@ -4636,16 +4661,16 @@ public partial class RoomView : UserControl
                 var spots = (_spatialMapper ?? NoLayout).SpotsOf(device.Id, device.LedCount);
                 // Fans are round: where each LED really is looks better than its number in the chain
                 var real = _corsairSync.LedPlaces(device);
+                var way = playing.Path?.Of(device.Id, device.LedCount);
                 if (real?.Length == spots.Length)
                 {
                     float left = spots.Min(s => s.X), wide = Math.Max(spots.Max(s => s.X) - left, 0.2f);
                     for (int i = 0; i < spots.Length; i++) spots[i] = (Math.Min(left + real[i].X * wide, 1f), real[i].Y);
+                    if (playing.Path != null) way = Array.ConvertAll(real, p => playing.Path.At(device.Id, p.X) ?? 0.5f);
                 }
-                colorsByDevice[device.Id] = Array.ConvertAll(spots, spot =>
-                {
-                    var (sr, sg, sb) = playing.At(spot.X, spot.Y);
-                    return ((int)sr, (int)sg, (int)sb);
-                });
+                var painted = new (int R, int G, int B)[spots.Length];
+                for (int i = 0; i < painted.Length; i++) painted[i] = playing.At(spots[i].X, spots[i].Y, way?[i]);
+                colorsByDevice[device.Id] = painted;
                 continue;
             }
 

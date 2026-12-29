@@ -114,35 +114,35 @@ public static partial class RoomScenes
     public static bool KeepsOwnColors(LightEffect effect) => effect is LightEffect.Matrix or LightEffect.FireWall or LightEffect.RainbowScanner
         or LightEffect.Shockwave or LightEffect.Vortex or LightEffect.Tidal or LightEffect.Glitch;
 
-    private static Rgb Look(LightEffect effect, float x, float y, float t, SceneColors? colors)
+    private static Rgb Look(LightEffect effect, float x, float y, float t, SceneColors? colors, float w)
     {
         if (!OwnColors.TryGetValue(effect, out var own)) return default;
         var p = new Paint(colors == null || KeepsOwnColors(effect) ? own : colors.Stops);
         return effect switch
         {
-            LightEffect.Scanner => Sweep(p, x, y, t, false),
-            LightEffect.RainbowScanner => Sweep(p, x, y, t, true),
-            LightEffect.MeteorRain => Meteors(p, x, y, t),
-            LightEffect.CometTrail => BigComet(p, x, y, t),
-            LightEffect.ColorWave => Waves(p, x, y, t),
+            LightEffect.Scanner => Sweep(p, x, y, t, false, w),
+            LightEffect.RainbowScanner => Sweep(p, x, y, t, true, w),
+            LightEffect.MeteorRain => Meteors(p, x, y, t, w),
+            LightEffect.CometTrail => BigComet(p, x, y, t, w),
+            LightEffect.ColorWave => Waves(p, x, y, t, w),
             LightEffect.SparkleRain => Twinkles(p, x, y + t * 0.22f, t, 0.62f, 0.75f) + Glow(p, x, y, t, 0.10f),
             LightEffect.Sparkle => Twinkles(p, x, y, t * 1.6f, 0.72f, 0.9f) + Glow(p, x, y, t, 0.10f),
             LightEffect.ColorTwinkle => Twinkles(p, x, y, t, 0.12f, 0.12f),
-            LightEffect.Starfield => Stars(p, x, y, t, false),
-            LightEffect.StarlightCanopy => Stars(p, x, y, t, true),
-            LightEffect.Breathing => Breathe(p, x, y, t, 0f),
-            LightEffect.BreathingSync => Breathe(p, x, y, t, 0.75f),
+            LightEffect.Starfield => Stars(p, x, y, t, false, w),
+            LightEffect.StarlightCanopy => Stars(p, x, y, t, true, w),
+            LightEffect.Breathing => Breathe(p, x, y, t, 0f, w),
+            LightEffect.BreathingSync => Breathe(p, x, y, t, 0.75f, w),
             LightEffect.Fire => Burn(p, x, y, t, 0.95f),
             LightEffect.FireWall => Burn(p, x, y, t * 1.25f, 1.25f),
             LightEffect.Candle => Candles(p, x, y, t),
-            LightEffect.DualRacer => Racers(p, x, y, t),
-            LightEffect.Collision => Collide(p, x, y, t),
+            LightEffect.DualRacer => Racers(p, x, y, t, w),
+            LightEffect.Collision => Collide(p, x, y, t, w),
             LightEffect.Lightning => Bolts(p, x, y, t),
             LightEffect.Rainfall => Drops(p, x, y, t, 11, 1.15f, 0.26f),
             LightEffect.Drip => Drops(p, x, y, t, 6, 2.6f, 0.30f),
-            LightEffect.PoliceLights => Police(p, x, y, t),
+            LightEffect.PoliceLights => Police(p, x, y, t, w),
             LightEffect.Matrix => Code(p, x, y, t),
-            LightEffect.Shockwave => Shocks(p, x, y, t),
+            LightEffect.Shockwave => Shocks(p, x, y, t, w),
             LightEffect.RippleRoom => Ripples(p, x, y, t),
             LightEffect.NovaBurst => Nova(p, x, y, t),
             LightEffect.Vortex => Swirl(p, x, y, t),
@@ -162,13 +162,13 @@ public static partial class RoomScenes
             LightEffect.LavaLamp => Wax(p, x, y, t),
             LightEffect.CloudShift => Clouds(p, x, y, t, 0.9f),
             LightEffect.ColorClouds => Clouds(p, x, y, t, 1.7f),
-            LightEffect.Heartbeat => Beat(p, x, y, t),
-            LightEffect.PingPong => Ball(p, x, y, t),
+            LightEffect.Heartbeat => Beat(p, x, y, t, w),
+            LightEffect.PingPong => Ball(p, x, y, t, w),
             LightEffect.Wheel => Spokes(p, x, y, t),
-            LightEffect.TheaterChase => Marquee(p, x, y, t),
+            LightEffect.TheaterChase => Marquee(p, x, y, t, w),
             LightEffect.Kaleidoscope => Mirrors(p, x, y, t),
             LightEffect.Mirage => Haze(p, x, y, t),
-            LightEffect.SpectrumPulse => Pulses(p, x, y, t),
+            LightEffect.SpectrumPulse => Pulses(p, x, y, t, w),
             LightEffect.MovingPanes => Panes(p, x, y, t),
             _ => default,
         };
@@ -183,45 +183,43 @@ public static partial class RoomScenes
 
     private static float Swing(float v) => 1f - MathF.Abs(2f * Frac(v) - 1f);
 
-    private static Rgb Sweep(Paint p, float x, float y, float t, bool rainbow)
+    private static Rgb Sweep(Paint p, float x, float y, float t, bool rainbow, float w)
     {
-        float turn = Frac(t / 4.4f), at = Swing(turn) * 1.2f - 0.1f;
-        float d = (x + 0.12f * (y - 0.5f) - at) * (turn < 0.5f ? -1f : 1f); // above zero = behind the eye
+        float turn = Frac(t / 7f), at = Swing(turn) * 1.2f - 0.1f;
+        float d = (w - at) * (turn < 0.5f ? -1f : 1f); // above zero = behind the eye
         float light = d > 0f ? MathF.Exp(-d / 0.24f) : Bump(d, 0.05f);
         var c = rainbow ? p.Loop(x * 0.9f + y * 0.25f + t * 0.05f) : p.At(MathF.Abs(d) * 2.2f);
         var back = rainbow ? c * 0.20f : Glow(p, x, y, t, 0.27f);
         return Mix(back + c * (light * 1.05f), White, Bump(d, 0.04f) * 0.7f);
     }
 
-    private static Rgb Meteors(Paint p, float x, float y, float t)
+    private static Rgb Meteors(Paint p, float x, float y, float t, float w)
     {
         var c = Glow(p, x, y, t, 0.27f);
-        for (int n = 0; n < 6; n++)
+        for (int n = 0; n < 3; n++)
         {
-            float length = 1.8f + 1.8f * Hash(n, 311), clock = t / length + Hash(n, 312);
+            float length = 5f + 3f * Hash(n, 311), clock = t / length + Hash(n, 312);
             int id = n * 19 + (int)MathF.Floor(clock);
-            float d = Frac(clock) * 2.1f - 0.2f - x, height = Hash(id, 313) - (Frac(clock) - 0.5f) * 0.6f;
-            float near = Bump(y - height, 0.34f), tail = d > 0f ? MathF.Exp(-d / 0.26f) : Bump(d, 0.03f);
-            c += p.At(Hash(id, 314)) * (tail * near);
-            c = Mix(c, White, Bump(d, 0.035f) * near * 0.85f);
+            float d = Frac(clock) * 2.1f - 0.2f - w, tail = d > 0f ? MathF.Exp(-d / 0.26f) : Bump(d, 0.03f);
+            c += p.At(Hash(id, 314)) * tail;
+            c = Mix(c, White, Bump(d, 0.025f) * 0.85f);
         }
         return c;
     }
 
-    private static Rgb BigComet(Paint p, float x, float y, float t)
+    private static Rgb BigComet(Paint p, float x, float y, float t, float w)
     {
-        float turn = Frac(t / 6f), at = Swing(turn) * 1.3f - 0.15f, d = (x - at) * (turn < 0.5f ? -1f : 1f);
-        float lane = Bump(y - (0.5f + 0.3f * MathF.Sin(t * 1.1f - Math.Max(d, 0f) * 6f)), 0.30f + Math.Max(d, 0f) * 0.9f);
+        float turn = Frac(t / 9f), at = Swing(turn) * 1.3f - 0.15f, d = (w - at) * (turn < 0.5f ? -1f : 1f);
         float tail = d > 0f ? MathF.Exp(-d / 0.40f) : Bump(d, 0.05f);
         float dust = 0.6f + 0.7f * MathF.Pow(Noise(x * 19f, y * 13f + t * 1.5f, 321), 2f);
-        var c = Glow(p, x, y, t, 0.26f) + p.At(Math.Max(d, 0f) * 1.7f) * (tail * dust * (0.35f + 0.65f * lane));
-        return Mix(c, White, Bump(d, 0.05f) * lane * 0.9f);
+        var c = Glow(p, x, y, t, 0.26f) + p.At(Math.Max(d, 0f) * 1.7f) * (tail * dust);
+        return Mix(c, White, Bump(d, 0.035f) * 0.9f);
     }
 
-    private static Rgb Waves(Paint p, float x, float y, float t)
+    private static Rgb Waves(Paint p, float x, float y, float t, float w)
     {
         float roll = x * 1.1f + 0.35f * y + 0.10f * MathF.Sin(t * 0.4f + y * 3f);
-        float crest = 0.5f + 0.5f * MathF.Sin(MathF.Tau * (roll * 1.5f - t * 0.24f));
+        float crest = 0.5f + 0.5f * MathF.Sin(MathF.Tau * (w * 1.3f - t * 0.22f));
         return p.Loop(roll * 0.8f - t * 0.09f) * (0.34f + 0.70f * crest * crest);
     }
 
@@ -237,7 +235,7 @@ public static partial class RoomScenes
         return Mix(c * (0.24f + 0.78f * on), White, on * on * white);
     }
 
-    private static Rgb Stars(Paint p, float x, float y, float t, bool canopy)
+    private static Rgb Stars(Paint p, float x, float y, float t, bool canopy, float w)
     {
         float haze = Noise(x * 2.6f - t * 0.10f, y * 2f + t * 0.07f, 341), thick = Noise(x * 5f + t * 0.12f, y * 3.5f, 342);
         var c = p.At((haze - 0.15f) * 1.4f) * ((canopy ? 0.32f : 0.20f) + (canopy ? 0.62f : 0.42f) * thick);
@@ -251,14 +249,14 @@ public static partial class RoomScenes
         }
         // A shooting star now and then
         float shot = Frac(t / 7f) * 7f;
-        if (shot > 1.3f) return c;
-        float d = shot * 1.3f - 0.15f - x, lane = Bump(y - (0.9f - shot * 0.6f), 0.28f);
-        return Mix(c, White, (d > 0f ? MathF.Exp(-d / 0.16f) : Bump(d, 0.03f)) * lane);
+        if (shot > 3f) return c;
+        float d = shot * 0.6f - 0.1f - w;
+        return Mix(c, White, d > 0f ? MathF.Exp(-d / 0.09f) : Bump(d, 0.02f));
     }
 
-    private static Rgb Breathe(Paint p, float x, float y, float t, float travel)
+    private static Rgb Breathe(Paint p, float x, float y, float t, float travel, float w)
     {
-        float breath = 0.5f - 0.5f * MathF.Cos(MathF.Tau * (t / 4.6f - x * travel));
+        float breath = 0.5f - 0.5f * MathF.Cos(MathF.Tau * (t / 4.6f - w * travel));
         return p.Loop(t * 0.045f + x * 0.45f + y * 0.35f) * (0.22f + 0.78f * MathF.Pow(breath, 1.4f) * (0.8f + 0.2f * MathF.Sin(MathF.PI * y)));
     }
 
@@ -280,27 +278,26 @@ public static partial class RoomScenes
         return Mix(p.At(0.15f + 0.45f * gust * (1f - y * 0.5f)) * (0.34f + 0.34f * gust), p.At(1f), flame);
     }
 
-    private static Rgb Racers(Paint p, float x, float y, float t)
+    private static Rgb Racers(Paint p, float x, float y, float t, float w)
     {
-        float s = x * 0.9f + y * 0.10f;
-        float a = Frac(t / 2.9f) * 1.7f - 0.2f - s, b = s - (1.2f - Frac(t / 2.4f + 0.3f) * 1.7f);
+        float a = Frac(t / 5.4f) * 1.7f - 0.2f - w, b = w - (1.2f - Frac(t / 4.6f + 0.3f) * 1.7f);
         float one = a > 0f ? MathF.Exp(-a / 0.30f) : Bump(a, 0.03f), two = b > 0f ? MathF.Exp(-b / 0.30f) : Bump(b, 0.03f);
         var c = Mix(p.At(1f - Math.Clamp(b, 0f, 0.4f)), p.At(Math.Clamp(a, 0f, 0.4f)), Smooth((one - two) / 0.2f + 0.5f)) * (0.24f + Math.Max(one, two));
         return Mix(c, White, Math.Min(1f, Bump(a, 0.035f) + Bump(b, 0.035f) + Smooth(one * two * 2f - 0.8f)) * 0.8f);
     }
 
-    private static Rgb Collide(Paint p, float x, float y, float t)
+    private static Rgb Collide(Paint p, float x, float y, float t, float w)
     {
-        const float cycle = 3.6f, crash = 1.5f;
+        const float cycle = 4.4f, crash = 2.3f;
         float age = Frac(t / cycle) * cycle;
         int n = (int)MathF.Floor(t / cycle);
-        float middle = 0.35f + 0.3f * Hash(n, 371), d = MathF.Abs(x - middle);
+        float middle = 0.35f + 0.3f * Hash(n, 371), d = MathF.Abs(w - middle);
         var c = Glow(p, x, y, t, 0.27f);
         if (age < crash)
         {
             float gap = (1f - age / crash) * 0.75f, behind = d - gap;
             float light = behind > 0f ? MathF.Exp(-behind / 0.24f) : Bump(behind, 0.03f);
-            return Mix(c + p.At(x < middle ? 0f : 1f) * light, White, Bump(behind, 0.035f) * 0.8f);
+            return Mix(c + p.At(w < middle ? 0f : 1f) * light, White, Bump(behind, 0.035f) * 0.8f);
         }
         float after = age - crash, front = after * 0.85f - d - 0.08f * (Noise(y * 6f, x * 9f + n, 372) - 0.5f);
         float fire = front > 0f ? MathF.Exp(-front / 0.55f) * MathF.Exp(-after / 1.1f) : 0f;
@@ -345,15 +342,15 @@ public static partial class RoomScenes
         return c;
     }
 
-    private static Rgb Police(Paint p, float x, float y, float t)
+    private static Rgb Police(Paint p, float x, float y, float t, float w)
     {
         const float cycle = 1.3f;
         float at = Frac(t / cycle);
-        bool left = x < 0.5f;
+        bool left = w < 0.5f;
         float mine = Frac(at + (left ? 0f : 0.5f));
         // Two flashes, then the other side's turn, with a beam that turns past
         float flash = mine < 0.5f ? MathF.Pow(MathF.Abs(MathF.Sin(MathF.Tau * mine * 2f)), 0.7f) : 0f;
-        float beam = MathF.Pow(0.5f + 0.5f * MathF.Cos(MathF.Tau * (x * 0.9f + y * 0.35f - t / 2.1f)), 5f);
+        float beam = MathF.Pow(0.5f + 0.5f * MathF.Cos(MathF.Tau * (w - t / 3f)), 5f);
         var c = p.At(left ? 0f : 1f) * (0.20f + 0.85f * flash) + p.At(left ? 1f : 0f) * (beam * 0.35f * (1f - flash));
         return Mix(c, White, beam * flash * 0.5f);
     }
@@ -373,14 +370,14 @@ public static partial class RoomScenes
         return Mix(p.At(Noise(x * 4f, y * 3f + t * 0.4f, 405)) * ((0.20f + 0.90f * light) * sign), Hex(0xD2FFDC), head * 0.8f);
     }
 
-    private static Rgb Shocks(Paint p, float x, float y, float t)
+    private static Rgb Shocks(Paint p, float x, float y, float t, float w)
     {
         const float every = 1.7f;
         int newest = (int)MathF.Floor(t / every);
         var c = Glow(p, x, y, t, 0.16f);
         for (int n = newest - 2; n <= newest; n++)
         {
-            float age = t - n * every, behind = age * 0.62f - Far(x, y, 0.15f + 0.7f * Hash(n, 411), 0.5f);
+            float age = t - n * every, behind = age * 0.50f - MathF.Abs(w - 0.15f - 0.7f * Hash(n, 411));
             if (behind < -0.15f) continue;
             float fade = MathF.Exp(-age / 1.9f), wake = behind > 0f ? MathF.Exp(-behind / 0.34f) : Bump(behind, 0.04f);
             c = Mix(c, p.Loop(n * 0.37f + behind * 0.55f), Math.Min(1f, wake * fade * 1.5f));
@@ -577,9 +574,9 @@ public static partial class RoomScenes
         return Mix(p.At((a - 0.14f) * 1.4f), White, b * b * b * 0.35f / detail) * (0.42f + 0.40f * a + 0.36f * b);
     }
 
-    private static Rgb Beat(Paint p, float x, float y, float t)
+    private static Rgb Beat(Paint p, float x, float y, float t, float w)
     {
-        float r = Far(x, y, 0.5f, 0.5f), age = Frac(t / 1.25f) * 1.25f;
+        float r = MathF.Abs(w - 0.5f), age = Frac(t / 1.25f) * 1.25f;
         // Lub-dub, running out from the middle of the room
         float push = Thump(age - r * 0.45f) + 0.65f * Thump(age - 0.28f - r * 0.45f);
         var c = p.At(0.15f + 0.6f * push + 0.25f * Noise(x * 4f, y * 3f + t * 0.4f, 581)) * (0.26f + 0.85f * push);
@@ -587,20 +584,19 @@ public static partial class RoomScenes
         static float Thump(float a) => a < 0f ? 0f : Smooth(a / 0.05f) * MathF.Exp(-a / 0.20f);
     }
 
-    private static Rgb Ball(Paint p, float x, float y, float t)
+    private static Rgb Ball(Paint p, float x, float y, float t, float w)
     {
-        const float half = 1.35f;
+        const float half = 2.4f;
         var c = Glow(p, x, y, t, 0.27f);
         for (int back = 11; back >= 0; back--)
         {
-            float then = t - back * 0.055f, at = Swing(then / (half * 2f)), high = 0.12f + 0.76f * MathF.Abs(MathF.Sin(MathF.PI * then / half * 1.5f));
-            float dx = (x - at) / 0.075f, dy = (y - high) / 0.28f;
-            c = Mix(c, p.At(back / 11f), MathF.Exp(-dx * dx - dy * dy) * (1f - back / 13f));
-            if (back == 0) c = Mix(c, White, MathF.Exp(-2.5f * (dx * dx + dy * dy)) * 0.8f);
+            float then = t - back * 0.075f, at = Swing(then / (half * 2f)), dx = (w - at) / 0.06f;
+            c = Mix(c, p.At(back / 11f), MathF.Exp(-dx * dx) * (1f - back / 13f));
+            if (back == 0) c = Mix(c, White, MathF.Exp(-2.5f * dx * dx) * 0.8f);
         }
         float hit = Frac(t / half) * half;
         bool right = ((int)MathF.Floor(t / half) & 1) == 1;
-        return c + p.At(right ? 0.9f : 0.1f) * (MathF.Exp(-hit / 0.35f) * MathF.Exp(-(right ? 1f - x : x) / 0.20f));
+        return c + p.At(right ? 0.9f : 0.1f) * (MathF.Exp(-hit / 0.35f) * MathF.Exp(-(right ? 1f - w : w) / 0.12f));
     }
 
     private static Rgb Spokes(Paint p, float x, float y, float t)
@@ -609,9 +605,9 @@ public static partial class RoomScenes
         return p.Loop(turn * 2f + 0.5f * MathF.Abs(x - 0.5f)) * (0.26f + 0.80f * MathF.Pow(spoke, 1.5f));
     }
 
-    private static Rgb Marquee(Paint p, float x, float y, float t)
+    private static Rgb Marquee(Paint p, float x, float y, float t, float w)
     {
-        float along = x * 18f + y * 9f;
+        float along = w * 40f;
         int bulb = (int)MathF.Floor(along), step = (int)MathF.Floor(t * 3.2f);
         float since = Frac(t * 3.2f) / 3.2f;
         bool on = ((bulb - step) % 3 + 3) % 3 == 0, was = ((bulb - step + 1) % 3 + 3) % 3 == 0;
@@ -633,9 +629,9 @@ public static partial class RoomScenes
         return p.Loop(v) * (0.55f + 0.42f * Noise(x * 6f + air * 9f, y * 4f - t * 0.8f, 601));
     }
 
-    private static Rgb Pulses(Paint p, float x, float y, float t)
+    private static Rgb Pulses(Paint p, float x, float y, float t, float w)
     {
-        float r = Far(x, y, 0.5f, 0.5f), wave = Frac(t / 1.6f - r * 1.5f), light = MathF.Exp(-wave / 0.33f);
+        float r = MathF.Abs(w - 0.5f), wave = Frac(t / 1.6f - r * 1.5f), light = MathF.Exp(-wave / 0.33f);
         return Mix(p.Loop(r * 1.1f - t * 0.13f + y * 0.15f) * (0.24f + 0.80f * light), White, Bump(wave, 0.06f) * 0.5f);
     }
 

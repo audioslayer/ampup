@@ -1950,7 +1950,8 @@ public partial class App : Application
                     _osdFinalTimers[idx] = new System.Threading.Timer(_ =>
                     {
                         int val = _pendingOsdValue[idx];
-                        if (val >= 0 && val != _lastOsdValue[idx])
+                        // The end of a turn, not a small step on its own: that one was kept quiet above
+                        if (val >= 0 && val != _lastOsdValue[idx] && Environment.TickCount64 - _lastOsdTick[idx] < 2000)
                         {
                             _lastOsdValue[idx] = val;
                             _lastOsdTick[idx] = Environment.TickCount64;

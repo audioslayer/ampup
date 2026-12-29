@@ -124,15 +124,18 @@ public class SpatialMapper
     /// The strip covers the lights, not the empty walls around them: the outermost lights get its ends, and a light
     /// with sections always gets a few LEDs, or a small light in a big room would only ever show one flat color.
     /// </summary>
+    private float OnStrip(float at) => _span < 1f ? at : (at - _low) / _span * 14f; // lights all in one spot stay there
+
+    private float _low, _span;
+
     private void UseWholeStrip()
     {
         float low = _deviceLedPositions.Values.Min(p => p.Start), high = _deviceLedPositions.Values.Max(p => p.End);
         float span = high - low;
+        (_low, _span) = (low, span);
         foreach (var (id, p) in _deviceLedPositions.ToArray())
         {
-            // Lights all in one spot stay there
-            float Place(float at) => span < 1f ? at : (at - low) / span * 14f;
-            float start = Place(p.Start), end = Place(p.End);
+            float start = OnStrip(p.Start), end = OnStrip(p.End);
             var device = _layout.Devices.FirstOrDefault(d => id == d.DeviceId || id == d.DeviceId + ":R");
             if (device?.SegmentCount > 1 && end - start < MinSpread)
             {
@@ -151,6 +154,31 @@ public class SpatialMapper
     public (float X, float Y)[] SpotsOf(string deviceId, int sections)
     {
         return Array.ConvertAll(PlacesOf(deviceId, sections, 0f), p => (p.Led / 14f, p.Along));
+    }
+
+    /// <summary>
+    /// One path through these lights in the order they hang. A light without a place comes first, a monitor light
+    /// hangs where the monitor is.
+    /// </summary>
+    public LightPath PathThrough(IEnumerable<(string Id, int Sections, bool AtMonitor)> lights)
+    {
+        var stops = new List<LightPath.Stop>();
+        float? monitor = _layout.Monitor is { } m && _layout.Devices.Count > 0
+            ? OnStrip(ProjectPosition(m.X, m.Y, m.Z, _layout.Direction, _layout.WidthFt, _layout.DepthFt, _layout.HeightFt) * 14f) : null;
+        foreach (var (id, sections, atMonitor) in lights)
+        {
+            bool reversed = _deviceReversed.TryGetValue(id, out var r) && r;
+            if (!_deviceLedPositions.TryGetValue(id, out var place))
+                stops.Add(new(id, false, sections, false, atMonitor && monitor is { } at ? at : -1f));
+            else if (sections > 1 && _deviceLedPositions.TryGetValue(id + ":R", out var right))
+            {
+                // The first half of the sections is the right unit
+                stops.Add(new(id, false, sections / 2, reversed, (right.Start + right.End) / 2f));
+                stops.Add(new(id, true, sections - sections / 2, reversed, (place.Start + place.End) / 2f));
+            }
+            else stops.Add(new(id, false, sections, reversed, (place.Start + place.End) / 2f));
+        }
+        return new LightPath(stops);
     }
 
     /// <summary>The LED (0–14) and the place on the light (0–1) of each section.</summary>

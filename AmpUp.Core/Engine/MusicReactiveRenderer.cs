@@ -171,7 +171,7 @@ public sealed class MusicReactiveRenderer
             output[led * 3 + 2] = LedColor.ToByte(b * bright + white);
         }
         // Multicolor brings its own colors, so there is no picture to light up
-        Light = settings.MultiColor ? null : new BeatLight(levels, whites, style == MusicReactiveStyle.ColorDrop ? Drop() / 137.5f * 1.7f : 0f);
+        Light = settings.MultiColor ? null : new BeatLight(levels, whites, style == MusicReactiveStyle.ColorDrop ? Drop() / 137.5f * 1.7f : 0f, Travels: style == MusicReactiveStyle.Comets);
         return output;
     }
 

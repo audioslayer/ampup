@@ -355,10 +355,11 @@ public class AmbienceSync : IDisposable
             {
                 var spots = SceneSpots(device, zones, first, all, cfg.SpatialSync);
                 first += zones;
+                var way = playing.Path?.Of(PathId(device), zones);
                 var colors = new (int R, int G, int B)[zones];
                 for (int i = 0; i < zones; i++)
                 {
-                    var (r, g, b) = playing.At(spots[i].X, spots[i].Y);
+                    var (r, g, b) = playing.At(spots[i].X, spots[i].Y, way?[i]);
                     colors[i] = ApplySettings(r, g, b, cfg);
                 }
                 SendDeviceFrame(device, colors, zones > 1 && device.UseSegmentProtocol);
@@ -465,6 +466,17 @@ public class AmbienceSync : IDisposable
             }
         }
     }
+
+    /// <summary>The name a light has in the room layout and on the <see cref="LightPath"/>.</summary>
+    private string PathId(GoveeDeviceConfig device) =>
+        _spatialMapper is { HasLayout: true } mapper && mapper.GetDevicePosition(device.Ip) == null && mapper.GetDevicePosition(device.DeviceId) != null
+            ? device.DeviceId : device.Ip;
+
+    /// <summary>The lights on the network that take part in room effects right now, with their sections.</summary>
+    public IEnumerable<(string Id, int Sections, bool AtMonitor)> PathLights(AmbienceConfig cfg) =>
+        from device in cfg.GoveeDevices
+        where !string.IsNullOrWhiteSpace(device.Ip) && device.PoweredOn && device.SyncWithAmpUp && !IsSyncPaused(device.Ip)
+        select (PathId(device), device.UseSegmentProtocol ? Math.Max(GetSegmentCount(device), 1) : 1, false);
 
     /// <summary>Where a light's sections sit in a scene: by the room layout, else one after the other, or the
     /// whole scene on every light when the room isn't split across them.</summary>

@@ -28,11 +28,9 @@ public class SerialReader : IDisposable
     private long _lastNotFoundLogUtcTicks;
     private string? _lastConnectedPortName;
 
-    // Jitter deadzone: only fire OnKnob if value changed by >= this many ADC counts
-    private const int JitterDeadzone = 5;
     private static readonly TimeSpan ReadStallTimeout = TimeSpan.FromSeconds(5);
     private static readonly TimeSpan MissingDeviceLogInterval = TimeSpan.FromMinutes(5);
-    private readonly int[] _lastFiredValues = { -1, -1, -1, -1, -1 };
+    private readonly KnobFilter _filter = new();
 
     public event Action<KnobEvent>? OnKnob;
     public event Action<ButtonEvent>? OnButton;
@@ -478,15 +476,8 @@ public class SerialReader : IDisposable
                     int raw = (buf[off + 3] << 8) | buf[off + 4];
                     if (idx >= 0 && idx < 5)
                     {
-                        // Deadzone on RAW value first — prevents snap discontinuity from defeating jitter filter
-                        if (_lastFiredValues[idx] == -1 || Math.Abs(raw - _lastFiredValues[idx]) >= JitterDeadzone)
-                        {
-                            _lastFiredValues[idx] = raw;
-                            // Snap top endpoint — pots may not reach full ADC range
-                            int val = raw;
-                            if (val > 1000) val = 1023;
+                        if (_filter.Turn(idx, raw, Environment.TickCount64, out int val))
                             OnKnob?.Invoke(new KnobEvent { Idx = idx, Value = val });
-                        }
                     }
                 }
                 break;
@@ -497,8 +488,7 @@ public class SerialReader : IDisposable
                 for (int i = 0; i < 5; i++)
                 {
                     int val = (buf[off + 2 + i * 2] << 8) | buf[off + 3 + i * 2];
-                    if (val > 1000) val = 1023;
-                    _lastFiredValues[i] = val;
+                    val = _filter.Set(i, val);
                     OnKnob?.Invoke(new KnobEvent { Idx = i, Value = val, IsBatch = true });
                 }
                 break;

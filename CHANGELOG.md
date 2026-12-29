@@ -25,6 +25,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ### Changed
 - **The Room Effects Space template** is now the ten best effects plus cool and warm white, on two pages, instead of 40 effects on seven. Spaces you already have stay as they are.
 - In the Room Effects and Room Music Space templates, the three knobs are now effect, brightness and speed.
+- **What moves in a room effect now travels through all your lights,** one after the other in the order of your room layout, instead of crossing every light at the same time: the wave in Ocean, the pulses in Circuit, comets, scanners, racers and more. They also move slower, so you can follow them.
 - **Room effects fade into each other** instead of switching with a cut.
 - **Each room effect remembers its own speed and brightness.** Turn it off in Room > Colors if you want the same for all.
 - **Every section of every light gets used.** Each wall panel and light bar shows most of an effect instead of two or three colors of it, and a light that isn't in your room layout shows the whole effect instead of half.
@@ -45,6 +46,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Screen Sync: the lights follow the real brightness of the screen. They no longer get extra bright or extra dark for a few seconds after a scene change.
 
 ### Fixed
+- **Volume pop-ups that appeared on their own:** a worn Turn Up knob that flickers a little while nobody touches it no longer shows the pop-up or changes anything.
 - **Room palettes:** a color you changed, added or removed didn't reach the lights, which showed the first and last color or the original palette instead.
 - The room palette is remembered when you restart Amp Up. It went back to Fire each time. If you never pick one again, effects play in their own colors.
 - Room effects ran through a pair of wall lights or light bars in the wrong order: left and right were swapped.

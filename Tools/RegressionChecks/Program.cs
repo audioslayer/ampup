@@ -532,6 +532,55 @@ foreach (var effect in Enum.GetValues<LightEffect>().Where(e => RoomScenes.Has(e
     Check(key.DynamicStateSource == "room_music_reactive", "A key that opens a Space can keep glowing for Music Reactive");
 }
 
+// ── What moves goes through all lights, one after the other ──
+{
+    var room = new RoomLayout { Monitor = new() { X = 6.75, Y = 2.5, Z = 3.5 }, Devices = {
+        new RoomDevicePlacement { DeviceId = "wall", X = 6.25, Y = 0.75, Z = 7, LengthFt = 1.5, SegmentCount = 24, SplitLR = true, SplitGapFt = 2 },
+        new RoomDevicePlacement { DeviceId = "bars", X = 10.5, Y = 6, Z = 5, LengthFt = 1.5, SegmentCount = 12, SplitLR = true, SplitGapFt = 2, Reversed = true },
+        new RoomDevicePlacement { DeviceId = "lamp", X = 11.25, Y = 9.25, Z = 3.5, LengthFt = 0.3, SegmentCount = 1 } } };
+    var where = new SpatialMapper();
+    where.Recalculate(room);
+    (string Id, int Sections, bool AtMonitor)[] lights = { ("wall", 24, false), ("bars", 12, false), ("lamp", 1, false), ("rope", 42, false), ("screen", 9, true) };
+    var path = where.PathThrough(lights);
+    var places = lights.ToDictionary(l => l.Id, l => path.Of(l.Id, l.Sections)!);
+    var all = places.Values.SelectMany(p => p).ToArray();
+    Check(all.Distinct().Count() == all.Length && all.All(p => p is > 0f and < 1f), "Every section has its own place on the path");
+    var (rightWall, leftWall) = (places["wall"][..12], places["wall"][12..]);
+    Check(places["rope"].Max() < leftWall.Min() && leftWall.Max() < rightWall.Min() && rightWall.Max() < places["bars"].Min(), "The path goes from light to light in the order they hang");
+    Check(places["screen"].Min() > leftWall.Max() && places["screen"].Max() < rightWall.Min(), "A monitor light is on the path where the monitor is");
+    Check(places["bars"][0] > places["bars"][5] && leftWall[0] < leftWall[11], "A reversed light is passed the other way");
+    Check(path.Of("gone", 5) == null && path.At("gone", 0.5f) == null, "A light that isn't on the path keeps to itself");
+
+    // At any moment a comet is in one place, not in every light at once
+    foreach (var effect in new[] { LightEffect.CometTrail, LightEffect.Scanner, LightEffect.PingPong })
+    {
+        int most = 0;
+        float reached = 0f, low = 1f;
+        for (float t = 0f; t < 20f; t += 0.1f)
+        {
+            var lit = lights.Where(l => { var spots = where.SpotsOf(l.Id, l.Sections); return Enumerable.Range(0, l.Sections).Any(i =>
+                { var c = RoomScenes.At(effect, spots[i].X, spots[i].Y, t, null, places[l.Id][i]); return Math.Min(c.R, Math.Min(c.G, c.B)) > 165; }); }).ToArray();
+            most = Math.Max(most, lit.Length);
+            foreach (var l in lit) (low, reached) = (Math.Min(low, places[l.Id].Min()), Math.Max(reached, places[l.Id].Max()));
+        }
+        Check(most <= 2 && low < 0.1f && reached > 0.9f, $"{effect} passes through all lights one by one (at most {most} at a time, from {low:F2} to {reached:F2})");
+    }
+}
+
+// ── A noisy knob stays quiet, a turned one doesn't ──
+{
+    var knob = new AmpUp.Core.Protocol.KnobFilter();
+    knob.Set(0, 640);
+    int woke = 0;
+    for (int i = 0; i < 200; i++) if (knob.Turn(0, i % 2 == 0 ? 634 : 646, 10_000 + i * 700, out _)) woke++;
+    Check(woke == 0, $"A worn knob that flickers by a few steps doesn't count as turned ({woke} of 200)");
+    int last = 640, steps = 0;
+    for (int i = 0; i <= 60; i++) if (knob.Turn(0, 640 + i, 200_000 + i * 50, out int v)) { last = v; steps++; }
+    Check(steps >= 9 && last >= 696, $"A slow turn follows in small steps ({steps} steps to {last})");
+    knob.Set(1, 1010);
+    Check(!knob.Turn(1, 995, 300_000, out int top) && top == 1023 && knob.Turn(1, 960, 301_000, out top) && top == 960, "A knob at the top stays at the top until it is really turned down");
+}
+
 // ── One effect fades into the next ──
 {
     static byte[] Strip(byte r, byte b) { var f = new byte[45]; for (int i = 0; i < 15; i++) (f[i * 3], f[i * 3 + 2]) = (r, b); return f; }
