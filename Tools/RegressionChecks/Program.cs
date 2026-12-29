@@ -464,6 +464,37 @@ foreach (var effect in Enum.GetValues<LightEffect>().Where(e => RoomScenes.Has(e
     Check(change / moments > 6f, $"Scene {effect} moves ({change / moments:F0} per half second)");
 }
 
+// ── Repainted effects follow the palette, the others keep their colors ──
+{
+    var red = SceneColors.From(new ColorPalette("Red", new ColorStop(0, 60, 0, 0), new ColorStop(1, 255, 0, 0)));
+    var strays = new List<string>();
+    foreach (var effect in Enum.GetValues<LightEffect>().Where(e => RoomScenes.HasRoomLook(e) && !RoomScenes.KeepsOwnColors(e)
+        && e is not (LightEffect.Ocean or LightEffect.Aurora or LightEffect.NebulaDrift)))
+    {
+        float r = 0f, gb = 0f;
+        for (int i = 0; i < 2000; i++)
+        {
+            var c = RoomScenes.At(effect, i % 25 / 24f, i / 25 % 10 / 9f, i * 0.031f, red);
+            r += c.R;
+            gb += Math.Max(c.G, c.B);
+        }
+        if (gb > r * 0.45f) strays.Add($"{effect} {gb / r:F2}"); // white highlights are fine, other colors aren't
+    }
+    Check(strays.Count == 0, "Repainted effects use the picked palette " + string.Join(", ", strays));
+
+    // A palette that was edited has no saved name: it has to arrive with all its colors
+    using var room = new RgbController { RoomLook = true };
+    var edited = new ColorPalette("Fire", new ColorStop(0, 0, 0, 255), new ColorStop(0.5, 0, 255, 0), new ColorStop(1, 0, 0, 255));
+    room.UpdateGlobalConfig(new GlobalLightConfig { Enabled = true, Effect = LightEffect.GradientFlow, PaletteName = "Fire", Palette = edited });
+    int green = 0, redLight = 0;
+    for (int f = 0; f < 40; f++)
+    {
+        var frame = room.RenderOffline(new[] { 1f, 1f, 1f, 1f, 1f });
+        for (int i = 0; i < 15; i++) { redLight = Math.Max(redLight, frame[i * 3]); green = Math.Max(green, frame[i * 3 + 1]); }
+    }
+    Check(green > 100 && redLight < 60, $"An edited palette reaches the room lights with its own colors (green {green}, red {redLight})");
+}
+
 // ── Every light with sections is really used ──
 {
     var room = new RoomLayout { Devices = {

@@ -5,12 +5,13 @@ namespace AmpUp.Core.Engine;
 /// <summary>The scene that is playing and how far it is, so every light can draw its own part of it.</summary>
 /// <param name="Time">Seconds, already scaled by the Speed slider.</param>
 /// <param name="Beat">What Music Reactive does to it right now, or null.</param>
-public readonly record struct RoomScene(LightEffect Effect, float Time, BeatLight? Beat = null)
+/// <param name="Colors">The palette picked for it, or null for its own colors.</param>
+public readonly record struct RoomScene(LightEffect Effect, float Time, BeatLight? Beat = null, SceneColors? Colors = null)
 {
     /// <summary>The color for a place in the room, with the music in it.</summary>
     public (byte R, byte G, byte B) At(float x, float y)
     {
-        var (r, g, b) = RoomScenes.At(Effect, x, y, Time + (Beat?.Jump ?? 0f));
+        var (r, g, b) = RoomScenes.At(Effect, x, y, Time + (Beat?.Jump ?? 0f), Colors);
         if (Beat == null) return (r, g, b);
         // The beat also travels along each light, not only from light to light
         float led = Math.Clamp(x + (y - 0.5f) * 0.45f, 0f, 1f) * 14f;
@@ -33,24 +34,25 @@ public sealed record BeatLight(float[] Level, float[] White, float Jump);
 /// wall light shows real detail instead of the one or two LEDs it happens to hang under. Every scene has its own
 /// colors and is a pure function of place and time: no state, any thread, any frame rate.
 /// </summary>
-public static class RoomScenes
+public static partial class RoomScenes
 {
     /// <summary>A color in 0–1. Scenes may go over 1; the result is clamped.</summary>
-    private readonly record struct Rgb(float R, float G, float B)
+    internal readonly record struct Rgb(float R, float G, float B)
     {
         public static Rgb operator +(Rgb a, Rgb b) => new(a.R + b.R, a.G + b.G, a.B + b.B);
         public static Rgb operator *(Rgb a, float k) => new(a.R * k, a.G * k, a.B * k);
     }
 
     /// <summary>Older effects that get a picture on the room lights. The knobs keep the strip they always had.</summary>
-    public static bool HasRoomLook(LightEffect effect) => effect is LightEffect.Ocean or LightEffect.Aurora or LightEffect.NebulaDrift;
+    public static bool HasRoomLook(LightEffect effect) => effect is LightEffect.Ocean or LightEffect.Aurora or LightEffect.NebulaDrift || OwnColors.ContainsKey(effect);
 
     public static bool Has(LightEffect effect) => effect is >= LightEffect.Synthwave and <= LightEffect.Toxic;
 
     /// <param name="x">Place in the room, 0 = left, 1 = right.</param>
     /// <param name="y">Place on the light itself, 0 = its start or bottom, 1 = its end or top.</param>
     /// <param name="t">Scene time in seconds.</param>
-    public static (byte R, byte G, byte B) At(LightEffect effect, float x, float y, float t)
+    /// <param name="colors">The palette to use, for effects that follow one.</param>
+    public static (byte R, byte G, byte B) At(LightEffect effect, float x, float y, float t, SceneColors? colors = null)
     {
         var c = effect switch
         {
@@ -73,7 +75,7 @@ public static class RoomScenes
             LightEffect.Ocean => Ocean(x, y, t),
             LightEffect.Aurora => Aurora(x, y, t),
             LightEffect.NebulaDrift => Nebula(x, y, t),
-            _ => default,
+            _ => Look(effect, x, y, t, colors),
         };
         static byte B(float v) => (byte)(Math.Clamp(v, 0f, 1f) * 255f + 0.5f);
         return (B(c.R), B(c.G), B(c.B));

@@ -553,6 +553,7 @@ public partial class RgbController : IDisposable
     public void UpdateGlobalConfig(GlobalLightConfig? config)
     {
         _globalLight = config;
+        _sceneColors = null;
         InvalidatePaletteCache();
     }
 
@@ -948,7 +949,7 @@ public partial class RgbController : IDisposable
         if (global != null && global.Enabled)
         {
             // Resolve palette once per tick for global mode
-            _globalPalette = ResolvePalette(
+            _globalPalette = global.Palette ?? ResolvePalette(
                 global.PaletteName,
                 global.R, global.G, global.B,
                 global.R2, global.G2, global.B2);
@@ -962,7 +963,7 @@ public partial class RgbController : IDisposable
             }
 
             // Global-spanning effects render across all 15 LEDs as one strip
-            if (SpanningEffects.Contains(global.Effect))
+            if (SpanningEffects.Contains(global.Effect) || (RoomLook && RoomScenes.HasRoomLook(global.Effect)))
             {
                 ApplyGlobalSpanEffect(global);
                 _globalPalette = null;

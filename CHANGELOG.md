@@ -6,7 +6,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ---
 
-## [Unreleased] - 2.0.1
+## [Unreleased] - 2.1.0
 
 ### Added
 - **16 new room effects**, painted across the whole room: Synthwave, Hologram, Glow Tide, Ink Drop, Molten Gold, Storm Front, Neon City, Fusion Core, Neon Rain, Crystal Cave, Sakura, Circuit, Clash, Night Drive, Jellyfish and Toxic. Every section of a Govee light shows its own part of the picture.
@@ -24,6 +24,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - **The Room Effects Space template** is now the ten best effects plus cool and warm white, on two pages, instead of 40 effects on seven. Spaces you already have stay as they are.
 - **Every section of every light gets used.** Each wall panel and light bar shows most of an effect instead of two or three colors of it, and a light that isn't in your room layout shows the whole effect instead of half.
 - **Ocean, Aurora and Nebula are repainted for the room:** about twice the colors on lights with sections, and about twice as bright. On the knobs they stay as they were.
+- **50 older effects are repainted for the room too**, from Fire, Candle and Lightning to Black Hole, Fireflies, Spots and Lava Lamp. Every section shows its own color, the dark ones are two to ten times as bright, and each has a set of colors of its own. They still follow a palette if you pick one, except the few with fixed colors such as Matrix and Inferno. On the knobs they stay as they were.
 - **Music Reactive keeps the whole picture of a room effect** and lets the beat play on it, section by section.
 - Corsair fans show room scenes by where each LED really is, and the DreamView G1S Pro shows nine zones instead of six in calm effects.
 - A room effect key turns the lights on when they're all off.
@@ -39,6 +40,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Screen Sync: the lights follow the real brightness of the screen. They no longer get extra bright or extra dark for a few seconds after a scene change.
 
 ### Fixed
+- **Room palettes:** a color you changed, added or removed didn't reach the lights, which showed the first and last color or the original palette instead.
+- The room palette is remembered when you restart Amp Up. It went back to Fire each time. If you never pick one again, effects play in their own colors.
 - Room effects ran through a pair of wall lights or light bars in the wrong order: left and right were swapped.
 - **Screen Sync: red no longer looks pink on the lights** - the white mixed into a color is taken out more strongly, orange stays as it was
 - Screen Sync on HDR monitors: very bright colors keep their hue, so fire and explosions stay orange instead of turning yellow.

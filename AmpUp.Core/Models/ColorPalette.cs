@@ -38,6 +38,9 @@ public class ColorPalette
         Stops = new List<ColorStop>(stops);
     }
 
+    /// <summary>A copy that can be edited without changing this one.</summary>
+    public ColorPalette Copy() => new(Name, Stops.Select(s => new ColorStop(s.Position, s.R, s.G, s.B)).ToArray());
+
     /// <summary>
     /// Sample the palette at position t (0.0–1.0). Linearly interpolates between
     /// the two bracketing stops. Returns (R, G, B) as integers 0–255.

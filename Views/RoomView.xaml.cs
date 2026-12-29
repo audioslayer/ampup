@@ -259,7 +259,9 @@ public partial class RoomView : UserControl
                 _roomColor2 = (Color)ColorConverter.ConvertFromString(config.Ambience.RoomColor2);
             _roomEffectSpeed = config.Ambience.RoomEffectSpeed > 0 ? config.Ambience.RoomEffectSpeed : 50;
             _roomTemperatureKelvin = Math.Clamp(config.Ambience.RoomTemperatureKelvin, 1500, 9000);
-            _roomColorsAuto = config.Ambience.RoomColorsAuto;
+            // The palette wasn't saved before 2.1. Without one the effects play in their own colors.
+            _roomColorsAuto = config.Ambience.RoomColorsAuto || config.Ambience.RoomPalette is not { Stops.Count: >= 2 };
+            if (config.Ambience.RoomPalette is { Stops.Count: >= 2 } saved) _roomPalette = saved.Copy();
         }
         catch { }
 
@@ -766,7 +768,7 @@ public partial class RoomView : UserControl
         LightEffect.Glitch,
     };
 
-    private static bool EffectIgnoresPalette(LightEffect e) => RoomScenes.Has(e) || PaletteIgnoredEffects.Contains(e);
+    private static bool EffectIgnoresPalette(LightEffect e) => RoomScenes.Has(e) || RoomScenes.KeepsOwnColors(e) || PaletteIgnoredEffects.Contains(e);
 
     /// <summary>
     /// Signature color pair for an effect — the same colors its preview tile renders with.
@@ -1726,6 +1728,7 @@ public partial class RoomView : UserControl
                     R2 = _roomColor2.R, G2 = _roomColor2.G, B2 = _roomColor2.B,
                     EffectSpeed = _roomEffectSpeed,
                     PaletteName = _roomPalette.Name,
+                    Palette = _roomPalette.Copy(),
                 });
             }
         };
@@ -1800,6 +1803,7 @@ public partial class RoomView : UserControl
             R2 = _roomColor2.R, G2 = _roomColor2.G, B2 = _roomColor2.B,
             EffectSpeed = _roomEffectSpeed,
             PaletteName = _roomPalette.Name,
+            Palette = _roomPalette.Copy(),
         });
         _roomRgb.OnFrameReady += OnRoomFrame;
         _roomRgb.SetOutput((_, _, _) => { }, () => true, 30);
@@ -3061,7 +3065,7 @@ public partial class RoomView : UserControl
 
     private Color _roomColor1 = ThemeManager.Accent;
     private Color _roomColor2 = Color.FromRgb(0xFF, 0xFF, 0xFF);
-    private ColorPalette _roomPalette = BuiltInPalettes.Fire;
+    private ColorPalette _roomPalette = BuiltInPalettes.Fire.Copy();
     private string? _roomActivePreset;
     private int _roomEffectSpeed = 50;
     private int _roomTemperatureKelvin = 3500;
@@ -3166,6 +3170,7 @@ public partial class RoomView : UserControl
                     R2 = _roomColor2.R, G2 = _roomColor2.G, B2 = _roomColor2.B,
                     EffectSpeed = (int)speedSlider.Value,
                     PaletteName = _roomPalette.Name,
+                    Palette = _roomPalette.Copy(),
                 };
                 _roomRgb.UpdateGlobalConfig(gl);
             }
@@ -4195,6 +4200,7 @@ public partial class RoomView : UserControl
                 R2 = color2.R, G2 = color2.G, B2 = color2.B,
                 EffectSpeed = _roomEffectSpeed,
                 PaletteName = (effect == LightEffect.SingleColor || autoColors) ? "" : _roomPalette.Name,
+                Palette = (effect == LightEffect.SingleColor || autoColors) ? null : _roomPalette.Copy(),
             };
             _roomRgb.UpdateGlobalConfig(gl);
         }

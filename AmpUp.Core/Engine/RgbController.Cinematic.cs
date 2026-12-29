@@ -11,22 +11,29 @@ public partial class RgbController
 {
     private float _sceneTime;
     private volatile object? _scene;
+    private SceneColors? _sceneColors;
+    private ColorPalette? _sceneColorsOf;
 
     /// <summary>The room scene in the frame that was just drawn, or null when a normal effect plays.</summary>
     public RoomScene? Scene => (RoomScene?)_scene;
 
-    /// <summary>This engine draws for the room lights, where Ocean, Aurora and Nebula have more detail than on the knobs.</summary>
+    /// <summary>This engine draws for the room lights, where many older effects have more detail than on the knobs.</summary>
     public bool RoomLook { get; set; }
 
     /// <summary>One line through the scene. Time adds up, so moving the Speed slider never makes it jump.</summary>
     private void RenderScene(GlobalLightConfig gl)
     {
         _sceneTime += _refreshMs / 1000f * (0.25f + Math.Clamp(gl.EffectSpeed, 1, 100) / 100f * 1.5f);
-        _scene = new RoomScene(gl.Effect, _sceneTime);
+        // No palette means the colors the effect was designed with
+        bool picked = gl.Palette != null || !string.IsNullOrEmpty(gl.PaletteName);
+        if (picked && (_sceneColors == null || !ReferenceEquals(_sceneColorsOf, _globalPalette)) && _globalPalette is { } palette)
+            (_sceneColors, _sceneColorsOf) = (SceneColors.From(palette), palette);
+        var colors = picked ? _sceneColors : null;
+        _scene = new RoomScene(gl.Effect, _sceneTime, null, colors);
         for (int i = 0; i < 15; i++)
         {
             float at = i / 14f;
-            var (r, g, b) = RoomScenes.At(gl.Effect, at, at, _sceneTime);
+            var (r, g, b) = RoomScenes.At(gl.Effect, at, at, _sceneTime, colors);
             SetGlobalLed(i, r, g, b);
         }
     }

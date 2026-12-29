@@ -374,6 +374,9 @@ public class GlobalLightConfig
     public List<string> GradientColors { get; set; } = new();
     public List<int> DisabledKnobs { get; set; } = new();
     public string PaletteName { get; set; } = "";
+    /// <summary>The palette itself, for one that has no saved name. Wins over <see cref="PaletteName"/>.</summary>
+    [JsonIgnore]
+    public ColorPalette? Palette { get; set; }
     /// <summary>Idle effect for AudioPositionBlend — plays when no music detected.</summary>
     [JsonConverter(typeof(StringEnumConverter))]
     public LightEffect IdleEffect { get; set; } = LightEffect.PositionBlend;
@@ -859,6 +862,7 @@ public class AmbienceConfig
     public string RoomColor1 { get; set; } = "#00E676";
     public string RoomColor2 { get; set; } = "#FFFFFF";
     public bool RoomColorsAuto { get; set; } = true; // scenes use their own signature colors instead of the custom palette
+    public ColorPalette? RoomPalette { get; set; } // the room's own palette, null = never picked one
     public int RoomTemperatureKelvin { get; set; } = 3500;
     public int RoomEffectSpeed { get; set; } = 50;
 }

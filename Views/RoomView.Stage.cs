@@ -986,6 +986,7 @@ public partial class RoomView
             if (_config != null)
             {
                 _config.Ambience.RoomColorsAuto = on;
+                if (!on) _config.Ambience.RoomPalette ??= _roomPalette.Copy();
                 QueueSave();
             }
             ShowAuto();
@@ -1004,6 +1005,7 @@ public partial class RoomView
                 ShowAuto();
             }
             _roomPalette = palette;
+            if (_config != null) _config.Ambience.RoomPalette = palette.Copy();
             if (palette.Stops.Count >= 2)
             {
                 var sorted = palette.Stops.OrderBy(s => s.Position).ToList();
@@ -1170,6 +1172,7 @@ public partial class RoomView
             R2 = c2.R, G2 = c2.G, B2 = c2.B,
             EffectSpeed = _roomEffectSpeed,
             PaletteName = ownColors || effect == LightEffect.SingleColor ? "" : _roomPalette.Name,
+            Palette = ownColors || effect == LightEffect.SingleColor ? null : _roomPalette.Copy(),
         };
     }
 
