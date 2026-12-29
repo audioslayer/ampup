@@ -3531,8 +3531,18 @@ public partial class App : Application
         return true;
     }
 
+    private N3PageArrow N3PageArrowAt(int slot) =>
+        StreamControllerDisplayRenderer.PageArrowFor(slot, _config.N3.CurrentPage, GetActivePageCount());
+
     private void SyncStreamControllerDisplays()
     {
+        // A key's picture, with an arrow when there is another page on its side
+        System.Drawing.Bitmap WithArrow(System.Drawing.Bitmap picture, N3PageArrow arrow)
+        {
+            StreamControllerDisplayRenderer.DrawPageArrow(picture, arrow);
+            return picture;
+        }
+
         if (!Dispatcher.CheckAccess())
         {
             Dispatcher.BeginInvoke(SyncStreamControllerDisplays);
@@ -3605,6 +3615,17 @@ public partial class App : Application
                 }
 
                 int folderLocalIdx = showBackKey ? pageOffset + (i - 1) : pageOffset + i;
+                var arrow = N3PageArrowAt(i);
+
+                // An empty key stays dark, or shows only the arrow
+                void AddEmpty()
+                {
+                    string emptySig = $"EMPTY{(arrow == N3PageArrow.None ? "" : $"|{arrow}|{ThemeManager.Accent}")}";
+                    if (_n3LastSlotSignature[i] == emptySig) return;
+                    if (arrow == N3PageArrow.None) ops.Add((i, null, null, true));
+                    else ops.Add((i, WithArrow(StreamControllerDisplayRenderer.ComposeDeviceBitmap(new StreamControllerDisplayKeyConfig { BackgroundColor = "#000000" }), arrow), null, false));
+                    _n3LastSlotSignature[i] = emptySig;
+                }
 
                 if (spotifySpanMasters.TryGetValue(i, out var spotifySpanMaster))
                 {
@@ -3614,10 +3635,10 @@ public partial class App : Application
                         spotifySpanMaster, activeKeys, pageOffset);
                     RemoveAnimatedN3Slot(i);
                     string spanSig = $"SPAN|{i}|{drawSpanTitle}|{BuildN3SlotContentSignature(spotifySpanMaster)}"
-                                     + $"||{BuildN3SlotContentSignature(overlayKey)}";
+                                     + $"||{BuildN3SlotContentSignature(overlayKey)}|{arrow}|{ThemeManager.Accent}";
                     if (_n3LastSlotSignature[i] == spanSig) continue;
-                    ops.Add((i, StreamControllerDisplayRenderer.ComposeSpotifyAlbumArtDeviceBitmap(
-                        spotifySpanMaster, overlayKey, i, drawSpanTitle), null, false));
+                    ops.Add((i, WithArrow(StreamControllerDisplayRenderer.ComposeSpotifyAlbumArtDeviceBitmap(
+                        spotifySpanMaster, overlayKey, i, drawSpanTitle), arrow), null, false));
                     _n3LastSlotSignature[i] = spanSig;
                     continue;
                 }
@@ -3626,9 +3647,7 @@ public partial class App : Application
                 if (key == null)
                 {
                     RemoveAnimatedN3Slot(i);
-                    if (_n3LastSlotSignature[i] == "EMPTY") continue;
-                    ops.Add((i, null, null, true));
-                    _n3LastSlotSignature[i] = "EMPTY";
+                    AddEmpty();
                     continue;
                 }
 
@@ -3649,7 +3668,7 @@ public partial class App : Application
                     continue;
                 }
 
-                string animationSignature = BuildAnimatedN3Signature(key);
+                string animationSignature = BuildAnimatedN3Signature(i, key);
                 if (StreamControllerDisplayRenderer.HasDeviceAnimation(key))
                     deferredAnimations.Add((i, key, animationSignature));
 
@@ -3666,9 +3685,7 @@ public partial class App : Application
 
                 if (!hasImage && !hasPreset && !hasText && !rendersWithoutNormalContent)
                 {
-                    if (_n3LastSlotSignature[i] == "EMPTY") continue;
-                    ops.Add((i, null, null, true));
-                    _n3LastSlotSignature[i] = "EMPTY";
+                    AddEmpty();
                     continue;
                 }
 
@@ -3677,10 +3694,10 @@ public partial class App : Application
                 // state, Spotify track) so clocks etc. still repaint exactly
                 // when their displayed content changes — and static keys stop
                 // burning a WPF render + JPEG encode + HID write every tick.
-                string sig = BuildN3SlotContentSignature(key);
+                string sig = $"{BuildN3SlotContentSignature(key)}|{arrow}|{(arrow == N3PageArrow.None ? "" : ThemeManager.Accent)}";
                 if (_n3LastSlotSignature[i] == sig) continue;
 
-                ops.Add((i, StreamControllerDisplayRenderer.ComposeDeviceBitmap(key), null, false));
+                ops.Add((i, WithArrow(StreamControllerDisplayRenderer.ComposeDeviceBitmap(key), arrow), null, false));
                 _n3LastSlotSignature[i] = sig;
             }
             catch (Exception ex)
@@ -3866,7 +3883,7 @@ public partial class App : Application
     private bool TryGetAnimatedN3State(int slot, StreamControllerDisplayKeyConfig key, bool buildIfMissing, out N3AnimatedKeyState state)
     {
         state = null!;
-        string signature = BuildAnimatedN3Signature(key);
+        string signature = BuildAnimatedN3Signature(slot, key);
         if (_n3AnimatedKeys.TryGetValue(slot, out var existing) && existing.Signature == signature)
         {
             state = existing;
@@ -3875,7 +3892,7 @@ public partial class App : Application
 
         if (!buildIfMissing) return false;
 
-        var animation = StreamControllerDisplayRenderer.CreateDeviceAnimation(key);
+        var animation = StreamControllerDisplayRenderer.CreateDeviceAnimation(key, N3PageArrowAt(slot));
         if (animation == null || animation.Frames.Length == 0) return false;
 
         state = N3AnimatedKeyState.Create(signature, animation);
@@ -3894,10 +3911,10 @@ public partial class App : Application
         {
             try
             {
-                if (BuildAnimatedN3Signature(key) != signature) continue;
+                if (BuildAnimatedN3Signature(slot, key) != signature) continue;
                 if (_n3AnimatedKeys.TryGetValue(slot, out var existing) && existing.Signature == signature) continue;
 
-                var animation = StreamControllerDisplayRenderer.CreateDeviceAnimation(key);
+                var animation = StreamControllerDisplayRenderer.CreateDeviceAnimation(key, N3PageArrowAt(slot));
                 if (animation == null || animation.Frames.Length == 0) continue;
 
                 _n3AnimatedKeys[slot] = N3AnimatedKeyState.Create(signature, animation);
@@ -4062,6 +4079,9 @@ public partial class App : Application
 
         return sb.ToString();
     }
+
+    private string BuildAnimatedN3Signature(int slot, StreamControllerDisplayKeyConfig key) =>
+        N3PageArrowAt(slot) is var arrow && arrow == N3PageArrow.None ? BuildAnimatedN3Signature(key) : $"{BuildAnimatedN3Signature(key)}|{arrow}|{ThemeManager.Accent}";
 
     private static string BuildAnimatedN3Signature(StreamControllerDisplayKeyConfig key)
     {

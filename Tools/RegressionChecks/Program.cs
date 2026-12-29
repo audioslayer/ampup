@@ -693,6 +693,27 @@ foreach (var effect in Enum.GetValues<LightEffect>().Where(e => RoomScenes.Has(e
     Check(AmpUp.Controls.ActionPicker.ActionMeta.ContainsKey("room_screen_sound") && System.IO.File.Exists(System.IO.Path.Combine(AppContext.BaseDirectory, "Icons", "fx_screensound.jpg")), "Screen Sync with sound is in the action list and has a picture");
 }
 
+// ── Arrows on the N3 keys when a Space has more pages ──
+{
+    var renderer = typeof(ButtonHandler).Assembly.GetType("AmpUp.StreamControllerDisplayRenderer")!;
+    string At(int page, int count) => string.Join(" ", Enumerable.Range(0, 6).Select(slot => renderer.GetMethod("PageArrowFor")!.Invoke(null, new object[] { slot, page, count })!.ToString()![0]));
+    Check(At(0, 1) == "N N N N N N", "One page: no arrows");
+    Check(At(0, 3) == "N N N N N R" && At(1, 3) == "N N N L N R" && At(2, 3) == "N N N L N N", "Arrows point only to pages that exist");
+    Check(At(1, 1) == "N N N N N N", "A page number left over from another Space shows no arrow");
+    var arrowType = typeof(ButtonHandler).Assembly.GetType("AmpUp.N3PageArrow")!;
+    foreach (var way in new[] { "Left", "Right" })
+    {
+        using var picture = new System.Drawing.Bitmap(60, 60);
+        using (var g = System.Drawing.Graphics.FromImage(picture)) g.Clear(System.Drawing.Color.FromArgb(120, 40, 40));
+        renderer.GetMethod("DrawPageArrow")!.Invoke(null, new[] { picture, Enum.Parse(arrowType, way) });
+        int Changed(int from, int to) => Enumerable.Range(from, to - from).Sum(x => Enumerable.Range(0, 60).Count(y => picture.GetPixel(x, y) != System.Drawing.Color.FromArgb(120, 40, 40)));
+        var (near, far) = way == "Left" ? (Changed(0, 18), Changed(18, 60)) : (Changed(42, 60), Changed(0, 42));
+        Check(near > 200 && far == 0, $"The {way.ToLower()} arrow stays at its edge ({near}, {far})");
+        var glass = picture.GetPixel(way == "Left" ? 8 : 51, 16);
+        Check(glass.R > glass.G + 25, $"The picture shines through the glass ({glass.R}, {glass.G}, {glass.B})");
+    }
+}
+
 // ── Light knobs ──
 {
     var picks = new AppConfig { FavoriteEffects = new() { "Ocean", "Aurora", "nonsense", "Ocean", "Fire" } };

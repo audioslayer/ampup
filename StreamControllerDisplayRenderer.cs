@@ -83,9 +83,10 @@ internal static class StreamControllerDisplayRenderer
     /// <see cref="CreateHardwarePreview"/> uses, so vector icons render
     /// crisply at any size and bitmap sources aren't downscaled first.
     /// </summary>
-    public static BitmapSource CreateEditorPreview(StreamControllerDisplayKeyConfig key, int size = 256)
+    public static BitmapSource CreateEditorPreview(StreamControllerDisplayKeyConfig key, int size = 256, N3PageArrow arrow = N3PageArrow.None)
     {
         using var bitmap = ComposeImage(ResolveEffectiveKey(key), size);
+        DrawPageArrow(bitmap, arrow);
         return ToBitmapSource(bitmap);
     }
 
@@ -95,13 +96,13 @@ internal static class StreamControllerDisplayRenderer
     /// CreateEditorPreview so overlays (title, glow, brightness) match.
     /// </summary>
     public static StreamControllerEditorAnimation? CreateEditorPreviewAnimation(
-        StreamControllerDisplayKeyConfig key, int size = 256)
+        StreamControllerDisplayKeyConfig key, int size = 256, N3PageArrow arrow = N3PageArrow.None)
     {
         var effectiveKey = ResolveEffectiveKey(key);
 
         if (ShouldScrollTitle(effectiveKey, size))
         {
-            var deviceAnimation = CreateScrollingTitleAnimation(effectiveKey, size, encodeDeviceFrames: false);
+            var deviceAnimation = CreateScrollingTitleAnimation(effectiveKey, size, encodeDeviceFrames: false, arrow);
             if (deviceAnimation.EditorFrames == null || deviceAnimation.EditorFrames.Length == 0)
                 return null;
 
@@ -140,6 +141,7 @@ internal static class StreamControllerDisplayRenderer
             using var frameBitmap = new DrawingBitmap(source);
             using var canvas = RenderKeyImage(frameBitmap, effectiveKey, size, size);
             FinalizeComposedBitmap(canvas, effectiveKey, size, title);
+            DrawPageArrow(canvas, arrow);
             frames[i] = ToBitmapSource(canvas);
         }
 
@@ -225,12 +227,12 @@ internal static class StreamControllerDisplayRenderer
     /// Frames are rendered through the same overlay/brightness path as static
     /// keys and encoded once up-front to reduce per-tick work.
     /// </summary>
-    public static StreamControllerDeviceAnimation? CreateDeviceAnimation(StreamControllerDisplayKeyConfig key)
+    public static StreamControllerDeviceAnimation? CreateDeviceAnimation(StreamControllerDisplayKeyConfig key, N3PageArrow arrow = N3PageArrow.None)
     {
         var effectiveKey = ResolveEffectiveKey(key);
         if (ShouldScrollTitle(effectiveKey, RenderCanvasSize))
         {
-            var scrolling = CreateScrollingTitleAnimation(effectiveKey, RenderCanvasSize, encodeDeviceFrames: true);
+            var scrolling = CreateScrollingTitleAnimation(effectiveKey, RenderCanvasSize, encodeDeviceFrames: true, arrow);
             if (scrolling.DeviceFrames == null || scrolling.DeviceFrames.Length == 0)
                 return null;
 
@@ -265,6 +267,7 @@ internal static class StreamControllerDisplayRenderer
             using var frameBitmap = new DrawingBitmap(source);
             using var canvas = RenderKeyImage(frameBitmap, effectiveKey, RenderCanvasSize, RenderCanvasSize);
             FinalizeComposedBitmap(canvas, effectiveKey, RenderCanvasSize, title);
+            DrawPageArrow(canvas, arrow);
             frames[i] = EncodeForDevice(canvas);
         }
 
@@ -645,7 +648,8 @@ internal static class StreamControllerDisplayRenderer
     private static ScrollingTitleAnimation CreateScrollingTitleAnimation(
         StreamControllerDisplayKeyConfig key,
         int size,
-        bool encodeDeviceFrames)
+        bool encodeDeviceFrames,
+        N3PageArrow arrow)
     {
         var noTextKey = CloneDisplayKey(key);
         noTextKey.TextPosition = DisplayTextPosition.Hidden;
@@ -689,6 +693,7 @@ internal static class StreamControllerDisplayRenderer
             float offset = i < pauseFrames ? 0f : (i - pauseFrames) * editorStep;
             using var frame = new DrawingBitmap(baseBitmap);
             DrawScrollingTextOverlay(frame, key, size, size, title, offset);
+            DrawPageArrow(frame, arrow);
 
             if (encodeDeviceFrames)
                 deviceFrames![i] = EncodeForDevice(frame);
@@ -1593,6 +1598,72 @@ internal static class StreamControllerDisplayRenderer
         return stream.ToArray();
     }
 
+    /// <summary>The arrow a key shows: the bottom corner keys, right above round buttons 1 and 3, point to the pages beside this one.</summary>
+    /// <param name="slot">Place on the device, 0–5.</param>
+    public static N3PageArrow PageArrowFor(int slot, int page, int pageCount) =>
+        slot == 3 && page > 0 && pageCount > 1 ? N3PageArrow.Left
+        : slot == 5 && page < pageCount - 1 ? N3PageArrow.Right
+        : N3PageArrow.None;
+
+    /// <summary>A see-through glass arrow floating over the outer edge of a key: there is another page this way.</summary>
+    public static void DrawPageArrow(DrawingBitmap bitmap, N3PageArrow arrow)
+    {
+        if (arrow == N3PageArrow.None) return;
+        float u = bitmap.Width / 60f;
+        bool left = arrow == N3PageArrow.Left;
+        // A little above the center, clear of the title
+        var glass = new System.Drawing.RectangleF((left ? 2f : 45f) * u, 13f * u, 13f * u, 26f * u);
+        var accent = DrawingColor.FromArgb(ThemeManager.Accent.R, ThemeManager.Accent.G, ThemeManager.Accent.B);
+
+        System.Drawing.Drawing2D.GraphicsPath Pill(System.Drawing.RectangleF r)
+        {
+            var path = new System.Drawing.Drawing2D.GraphicsPath();
+            path.AddArc(r.X, r.Y, r.Width, r.Width, 180, 180);
+            path.AddArc(r.X, r.Bottom - r.Width, r.Width, r.Width, 0, 180);
+            path.CloseFigure();
+            return path;
+        }
+
+        // The picture behind the glass, out of focus: made tiny and enlarged again
+        using var small = new DrawingBitmap(12, 12);
+        using (var s = DrawingGraphics.FromImage(small))
+        {
+            ConfigureGraphics(s);
+            s.DrawImage(bitmap, 0, 0, 12, 12);
+        }
+
+        using var g = DrawingGraphics.FromImage(bitmap);
+        ConfigureGraphics(g);
+        using var pill = Pill(glass);
+        using (var behind = new System.Drawing.TextureBrush(small, System.Drawing.Drawing2D.WrapMode.TileFlipXY))
+        {
+            behind.ScaleTransform(bitmap.Width / 12f, bitmap.Height / 12f);
+            g.FillPath(behind, pill);
+        }
+        using (var shade = new System.Drawing.SolidBrush(DrawingColor.FromArgb(115, 8, 10, 16))) // so white stays readable on white
+            g.FillPath(shade, pill);
+        using (var tint = new System.Drawing.Drawing2D.LinearGradientBrush(System.Drawing.RectangleF.Inflate(glass, 1f, 1f),
+            DrawingColor.FromArgb(20, 255, 255, 255), DrawingColor.FromArgb(5, 255, 255, 255), 90f))
+            g.FillPath(tint, pill);
+        using (var rim = new System.Drawing.Drawing2D.LinearGradientBrush(System.Drawing.RectangleF.Inflate(glass, 1f, 1f),
+            DrawingColor.FromArgb(105, 255, 255, 255), DrawingColor.FromArgb(14, 255, 255, 255), 90f))
+        using (var edge = new DrawingPen(rim, 0.7f * u))
+            g.DrawPath(edge, pill);
+
+        float x = glass.X + glass.Width / 2f, y = glass.Y + glass.Height / 2f, way = left ? -1f : 1f;
+        var tip = new System.Drawing.PointF[] { new(x - 1.9f * u * way, y - 4.8f * u), new(x + 2.4f * u * way, y), new(x - 1.9f * u * way, y + 4.8f * u) };
+        foreach (var (color, width) in new[] { (DrawingColor.FromArgb(45, accent), 7f), (DrawingColor.FromArgb(90, accent), 4.6f), (DrawingColor.White, 2.2f) }) // lit from behind
+        {
+            using var pen = new DrawingPen(color, width * u)
+            {
+                StartCap = System.Drawing.Drawing2D.LineCap.Round,
+                EndCap = System.Drawing.Drawing2D.LineCap.Round,
+                LineJoin = System.Drawing.Drawing2D.LineJoin.Round,
+            };
+            g.DrawLines(pen, tip);
+        }
+    }
+
     private static void ConfigureGraphics(DrawingGraphics graphics)
     {
         graphics.InterpolationMode = InterpolationMode.HighQualityBicubic;
@@ -1655,3 +1726,6 @@ internal static class StreamControllerDisplayRenderer
         return fallback;
     }
 }
+
+/// <summary>Which way another page lies, see <see cref="StreamControllerDisplayRenderer.PageArrowFor"/>.</summary>
+public enum N3PageArrow { None, Left, Right }

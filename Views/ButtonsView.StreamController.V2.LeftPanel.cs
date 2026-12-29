@@ -615,10 +615,11 @@ public partial class ButtonsView
             }
 
             string? spaceTarget = GetKeySpaceTarget(button);
+            var arrow = StreamControllerDisplayRenderer.PageArrowFor(i, _scCurrentPage, _scPageCount);
 
             // Compose a hash from fields the tile actually renders — skip
             // CreateHardwarePreview + tile.Refresh() when nothing changed.
-            string hash = $"{key.Title}|{key.ImagePath}|{key.PresetIconKind}|{key.TextPosition}|{key.TextSize}|{key.TextColor}|{key.IconColor}|{key.ImageColor}|{key.FontFamily}|{key.Brightness}|{key.BackgroundColor}|{key.AccentColor}|{key.DisplayType}|{key.ClockFormat}|{key.DynamicStateSource}|{key.DynamicStateActiveIcon}|{key.DynamicStateActiveTitle}|{key.DynamicStateInactiveBrightness}|{key.DynamicStateDimWhenActive}|{key.DynamicStateGlowColor}|{key.SpotifyAlbumArtLayout}|{key.HardwareMetricSource}|{key.HardwareMetricLabel}|{key.HardwareMetricLabelSize}|{key.HardwareMetricLabelColor}|{key.HardwareMetricLayout}|{spotifyStateHash}|{hardwareStateHash}|{dynamicActive}|{button?.Action}|{spaceTarget}|{isSelected}";
+            string hash = $"{key.Title}|{key.ImagePath}|{key.PresetIconKind}|{key.TextPosition}|{key.TextSize}|{key.TextColor}|{key.IconColor}|{key.ImageColor}|{key.FontFamily}|{key.Brightness}|{key.BackgroundColor}|{key.AccentColor}|{key.DisplayType}|{key.ClockFormat}|{key.DynamicStateSource}|{key.DynamicStateActiveIcon}|{key.DynamicStateActiveTitle}|{key.DynamicStateInactiveBrightness}|{key.DynamicStateDimWhenActive}|{key.DynamicStateGlowColor}|{key.SpotifyAlbumArtLayout}|{key.HardwareMetricSource}|{key.HardwareMetricLabel}|{key.HardwareMetricLabelSize}|{key.HardwareMetricLabelColor}|{key.HardwareMetricLayout}|{spotifyStateHash}|{hardwareStateHash}|{dynamicActive}|{button?.Action}|{spaceTarget}|{isSelected}|{arrow}|{ThemeManager.Accent}";
             if (_v2KeyTileStateHash.TryGetValue(i, out var lastHash) && lastHash == hash)
                 continue;
 
@@ -635,10 +636,10 @@ public partial class ButtonsView
             }
             else
             {
-                tile.PreviewImage = StreamControllerDisplayRenderer.CreateEditorPreview(key, 160);
-                tile.PreviewAnimation = StreamControllerDisplayRenderer.CreateEditorPreviewAnimation(key, 160);
+                tile.PreviewImage = StreamControllerDisplayRenderer.CreateEditorPreview(key, 160, arrow);
+                tile.PreviewAnimation = StreamControllerDisplayRenderer.CreateEditorPreviewAnimation(key, 160, arrow);
                 tile.PreviewAnimationSignature = StreamControllerDisplayRenderer
-                    .CreateEditorPreviewAnimationSignature(key, 160);
+                    .CreateEditorPreviewAnimationSignature(key, 160) + $"|{arrow}|{ThemeManager.Accent}";
             }
             // Label by physical slot (1-6, top-left → bot-right) so the user's
             // "top-right = Key 3" mental model holds regardless of whether the
