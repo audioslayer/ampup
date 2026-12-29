@@ -626,7 +626,7 @@ public partial class RoomView : UserControl
         switch (mode)
         {
             case "room_screen_sync":
-                SetScreenSyncEnabled(!IsScreenSyncOn);
+                ToggleScreenSync(!IsScreenSyncOn);
                 break;
             case "room_vu_fill":
                 if (_vuFillActive) StopVuFill();
@@ -653,7 +653,7 @@ public partial class RoomView : UserControl
                 else if (sync.SoundMode == ScreenSoundMode.Off)
                     sync.SoundMode = ScreenSoundMode.BassFlash;
                 if (IsScreenSyncOn) ApplyScreenSync();
-                else SetScreenSyncEnabled(true);
+                else ToggleScreenSync(true);
                 break;
             case "room_game_mode":
                 _config.Ambience.GameModeEnabled = !_config.Ambience.GameModeEnabled;
@@ -719,6 +719,29 @@ public partial class RoomView : UserControl
 
     /// <summary>The user picked something else while a game had the lights, so its end changes nothing.</summary>
     public bool ChoseDuringGame { get; private set; }
+
+    /// <summary>Screen Sync itself was switched, not another mode that needs it out of the way: when it goes off,
+    /// the room goes back to what it showed before.</summary>
+    private void ToggleScreenSync(bool on)
+    {
+        if (_config == null) return;
+        bool mirrored = _activePattern == "__sync__";
+        SetScreenSyncEnabled(on);
+        if (on) _mirrorBeforeSync = mirrored;
+        else if (_mirrorBeforeSync)
+        {
+            _mirrorBeforeSync = false;
+            _activePattern = "__sync__";
+            _config.Ambience.LinkToLights = true;
+        }
+        else
+        {
+            _lastSentRoomTemperatureKelvin = null;
+            StartSavedRoomEffect(_config);
+        }
+    }
+
+    private bool _mirrorBeforeSync; // the room followed the knobs when Screen Sync took over
 
     private void SetScreenSyncEnabled(bool on)
     {
@@ -1757,7 +1780,7 @@ public partial class RoomView : UserControl
         if (wakeLights) EnsureGoveeDevicesPoweredForUserMode();
 
         // Marks the mode as on and logs what it hears; OnRoomFrame drives the lights.
-        _corsairMusicTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
+        _corsairMusicTimer = new DispatcherTimer { Interval = TimeSpan.FromMinutes(1) };
         _corsairMusicTimer.Tick += (_, _) =>
         {
             if (App.AudioAnalyzer?.Beats.Read() is not { Playing: true } beat) return;
@@ -1868,7 +1891,7 @@ public partial class RoomView : UserControl
         Span<float> spectrum = stackalloc float[AmpUp.Core.Engine.VuFillRenderer.Leds];
         analyzer.CopySpectrum(spectrum);
 
-        if (beat.Playing && Environment.TickCount64 - _vuLastLogTick >= 5000)
+        if (beat.Playing && Environment.TickCount64 - _vuLastLogTick >= 60_000)
         {
             _vuLastLogTick = Environment.TickCount64;
             Logger.Log($"[VU] mode={ambience.VuFillMode} beats={beat.Focus.Count} level={beat.FocusLevel:F2} "
@@ -4077,6 +4100,7 @@ public partial class RoomView : UserControl
             StopVuFill();
             if (_roomRgb != null)
                 StopRoomPattern();
+            _mirrorBeforeSync = _config?.Ambience.LinkToLights == true;
             if (_config != null) _config.Ambience.LinkToLights = false;
             RebuildRoomTabContent();
         });
@@ -4092,7 +4116,14 @@ public partial class RoomView : UserControl
             if (ChoseDuringGame)
             {
                 ChoseDuringGame = false;
+                _mirrorBeforeSync = false;
                 return;
+            }
+            if (_mirrorBeforeSync && _config != null)
+            {
+                _mirrorBeforeSync = false;
+                _activePattern = "__sync__";
+                _config.Ambience.LinkToLights = true;
             }
             // Restore room effect
             var pattern = _savedPatternForGameMode;
@@ -4316,14 +4347,14 @@ public partial class RoomView : UserControl
     public void RememberBrightness(int value)
     {
         _glide?.Stop();
-        if (Remember(t => t.Brightness = Math.Clamp(value, 1, 100))) QueueSave();
+        if (Remember(t => (t.Brightness, t.Corsair) = (Math.Clamp(value, 1, 100), _config!.Corsair.LightBrightness))) QueueSave();
     }
 
     private bool Remember(Action<RoomEffectTuning> set)
     {
         if (_config is not { Ambience.RememberEffectTuning: true } || _musicOwnsPattern || IsScreenSyncOn || !Enum.TryParse<LightEffect>(_activePattern, true, out _)) return false;
         var old = TuningOf(_activePattern!);
-        var tuning = new RoomEffectTuning { Effect = _activePattern!, Speed = old?.Speed, Brightness = old?.Brightness };
+        var tuning = new RoomEffectTuning { Effect = _activePattern!, Speed = old?.Speed, Brightness = old?.Brightness, Corsair = old?.Corsair };
         set(tuning);
         _config.Ambience.EffectTuning = _config.Ambience.EffectTuning.Where(t => t != old).Append(tuning).ToList();
         return true;
@@ -4341,24 +4372,33 @@ public partial class RoomView : UserControl
         // Only on a change of effect: the same one starting again keeps the brightness the room has now
         if (string.Equals(_tunedFor, effect, StringComparison.OrdinalIgnoreCase)) return;
         _tunedFor = effect;
-        if (tuning?.Brightness is { } bright) GlideBrightness(bright);
+        if (tuning?.Brightness is { } bright) GlideBrightness(bright, tuning.Corsair);
         else _glide?.Stop();
     }
 
     private string? _tunedFor; // the effect whose brightness was restored last
     private System.Windows.Threading.DispatcherTimer? _glide;
 
+    // How bright each light is next to the room, and the level that gave it. At 100 % a light can't be brighter than the
+    // room, so without this a light the user made brighter or dimmer would lose that on the way there and back.
+    private readonly Dictionary<GoveeDeviceConfig, (float Share, int Level)> _shares = new();
+
     /// <summary>Brightness for the whole room, reached during the fade. Lights that are dimmer than the others stay so.</summary>
-    private void GlideBrightness(int target)
+    private void GlideBrightness(int target, int? fansTarget)
     {
         _glide?.Stop();
         if (_config == null) return;
         var (room, corsair) = (_config.Ambience, _config.Corsair);
         int from = Math.Clamp(room.BrightnessScale, 1, 100), written = room.BrightnessScale;
-        if (from == target) return;
-        float ratio = target / (float)from;
-        var lights = room.GoveeDevices.Select(d => (Light: d, From: d.BrightnessScale, To: Math.Clamp((int)MathF.Round(d.BrightnessScale * ratio), 1, 100))).ToArray();
-        int fans = corsair.LightBrightness, fansTo = Math.Clamp((int)MathF.Round(fans * ratio), 0, 200);
+        int fans = corsair.LightBrightness, fansTo = Math.Clamp(fansTarget ?? fans, 0, 200);
+        if (from == target && fans == fansTo) return;
+        var lights = room.GoveeDevices.Select(d =>
+        {
+            float share = _shares.TryGetValue(d, out var known) && known.Level == d.BrightnessScale ? known.Share : d.BrightnessScale / (float)from;
+            int to = from == target ? d.BrightnessScale : Math.Clamp((int)MathF.Round(share * target), 1, 100);
+            _shares[d] = (share, to);
+            return (Light: d, From: d.BrightnessScale, To: to);
+        }).ToArray();
         const int steps = 20;
         int step = 0;
         var timer = _glide = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(50) };

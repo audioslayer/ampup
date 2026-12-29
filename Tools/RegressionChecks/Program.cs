@@ -482,6 +482,19 @@ foreach (var effect in Enum.GetValues<LightEffect>().Where(e => RoomScenes.Has(e
     }
     Check(strays.Count == 0, "Repainted effects use the picked palette " + string.Join(", ", strays));
 
+    // Scene time counts in floats: after a week of running a single frame must still move it
+    using (var week = new RgbController { RoomLook = true })
+    {
+        week.UpdateGlobalConfig(new GlobalLightConfig { Enabled = true, Effect = LightEffect.Ocean, EffectSpeed = 50 });
+        var clock = typeof(RgbController).GetField("_sceneTime", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
+        clock.SetValue(week, 600_000.0);
+        var level = new[] { 1f, 1f, 1f, 1f, 1f };
+        week.RenderOffline(level);
+        float before = week.Scene!.Value.Time;
+        for (int f = 0; f < 10; f++) week.RenderOffline(level);
+        Check(week.Scene!.Value.Time - before is > 0.05f and < 5f, $"Room effects still move after a week ({week.Scene.Value.Time - before:F2} s in ten frames)");
+    }
+
     // A palette that was edited has no saved name: it has to arrive with all its colors
     using var room = new RgbController { RoomLook = true };
     var edited = new ColorPalette("Fire", new ColorStop(0, 0, 0, 255), new ColorStop(0.5, 0, 255, 0), new ColorStop(1, 0, 0, 255));
@@ -588,6 +601,8 @@ foreach (var effect in Enum.GetValues<LightEffect>().Where(e => RoomScenes.Has(e
     Check(steps >= 9 && last >= 696, $"A slow turn follows in small steps ({steps} steps to {last})");
     knob.Set(1, 1010);
     Check(!knob.Turn(1, 995, 300_000, out int top) && top == 1023 && knob.Turn(1, 960, 301_000, out top) && top == 960, "A knob at the top stays at the top until it is really turned down");
+    knob.Set(2, 9);
+    Check(knob.Turn(2, 0, 400_000, out int bottom) && bottom == 0, "A knob that rested just above zero still goes all the way down");
 }
 
 // ── One effect fades into the next ──

@@ -353,11 +353,18 @@ internal static partial class DynamicKeyStateProvider
     {
         var cfg = App.Config;
         if (cfg == null) return false;
-        return cfg.Ambience.GoveeDevices.Any(d => d.SyncWithAmpUp && d.PoweredOn)
+        var govee = cfg.Ambience.GoveeDevices.Where(d => d.SyncWithAmpUp).ToList();
+        var ha = SyncedHaLights(cfg).ToList();
+        if (govee.Count == 0 && ha.Count == 0 && !hasCorsair) return true; // nothing that could be switched on
+        return govee.Any(d => d.PoweredOn) || ha.Any(l => l.PoweredOn)
             || (hasCorsair && cfg.Corsair.Enabled && !string.Equals(cfg.Corsair.LightSyncMode, "off", StringComparison.OrdinalIgnoreCase));
     }
 
-    /// <summary>True when any room light (Govee LAN/Cloud or Corsair)
+    /// <summary>The Home Assistant lights that take part in room effects.</summary>
+    private static IEnumerable<HALightConfig> SyncedHaLights(AppConfig cfg) =>
+        cfg.HomeAssistant.Enabled ? (cfg.Ambience.HomeAssistantLights ?? new()).Where(l => l.Enabled && l.SyncWithAmpUp) : Enumerable.Empty<HALightConfig>();
+
+    /// <summary>True when any room light (Govee LAN/Cloud, Home Assistant or Corsair)
     /// is currently in a powered-on state.</summary>
     internal static bool AreRoomLightsOn()
     {
@@ -371,6 +378,9 @@ internal static partial class DynamicKeyStateProvider
                 // Any Govee device reporting PoweredOn?
                 foreach (var dev in cfg.Ambience.GoveeDevices)
                     if (dev.PoweredOn) return true;
+                if (SyncedHaLights(cfg).Any(l => l.PoweredOn)) return true;
+                // The Turn Up can be the only light the room effects have
+                if (cfg.Ambience.SyncRoomToTurnUp && cfg.Ambience.GoveeDevices.Count == 0 && !SyncedHaLights(cfg).Any()) return true;
 
                 // Enabled Corsair lighting counts as "on" even in static mode
                 // (e.g. forced white). Only explicit "off" should read false.

@@ -252,6 +252,10 @@ public partial class App : Application
             Logger.Log("GameMode: cleared leftover Screen Sync from an unfinished game session");
         }
 
+        // Same for iCUE: it would wait for screen colors that never come
+        if (!_config.Ambience.ScreenSync.Enabled && _config.Corsair.LightSyncMode == "dreamview")
+            _config.Corsair.LightSyncMode = "vu_reactive";
+
         // Apply user's accent color and card theme
         ThemeManager.SetAccentColor(_config.AccentColor);
         ThemeManager.SetCardTheme(_config.CardTheme);
@@ -1668,6 +1672,8 @@ public partial class App : Application
         catch (ObjectDisposedException) { }
     }
 
+    private string? _listeningTo; // output device the music modes hear, once it changed
+
     private void RefreshAudioDevicesAfterChange()
     {
         if (_isShuttingDown) return;
@@ -1704,6 +1710,10 @@ public partial class App : Application
                 // Update device-aware lighting immediately. The polling cache and
                 // notification subscriptions were already rebuilt above.
                 _rgb.SetDefaultOutputDevice(current.ID);
+                // The lights listen to one device: move them along, or start them if there was none before
+                if (_listeningTo != current.ID) _audioAnalyzer?.Stop();
+                _listeningTo = current.ID;
+                UpdateAudioAnalyzer();
             }
             catch (Exception ex)
             {
@@ -2771,6 +2781,7 @@ public partial class App : Application
     {
         if (IsResumeSettling) return;
         if (!_config.Ambience.GameModeEnabled) return;
+        if (_dreamSync?.Test != null) return; // a test of the lights borrows Screen Sync; its window isn't leaving the game
 
         // Debounce: don't toggle more than once every 3 seconds
         long nowMs = Environment.TickCount64;
@@ -4301,8 +4312,8 @@ public partial class App : Application
     /// <summary>Effect speed or white light from a knob. Fast turns are merged, so the UI thread only does the last one.</summary>
     private void ApplyRoomKnob(string target, float level)
     {
-        bool waiting = _roomKnobPending.ContainsKey(target);
-        _roomKnobPending[target] = level;
+        bool waiting = false; // in one step with the write: the UI thread takes the value out at any moment
+        _roomKnobPending.AddOrUpdate(target, _ => { waiting = false; return level; }, (_, _) => { waiting = true; return level; });
         if (target == AmpUp.Services.RoomKnobs.Speed) _config.Ambience.RoomEffectSpeed = Math.Max(1, (int)Math.Round(level * 100)); // the next click continues from it
         else _config.Ambience.RoomTemperatureKelvin = AmpUp.Services.RoomKnobs.KelvinAt(level);
         if (waiting) return;

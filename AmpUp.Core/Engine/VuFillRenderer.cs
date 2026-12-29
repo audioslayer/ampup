@@ -50,7 +50,7 @@ public sealed class VuFillRenderer
         float gate = Math.Clamp(cfg.VuBeatGate / 100f, 0f, 0.95f);
         float tempo = MathF.Pow(2f, (Math.Clamp(speed, 1, 100) / 100f - 0.5f) * 3.2f);
         var mode = cfg.VuFillMode;
-        _time += dt * tempo;
+        _time = (_time + dt * tempo) % 21600f; // stays precise after days of music
 
         UpdateSpectrum(rawSpectrum, beat.Playing, gain, gate, cfg, dt);
 

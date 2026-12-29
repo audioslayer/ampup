@@ -18,6 +18,9 @@ public partial class ButtonsView
         if (_config == null) return;
 
         var folder = tmpl.Build();
+        // A knob that turns pages or Spaces may be the only way out, so it keeps doing that here
+        foreach (var context in folder.EncoderContexts)
+            context.Knobs.RemoveAll(k => _config.N3.Knobs.Any(own => own.Idx == k.Idx && own.Target is "sc_page_cycle" or "sc_space_cycle"));
         // Unique name on collision, same pattern as CreateV2Space.
         if (_config.N3.Folders.Any(f => f.Name == folder.Name))
         {

@@ -329,7 +329,7 @@ public sealed class SpotifyIntegration : IDisposable
                 }
                 catch (Exception ex)
                 {
-                    if (IsInvalidGrant(ex))
+                    if (IsInvalidGrant(ex) || string.IsNullOrEmpty(_config.RefreshToken)) // without one it can never work again
                     {
                         Logger.Log("Spotify authorization expired or was revoked; reconnect Spotify in Settings");
                         Disconnect();

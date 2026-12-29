@@ -23,7 +23,8 @@ public sealed class KnobFilter
     public bool Turn(int idx, int raw, long now, out int value)
     {
         value = _value[idx];
-        if (_raw[idx] >= 0 && Math.Abs(raw - _raw[idx]) < (now - _moved[idx] > RestAfterMs ? Resting : Turning)) return false;
+        bool toZero = raw == 0 && _raw[idx] > 0; // all the way down always counts, also from just above it
+        if (!toZero && _raw[idx] >= 0 && Math.Abs(raw - _raw[idx]) < (now - _moved[idx] > RestAfterMs ? Resting : Turning)) return false;
         _raw[idx] = raw;
         _moved[idx] = now;
         value = Snap(raw, _value[idx]);

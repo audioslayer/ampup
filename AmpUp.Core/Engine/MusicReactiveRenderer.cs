@@ -263,6 +263,7 @@ public sealed class MusicReactiveRenderer
 
         _shiftTarget += dt * tempo * 1.5f; // colors keep drifting between beats
         _shift += (_shiftTarget - _shift) * Ease(dt, 0.10f / tempo);
+        if (_shift > 7200f) { _shift -= 7200f; _shiftTarget -= 7200f; } // full color circles; stays precise after days of music
 
         for (int i = _waves.Count - 1; i >= 0; i--)
         {

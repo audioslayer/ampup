@@ -74,8 +74,9 @@ public partial class MixerView
         if (choice.Tag is not { Length: > 0 } target || target == "none") return null;
         if (choice.Selected) return n3 && !ScHasLevel(target) ? null : (n3 ? _scKnobs : _tuKnobs)[idx].Volume;
         if (target == "led_brightness") return _config?.LedBrightness / 100.0;
-        // Lists, lights and other services would have to be asked first. "Focused app" is Amp Up itself right now.
-        if (choice.Opens != null || _mixer == null || target.Contains(':') || target.Contains('_') || target is "any" or "monitor" or "govee" or "obs") return null;
+        // Lists, lights and other services would have to be asked first. "Focused app" is Amp Up itself right now,
+        // and system sounds would open the audio device again every second.
+        if (choice.Opens != null || _mixer == null || target.Contains(':') || target.Contains('_') || target is "any" or "system" or "monitor" or "govee" or "obs") return null;
         return _mixer.GetVolume(new KnobConfig { Idx = -1, Target = target }) is var volume and >= 0 ? volume : null;
     }
 

@@ -38,7 +38,7 @@ public partial class RoomView
         {
             if (_loading || _config == null) return;
             shown = on;
-            SetScreenSyncEnabled(on);
+            ToggleScreenSync(on);
         }, out var showSync);
         var game = BuildSwitchTile(MaterialIconKind.GamepadVariant, Color.FromRgb(0xFF, 0x6B, 0x35), "Game Mode",
             "Turns Screen Sync on while you play a fullscreen game (not for browsers and video players)", _config.Ambience.GameModeEnabled, on =>
@@ -430,6 +430,11 @@ public partial class RoomView
                 _dreamSync.UpdateConfig(cfg, _config.Ambience);
                 _sync?.ClearAllSegmentTracking();
                 RestartRoomEffectAfterScreenSync();
+                Dispatcher.BeginInvoke(() => // nothing plays: iCUE would stay on the last test color
+                {
+                    if (_config.Corsair.LightSyncMode == "static" || _roomRgb == null && !_config.Ambience.LinkToLights && _config.Corsair.LightSyncMode != "off")
+                        ApplyCorsairStaticColor(GetSavedCorsairStaticColor(), persistColor: false);
+                });
             }
             QueueSave();
             RebuildRoomTabContent(); // saturation, white balance or sections may have changed

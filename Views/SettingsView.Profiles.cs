@@ -511,6 +511,10 @@ public partial class SettingsView
             ConfigManager.CreateBackup(preRestorePath, _config);
 
             var restored = ConfigManager.RestoreBackup(dlg.FileName);
+            // The Spotify connection keeps the settings object it started with
+            var spotify = _config!.Spotify;
+            Newtonsoft.Json.JsonConvert.PopulateObject(Newtonsoft.Json.JsonConvert.SerializeObject(restored.Spotify), spotify);
+            restored.Spotify = spotify;
             _config = restored;
             _onSave?.Invoke(_config);
             LoadConfig(_config, _onSave!);

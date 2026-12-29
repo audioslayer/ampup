@@ -50,6 +50,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Fixed
 - **Volume pop-ups that appeared on their own:** a worn Turn Up knob that flickers a little while nobody touches it no longer shows the pop-up or changes anything.
+- **Music Reactive, VU Fill and Screen Sync with sound follow your speakers:** after switching to another output device they heard nothing until you restarted Amp Up.
+- Turning Screen Sync off brings back the room effect that was playing before, also from a key. So does the Amp Up knob mirror, after Screen Sync and after a game in Game Mode.
+- A Turn Up knob turned down slowly could stop just above zero.
+- Room lights that are all in Home Assistant: keys for them now glow while the lights are on.
+- Restoring a backup no longer leaves Spotify with the old account until you restart.
 - **Room palettes:** a color you changed, added or removed didn't reach the lights, which showed the first and last color or the original palette instead.
 - The room palette is remembered when you restart Amp Up. It went back to Fire each time. If you never pick one again, effects play in their own colors.
 - Room effects ran through a pair of wall lights or light bars in the wrong order: left and right were swapped.

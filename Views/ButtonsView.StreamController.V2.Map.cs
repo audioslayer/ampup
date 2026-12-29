@@ -317,7 +317,10 @@ public partial class ButtonsView
         if (key == null) return null;
         string id = $"{space}|{slot}";
         string hash = Newtonsoft.Json.JsonConvert.SerializeObject(key);
-        live &= key.DisplayType is not (DisplayKeyType.Normal or DisplayKeyType.Solid);
+        // A key that is on or off only needs a new picture when that changes; the map can show hundreds of them
+        if (key.DisplayType == DisplayKeyType.DynamicState && DynamicKeyStateProvider.HasSource(key.DynamicStateSource))
+            hash += StreamControllerDisplayRenderer.DynamicStateResolver?.Invoke(key.DynamicStateSource) == true ? "|on" : "|off";
+        live &= key.DisplayType is not (DisplayKeyType.Normal or DisplayKeyType.Solid or DisplayKeyType.DynamicState);
         if (!live && _v2MapThumbs.TryGetValue(id, out var cached) && cached.Hash == hash) return cached.Image;
         var image = StreamControllerDisplayRenderer.CreateEditorPreview(key, 120);
         _v2MapThumbs[id] = (hash, image);

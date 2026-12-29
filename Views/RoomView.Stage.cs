@@ -695,6 +695,8 @@ public partial class RoomView
     private string? CurrentTone => WhiteTones.Where(t => Math.Abs(_roomTemperatureKelvin - t.Kelvin) <= 100)
         .OrderBy(t => Math.Abs(_roomTemperatureKelvin - t.Kelvin)).Select(t => t.Name).FirstOrDefault();
 
+    private Action? _showTemperature; // a key or knob can change the white light too
+
     /// <summary>White light: a slider from warm to cool, and named tones.</summary>
     private StackPanel BuildTemperaturePanel()
     {
@@ -748,6 +750,12 @@ public partial class RoomView
             Apply(snapped);
         };
         ShowTones(true);
+        _showTemperature = () =>
+        {
+            value.Text = $"{_roomTemperatureKelvin:N0} K";
+            slider.Value = _roomTemperatureKelvin;
+            ShowTones(false);
+        };
         return panel;
     }
 
@@ -1094,6 +1102,7 @@ public partial class RoomView
         _loading = true;
         _shownState = (_activePattern, IsScreenSyncOn);
         ShowStageLevels();
+        if (_effectCategory == TemperatureCategoryIndex) _showTemperature?.Invoke();
 
         foreach (var (on, show) in _modes) show(on());
         // Settings of a mode that was switched off

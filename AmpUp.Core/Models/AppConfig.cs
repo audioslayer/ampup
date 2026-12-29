@@ -879,6 +879,8 @@ public class RoomEffectTuning
     public string Effect { get; set; } = "";
     public int? Speed { get; set; }
     public int? Brightness { get; set; }
+    /// <summary>iCUE has a brightness of its own, so it isn't scaled with the room's.</summary>
+    public int? Corsair { get; set; }
 }
 
 public class HALightConfig
