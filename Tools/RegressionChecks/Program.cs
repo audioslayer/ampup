@@ -605,6 +605,33 @@ foreach (var effect in Enum.GetValues<LightEffect>().Where(e => RoomScenes.Has(e
     Check(knob.Turn(2, 0, 400_000, out int bottom) && bottom == 0, "A knob that rested just above zero still goes all the way down");
 }
 
+// ── iCUE never answers (it happens after a wake from sleep) ──
+{
+    const System.Reflection.BindingFlags any = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+    var corsair = new AmpUp.Core.Services.CorsairSync();
+    void Field(string name, object value) => typeof(AmpUp.Core.Services.CorsairSync).GetField(name, any)!.SetValue(corsair, value);
+    foreach (var name in new[] { "_connected", "_dllLoaded", "_started", "_askingForControl" }) Field(name, true);
+    var gate = typeof(AmpUp.Core.Services.CorsairSync).GetField("_controlLock", any)!.GetValue(corsair)!;
+    using var held = new System.Threading.ManualResetEventSlim();
+    using var release = new System.Threading.ManualResetEventSlim();
+    var stuck = System.Threading.Tasks.Task.Run(() => { lock (gate) { held.Set(); release.Wait(); } });
+    held.Wait();
+    var calls = System.Threading.Tasks.Task.Run(() =>
+    {
+        corsair.SyncColors(new byte[45]);
+        corsair.RefreshDevices();
+        _ = corsair.SetStaticColorAllAsync(1, 2, 3);
+        corsair.Pause();
+    });
+    Check(calls.Wait(3000) && !corsair.IsAvailable, "Nothing the window or the lights call waits for an iCUE that doesn't answer");
+    release.Set();
+    stuck.Wait();
+    Field("_askingForControl", false);
+    var acquire = typeof(AmpUp.Core.Services.CorsairSync).GetMethod("AcquireLightingControl", any)!;
+    acquire.Invoke(corsair, null); // would throw here: there is no iCUE library in the test
+    Check(true, "Lights that are off in Amp Up aren't asked for");
+}
+
 // ── One effect fades into the next ──
 {
     static byte[] Strip(byte r, byte b) { var f = new byte[45]; for (int i = 0; i < 15; i++) (f[i * 3], f[i * 3 + 2]) = (r, b); return f; }

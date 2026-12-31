@@ -46,7 +46,11 @@ public class CorsairSync : IDisposable
     private int _deviceDiscoveryInProgress;
     private long _nextAutomaticDiscoveryAt;
 
-    public bool IsAvailable => _connected && !_disposed && _dllLoaded && !_paused;
+    private volatile bool _askingForControl; // nothing else may go to iCUE meanwhile: if it never answers, neither do the other calls
+
+    public bool IsAvailable => _connected && !_disposed && _dllLoaded && !_paused && !_askingForControl;
+    /// <summary>The connection to iCUE was set up. It can fail while iCUE isn't running.</summary>
+    public bool IsStarted => _started;
     public List<CorsairDevice> Devices { get; private set; } = new();
     public event Action? DevicesReady;
 
@@ -272,7 +276,11 @@ public class CorsairSync : IDisposable
     {
         if (_disposed || !_dllLoaded) return;
         _paused = false;
-        if (_started) return; // CorsairConnect can only be called once per session
+        if (_started) // CorsairConnect can only be called once per session
+        {
+            AcquireLightingControl(); // given back while the lights were off
+            return;
+        }
         try
         {
             _sessionCallback = OnSessionStateChanged;
@@ -488,7 +496,7 @@ public class CorsairSync : IDisposable
     /// </summary>
     public void RefreshDevices()
     {
-        if (_disposed || !_connected || !_dllLoaded) return;
+        if (_disposed || !_connected || !_dllLoaded || _askingForControl) return;
         try { DiscoverDevices(force: true); }
         catch (Exception ex)
         {
@@ -1043,15 +1051,18 @@ public class CorsairSync : IDisposable
     /// <summary>Send a single static color to all device LEDs.</summary>
     public async Task SetStaticColorAllAsync(byte r, byte g, byte b)
     {
-        if (_disposed || !_connected || !_dllLoaded) return;
+        if (_disposed || !_connected || !_dllLoaded || _askingForControl) return;
         // Respect pause — otherwise background timers (music reactive, VU fill)
         // keep overwriting a "black + Stop()" shutoff via this path.
         if (_paused) return;
-        // Auto-discover if device list is empty
+        // Auto-discover if device list is empty, away from the caller: iCUE may take long or never answer
         if (Devices.Count == 0)
         {
-            try { DiscoverDevices(); }
-            catch { }
+            await Task.Run(() =>
+            {
+                try { DiscoverDevices(); }
+                catch { }
+            });
         }
         if (Devices.Count == 0) return;
         // Music-reactive / VU timers call this at frame rate with the same
@@ -1174,9 +1185,16 @@ public class CorsairSync : IDisposable
     {
         lock (_controlLock)
         {
-            if (_disposed || !_connected || _hasExclusiveLightingControl) return;
+            // Lights that are off here stay iCUE's: asking for them after a wake from sleep can also block for good
+            if (_disposed || _paused || !_connected || _hasExclusiveLightingControl) return;
 
-            int error = CorsairRequestControl(IntPtr.Zero, CAL_ExclusiveLightingControl);
+            int error;
+            _askingForControl = true;
+            using (new System.Threading.Timer(_ => Logger.Log("CorsairSync: iCUE doesn't answer the request for its lights; they are left alone until it does"), null, 10_000, Timeout.Infinite))
+            {
+                try { error = CorsairRequestControl(IntPtr.Zero, CAL_ExclusiveLightingControl); }
+                finally { _askingForControl = false; }
+            }
             _hasExclusiveLightingControl = error == 0;
             if (_hasExclusiveLightingControl)
                 Logger.Log("CorsairSync: exclusive lighting control acquired for all devices");
@@ -1198,11 +1216,17 @@ public class CorsairSync : IDisposable
         }
     }
 
-    public void Stop()
+    /// <summary>No more colors to iCUE. Unlike <see cref="Stop"/> this never waits, so any thread can call it.</summary>
+    public void Pause()
     {
-        // Pause syncing without disconnecting from iCUE
         _paused = true;
         Volatile.Write(ref _lastStaticRgb, -1);
+    }
+
+    /// <summary>Pause syncing and give the lights back to iCUE, without disconnecting. iCUE may never answer, so not on the UI thread.</summary>
+    public void Stop()
+    {
+        Pause();
         ReleaseLightingControl();
     }
 

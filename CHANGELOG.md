@@ -8,6 +8,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased] - 2.1.1
 
+### Fixed
+- **Amp Up could freeze after the PC woke from sleep** if Corsair iCUE is installed. The window stopped at the next setting you changed, whatever it was, because iCUE never answered. Amp Up no longer waits for it.
+- With Corsair lights switched off in Amp Up, iCUE keeps control of them, also after sleep.
+
 ## [2.1.0] - 2026-12-29
 
 ### Added

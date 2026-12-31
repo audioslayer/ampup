@@ -1547,10 +1547,19 @@ public partial class App : Application
             _rgb.SetScreenSyncColors(null);
         if (_corsairSync != null)
         {
-            if (_config.Corsair.Enabled)
-                _corsairSync.Start();
-            else
-                _corsairSync.Stop();
+            // This runs on the UI thread at every save, and iCUE may never answer (after a wake from sleep)
+            var corsair = _corsairSync;
+            bool on = _config.Corsair.Enabled;
+            if (!on) corsair.Pause();
+            if (on != _corsairWanted || on && !corsair.IsStarted)
+            {
+                _corsairWanted = on;
+                QueueCorsairWork(on ? "start" : "stop", () =>
+                {
+                    if (_config.Corsair.Enabled) corsair.Start();
+                    else corsair.Stop();
+                });
+            }
         }
         _signalRgbBridge?.UpdateConfig(_config.SignalRgb);
         if (!_config.SignalRgb.Enabled)
@@ -5092,6 +5101,7 @@ public partial class App : Application
         }
     }
 
+    private bool? _corsairWanted; // what the last save asked of iCUE
     private Task _corsairWorkChain = Task.CompletedTask;
     private readonly object _corsairWorkGate = new();
 
@@ -6325,7 +6335,8 @@ public partial class App : Application
         _vm?.Dispose();
         _ambienceSync?.Dispose();
         _dreamSync?.Dispose();
-        _corsairSync?.Dispose();
+        if (_corsairSync is { } icue && !Task.Run(icue.Dispose).Wait(2000))
+            Logger.Log("iCUE did not answer while closing");
         _lgMonitor?.Dispose();
         _n3?.Dispose();
         _spotify?.Dispose();
