@@ -52,7 +52,7 @@ public sealed class PlaylistPickerDialog : DialogFrame
         _current = SpotifyLink.TryParse(current, out _, out var uri) ? uri : "";
         _offerKey = forKey != null;
         _forKey = forKey == true;
-        AddHeaderItem(UiKit.HelpTip("Shows your own playlists and the ones you saved. For anything else, like an album, an artist or one of Spotify's own playlists: in Spotify choose Share > Copy link and paste it in the search field.\n\nSpotify only lets other apps start music with a Premium account.", "Finding a playlist"));
+        AddHeaderItem(UiKit.HelpTip("Shows your own playlists and the ones you saved. Spotify leaves out the ones it makes for you, like Discover Weekly. For those, or an album or artist: in Spotify choose Share > Copy link and paste it in the search field.\n\nSpotify only lets other apps start music with a Premium account.", "Finding a playlist"));
 
         var layout = new DockPanel();
         _search.Margin = new Thickness(0, 0, 0, 12);
@@ -120,13 +120,18 @@ public sealed class PlaylistPickerDialog : DialogFrame
         int turn = ++_lookUp;
         string text = _search.Value.Trim();
         _first = null;
+        if (text.Equals("dj", StringComparison.OrdinalIgnoreCase) || SpotifyLink.Same(text, SpotifyLink.Dj))
+        {
+            Message("DJ only starts in Spotify itself", "Spotify doesn't let other apps start it.", MaterialIconKind.Spotify);
+            return;
+        }
         if (SpotifyLink.TryParse(text, out _, out var uri))
         {
             Message("Looking it up\u2026", "", MaterialIconKind.LinkVariant);
             var found = _all?.FirstOrDefault(p => p.Uri == uri) ?? await SpotifyIntegration.LookUpAsync(uri, _stop.Token);
             if (turn != _lookUp || IsClosed) return;
-            if (found == null) Message("Nothing found at this link", "Check that it's a link to a playlist, album or artist, and that it's public.", MaterialIconKind.LinkVariantOff);
-            else ShowCards(new() { found }, "From your link");
+            // No name for private playlists and some that Spotify makes for one person, but they do play
+            ShowCards(new() { found ?? new SpotifyPlaylist(SpotifyLink.NameOf(uri), uri, "", null, "") }, found != null ? "From your link" : "Spotify doesn't tell the name of this one, but it can still play");
             return;
         }
         if (_all == null) return; // still loading, or the message about it is up
@@ -139,7 +144,7 @@ public sealed class PlaylistPickerDialog : DialogFrame
         var hits = _all.Prepend(new SpotifyPlaylist("Liked Songs", SpotifyLink.LikedSongs, "", null, ""))
             .Where(p => words.All(w => p.Name.Contains(w, StringComparison.CurrentCultureIgnoreCase) || p.Owner.Contains(w, StringComparison.CurrentCultureIgnoreCase)))
             .OrderByDescending(p => p.Name.StartsWith(text, StringComparison.CurrentCultureIgnoreCase)).ToList();
-        if (hits.Count == 0) Message("No playlist with that name", "You can also paste a link from Spotify: Share > Copy link.", MaterialIconKind.Magnify);
+        if (hits.Count == 0) Message("No playlist with that name", "Spotify leaves out the ones it makes for you, like Discover Weekly. For those, paste the link: Share > Copy link.", MaterialIconKind.Magnify);
         else ShowCards(hits, null);
     }
 

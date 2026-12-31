@@ -11,6 +11,9 @@ public static class SpotifyLink
 {
     public const string LikedSongs = "spotify:collection";
 
+    /// <summary>Spotify's DJ. Other apps can't start it: the call only stops the music.</summary>
+    public const string Dj = "spotify:playlist:37i9dQZF1EYkqdzj48dyYq";
+
     private static readonly Regex Web = new(@"open\.spotify\.com/(?:intl-[a-z\-]+/)?(?:user/[^/]+/)?(playlist|album|artist)/([A-Za-z0-9]{10,40})", RegexOptions.IgnoreCase);
     private static readonly Regex Uri = new(@"^spotify:(?:user:[^:]+:)?(playlist|album|artist):([A-Za-z0-9]{10,40})$", RegexOptions.IgnoreCase);
     private static readonly Regex Liked = new(@"^spotify:(?:user:[^:]+:)?collection$|open\.spotify\.com/(?:intl-[a-z\-]+/)?collection/tracks", RegexOptions.IgnoreCase);
