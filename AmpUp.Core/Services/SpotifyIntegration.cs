@@ -15,7 +15,7 @@ namespace AmpUp.Core.Services;
 /// (opens browser → OAuth → tokens stored in config), then reads the
 /// CurrentTrack property and subscribes to OnStateChanged for live updates.
 /// </summary>
-public sealed class SpotifyIntegration : IDisposable
+public sealed partial class SpotifyIntegration : IDisposable
 {
     private const int PollIntervalMs = 2000;
     private const int IdlePollIntervalMs = 6000;
@@ -277,6 +277,7 @@ public sealed class SpotifyIntegration : IDisposable
         try
         {
             var me = await _client.UserProfile.Current();
+            _userId = me?.Id ?? "";
             _config.ConnectedUser = me?.DisplayName ?? me?.Id ?? "";
         }
         catch { /* display name is best-effort */ }
@@ -375,6 +376,7 @@ public sealed class SpotifyIntegration : IDisposable
         bool prevPlaying = CurrentTrack?.IsPlaying ?? false;
         bool prevShuffle = CurrentTrack?.Shuffle ?? false;
         string prevRepeat = CurrentTrack?.RepeatState ?? "";
+        string prevContext = CurrentTrack?.ContextUri ?? "";
         bool prevLiked = CurrentTrack?.Liked ?? false;
 
         // Liked-state requires a second call (PlaybackState doesn't include it).
@@ -398,6 +400,7 @@ public sealed class SpotifyIntegration : IDisposable
                        || next.IsPlaying != prevPlaying
                        || next.Shuffle != prevShuffle
                        || next.RepeatState != prevRepeat
+                       || next.ContextUri != prevContext
                        || next.Liked != prevLiked;
         if (changed) OnStateChanged?.Invoke();
     }
@@ -572,7 +575,8 @@ public record SpotifyTrackState(
     bool Shuffle,
     string RepeatState,
     int VolumePercent,
-    bool Liked)
+    bool Liked,
+    string ContextUri = "")
 {
     public static SpotifyTrackState FromPlayback(CurrentlyPlayingContext? pb)
     {
@@ -593,6 +597,7 @@ public record SpotifyTrackState(
             Shuffle: pb.ShuffleState,
             RepeatState: pb.RepeatState ?? "off",
             VolumePercent: pb.Device?.VolumePercent ?? 0,
-            Liked: false);
+            Liked: false,
+            ContextUri: pb.Context?.Uri ?? "");
     }
 }

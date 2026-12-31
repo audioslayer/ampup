@@ -139,7 +139,7 @@ public partial class ButtonsView
     {
         "launch_exe", "close_program", "mute_program", "open_url", "sc_go_to_page",
         "ha_service", "ha_color", "ha_color_temp", "govee_color", "obs_scene", "obs_mute", "obs_source_toggle", "obs_filter_toggle", "vm_mute_strip", "vm_mute_bus",
-        "signalrgb_effect", "signalrgb_effect_cycle"
+        "signalrgb_effect", "signalrgb_effect_cycle", "spotify_playlist"
     };
 
     // Sidebar tabs
@@ -1543,6 +1543,8 @@ public partial class ButtonsView
         // GridPicker-style app trigger for launch_exe / close_program / mute_program.
         // The TextBox above stays the source of truth; ApplyPathLabelAndButtons swaps them.
         var appChip = MakeAppChip(box);
+        appChip.CoverForKey = PlaylistCoverForKey;
+        appChip.CoverPicked += UsePlaylistCover;
         appChip.Visibility = Visibility.Collapsed;
         appChip.Margin = new Thickness(0, 0, 0, 8);
         panel.Children.Add(appChip);
@@ -2494,6 +2496,7 @@ public partial class ButtonsView
         "mute_program" or "close_program" => "Process name",
         "launch_exe" => "App path",
         "sc_go_to_page" => "Page number",
+        "spotify_playlist" => "Spotify link",
         "open_url" => "URL",
         "ha_service" => "Service call",
         "ha_color" => "Hex color",
@@ -3532,6 +3535,10 @@ public partial class ButtonsView
             case "switch_profile":
                 if (!string.IsNullOrWhiteSpace(btn.ProfileName))
                     return $"{baseLabel} › {btn.ProfileName}";
+                break;
+            case "spotify_playlist":
+                if (AmpUp.Core.Services.SpotifyLink.NameOf(btn.Path) is { Length: > 0 } playlist)
+                    return $"Play {playlist}";
                 break;
             case "room_effect":
             case "signalrgb_effect":
@@ -4719,6 +4726,7 @@ public partial class ButtonsView
                 "launch_exe" => "App path",
                 "close_program" or "mute_program" => "Process name",
                 "open_url" => "URL",
+                "spotify_playlist" => "Spotify link",
                 "sc_go_to_page" => "Page number",
                 "ha_service" => "Entity ID",
                 "ha_color" => "ENTITY|HEX",

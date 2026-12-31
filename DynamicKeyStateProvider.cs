@@ -299,6 +299,8 @@ internal static partial class DynamicKeyStateProvider
                 return "obs_replay_buffer";
             case "obs_record_pause":
                 return "obs_record_paused";
+            case "spotify_playlist":
+                return SpotifyPlaylist + (path ?? "").Trim();
             case "spotify_play_pause":
             case "spotify_next":
             case "spotify_prev":

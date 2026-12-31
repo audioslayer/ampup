@@ -375,6 +375,7 @@ public sealed class QuickWheelContent
         "select_input" => ("Microphone", InputColor),
         "cycle_output" => ("SpeakerMultiple", DeviceColor),
         "cycle_input" => ("MicrophoneVariant", InputColor),
+        "spotify_playlist" => ("PlaylistPlay", Color.FromRgb(0x1D, 0xB9, 0x54)),
         "mute_device" => ("VolumeOff", Color.FromRgb(0xFF, 0x44, 0x44)),
         "mute_input_device" => ("MicrophoneOff", Color.FromRgb(0xFF, 0x44, 0x44)),
         "screenshot" => ("MonitorScreenshot", Color.FromRgb(0x26, 0xC6, 0xDA)),

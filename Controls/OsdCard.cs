@@ -331,6 +331,7 @@ public sealed class OsdCard : Grid
         "mute_app_group" => "Mute app group",
         "mute_device" => "Mute device",
         "mute_input_device" => "Mute input device",
+        "spotify_playlist" => "Playlist",
         "launch_exe" => "Launch app",
         "close_program" => "Close program",
         "select_output" => "Select output",
@@ -359,6 +360,8 @@ public sealed class OsdCard : Grid
                 => "Close " + System.IO.Path.GetFileNameWithoutExtension(btn.Path),
             "mute_program" when !string.IsNullOrEmpty(btn.Path)
                 => "Mute " + System.IO.Path.GetFileNameWithoutExtension(btn.Path),
+            "spotify_playlist" when AmpUp.Core.Services.SpotifyLink.NameOf(btn.Path) is { Length: > 0 } playlist
+                => playlist,
             "switch_profile" when !string.IsNullOrEmpty(btn.ProfileName)
                 => btn.ProfileName,
             "switch_profile" when !string.IsNullOrEmpty(btn.Path)

@@ -846,7 +846,7 @@ public partial class ButtonsView
         // parent row (HA / Govee / Spotify) whose flyout lists the variants.
         // Keeps the Integrations accordion scannable instead of showing 5+
         // rows for one service.
-        var spotifyChildren = new[] { "spotify_play_pause", "spotify_next", "spotify_prev", "spotify_shuffle", "spotify_like" };
+        var spotifyChildren = new[] { "spotify_playlist", "spotify_play_pause", "spotify_next", "spotify_prev", "spotify_shuffle", "spotify_like" };
         var chromeChildren = new[] { "chrome_play_pause", "chrome_next", "chrome_prev" };
         var pocketCastsChildren = new[] { "pocketcasts_open", "pocketcasts_play_pause", "pocketcasts_skip_back", "pocketcasts_skip_forward" };
         var discordChildren = DiscordActionValues;

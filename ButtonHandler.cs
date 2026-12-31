@@ -86,6 +86,7 @@ public class ButtonHandler : IDisposable
     public event Action? OnSpotifyPrev;
     public event Action? OnSpotifyShuffleToggle;
     public event Action? OnSpotifyLikeToggle;
+    public event Action<string>? OnSpotifyPlaylist;
     /// <summary>Fires when room_effect action is triggered — set the active room effect by name (LightEffect enum string).</summary>
     public event Action<string>? OnRoomEffectSet;
     /// <summary>One favorite room effect on (1) or back (-1), or a random other one (0).</summary>
@@ -517,6 +518,7 @@ public class ButtonHandler : IDisposable
                 case "spotify_prev":       OnSpotifyPrev?.Invoke();       break;
                 case "spotify_shuffle":    OnSpotifyShuffleToggle?.Invoke(); break;
                 case "spotify_like":       OnSpotifyLikeToggle?.Invoke(); break;
+                case "spotify_playlist":   OnSpotifyPlaylist?.Invoke(path ?? ""); break;
                 case "chrome_play_pause": _ = ChromeMediaIntegration.PlayPauseAsync(); break;
                 case "chrome_next":       _ = ChromeMediaIntegration.NextAsync();      break;
                 case "chrome_prev":       _ = ChromeMediaIntegration.PrevAsync();      break;

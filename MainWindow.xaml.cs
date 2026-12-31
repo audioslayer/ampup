@@ -423,6 +423,13 @@ public partial class MainWindow : FluentWindow
 
     public void NavigateToSettings() => NavigateTo(_settingsView, NavSettings);
 
+    /// <summary>Settings > Integrations, on one service.</summary>
+    public void OpenIntegration(string key)
+    {
+        NavigateTo(_settingsView, NavSettings);
+        _settingsView.ShowIntegration(key);
+    }
+
     public void LaunchImportWizard()
     {
         bool importIntoDefault = _config.Profiles.Count == 1
@@ -1843,11 +1850,7 @@ public partial class MainWindow : FluentWindow
     {
         _ambienceView.SetSync(sync);
         _ambienceView.NavigateToSettings = () => NavigateTo(_settingsView, NavSettings);
-        _ambienceView.NavigateToIntegration = key =>
-        {
-            NavigateTo(_settingsView, NavSettings);
-            _settingsView.ShowIntegration(key);
-        };
+        _ambienceView.NavigateToIntegration = OpenIntegration;
         _buttonsView.SetAmbienceSync(sync);
         _settingsView.SetAmbienceSync(sync);
     }

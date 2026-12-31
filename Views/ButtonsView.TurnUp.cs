@@ -384,6 +384,7 @@ public partial class ButtonsView
             return combo.GetOptions(action).FirstOrDefault(o => o.Tag == combo.SelectedSubTag)?.Display ?? "";
         string path = GetTextBoxValue(TuPathBox(i, g));
         if (action is "launch_exe" or "close_program" or "mute_program") return AppPathPicker.NameFor(path);
+        if (action == "spotify_playlist") return AmpUp.Core.Services.SpotifyLink.NameOf(path);
         if (Services.RoomKeyChoices.For(action) is { } room) return room.FirstOrDefault(c => c.Tag == path).Name ?? "";
         return TuSetupLabels(action) != null && action is not ("cycle_output" or "cycle_input" or "system_power" or "mute_mic") ? path : "";
     }
@@ -806,6 +807,12 @@ public partial class ButtonsView
         {
             if (KeyCaptureDialog.Capture(_tuBar, GetTextBoxValue(box)) is not { } keys) return;
             SetTextBoxValue(box, keys);
+            SaveTuNow();
+        }
+        else if (TuCombo(_tuButton, _tuGesture).SelectedValue == "spotify_playlist"
+                 && (_tuGesture switch { V2Gesture.Double => _dblAppChips, V2Gesture.Hold => _holdAppChips, _ => _tapAppChips })[_tuButton] is AppPathPicker playlists)
+        {
+            playlists.PickPlaylist();
             SaveTuNow();
         }
         else if (!_tuPanelOpen)

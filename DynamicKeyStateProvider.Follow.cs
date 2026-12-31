@@ -16,12 +16,12 @@ internal static partial class DynamicKeyStateProvider
     public const string GoveeOnPrefix = "govee_on:";
     private const string VuFillPrefix = "room_vu_fill:", MusicPrefix = "room_music_reactive:", RoomLightPrefix = "room_light:", ScreenSoundPrefix = "room_screen_sound:";
     private const string AppOpen = "app_open:", AppMuted = "app_muted:", DeviceMuted = "device_muted:", DeviceInUse = "device_in_use:",
-        ProfileActive = "profile:", ObsScene = "obs_scene:", ObsMuted = "obs_muted:", StripMuted = "vm_strip_muted:", BusMuted = "vm_bus_muted:";
+        ProfileActive = "profile:", ObsScene = "obs_scene:", ObsMuted = "obs_muted:", StripMuted = "vm_strip_muted:", BusMuted = "vm_bus_muted:", SpotifyPlaylist = "spotify_playlist:";
 
     private const string PocketCasts = "pocket casts"; // its process name
 
     private static readonly string[] BoundPrefixes =
-        { RoomEffectPrefix, GoveeOnPrefix, VuFillPrefix, MusicPrefix, RoomLightPrefix, ScreenSoundPrefix, AppOpen, AppMuted, DeviceMuted, DeviceInUse, ProfileActive, ObsScene, ObsMuted, StripMuted, BusMuted };
+        { RoomEffectPrefix, GoveeOnPrefix, VuFillPrefix, MusicPrefix, RoomLightPrefix, ScreenSoundPrefix, AppOpen, AppMuted, DeviceMuted, DeviceInUse, ProfileActive, ObsScene, ObsMuted, StripMuted, BusMuted, SpotifyPlaylist };
 
     /// <summary>Where Spaces are looked up; tests put their own here.</summary>
     internal static Func<AppConfig?> Settings = () => App.Config;
@@ -42,6 +42,7 @@ internal static partial class DynamicKeyStateProvider
             "open_folder" => AppOfSpace(button.FolderName),
             "mute_device" or "mute_input_device" or "select_output" or "select_input" => button.DeviceId ?? "",
             "switch_profile" => button.ProfileName ?? "",
+            "spotify_playlist" => AmpUp.Core.Services.SpotifyLink.TryParse(button.Path, out _, out var playlist) ? playlist : "",
             _ => button.Path ?? "",
         };
         string source = DeriveSourceFromAction(button?.Action, about);
@@ -117,6 +118,7 @@ internal static partial class DynamicKeyStateProvider
             case RoomLightPrefix:
                 return IsRoomEffectPlaying("__temperature__")
                     && (System.Windows.Application.Current as App)?.MainWindowRoomView is not ({ IsVuFillOn: true } or { IsMusicReactiveOn: true }) && App.Config?.Ambience.RoomTemperatureKelvin.ToString() == name;
+            case SpotifyPlaylist: return App.Spotify?.CurrentTrack is { IsPlaying: true } now && AmpUp.Core.Services.SpotifyLink.Same(now.ContextUri, name);
             case AppOpen: return IsAppOpen(name);
             case AppMuted: return Recent(source, () => IsAppMuted(name));
             case DeviceMuted: return Recent(source, () => IsDeviceMuted(name));
@@ -216,6 +218,7 @@ internal static partial class DynamicKeyStateProvider
             ProfileActive => $"Profile {name} is active",
             ObsScene => $"Scene {name} is live",
             ObsMuted => $"{name} is muted in OBS",
+            SpotifyPlaylist => "This playlist is playing",
             StripMuted or BusMuted => "It's muted in VoiceMeeter",
             _ => "",
         };

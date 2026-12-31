@@ -22,7 +22,7 @@ namespace AmpUp.Controls;
 /// </summary>
 public class AppPathPicker : System.Windows.Controls.Border
 {
-    public enum PickerMode { LaunchPath, ProcessName }
+    public enum PickerMode { LaunchPath, ProcessName, Playlist }
 
     /// <summary>LaunchPath stores exe paths / commands; ProcessName stores bare process names.</summary>
     public PickerMode Mode
@@ -38,6 +38,12 @@ public class AppPathPicker : System.Windows.Controls.Border
     public Func<IEnumerable<string>>? ExtraRunningProvider { get; set; }
 
     public event Action<string>? ValuePicked;
+
+    /// <summary>For playlists: whether cover and name go on a key by default, or null when there is no key with a screen.</summary>
+    public Func<bool?>? CoverForKey { get; set; }
+
+    /// <summary>A playlist whose cover and name belong on the key. Comes after <see cref="ValuePicked"/>.</summary>
+    public event Action<PlaylistPick>? CoverPicked;
 
     public string Value => _value;
 
@@ -110,6 +116,7 @@ public class AppPathPicker : System.Windows.Controls.Border
         {
             e.Handled = true;
             if (_isOpen) CloseFlyout();
+            else if (_mode == PickerMode.Playlist) PickPlaylist();
             else if ((DateTime.UtcNow - _lastClose).TotalMilliseconds > 250) OpenFlyout();
         };
     }
@@ -144,8 +151,37 @@ public class AppPathPicker : System.Windows.Controls.Border
         => ((RotateTransform)_chevron.RenderTransform).BeginAnimation(RotateTransform.AngleProperty,
             new DoubleAnimation(angle, TimeSpan.FromMilliseconds(160)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
 
+    internal void PickPlaylist()
+    {
+        if (PlaylistPickerDialog.Prompt(Window.GetWindow(this), _value, CoverForKey?.Invoke()) is not { } pick) return;
+        string value = AmpUp.Core.Services.SpotifyLink.Store(pick.Playlist.Name, pick.Playlist.Uri);
+        SetValue(value);
+        UpdateTrigger(); // the same playlist may have a new cover
+        ValuePicked?.Invoke(value);
+        if (pick.ForKey) CoverPicked?.Invoke(pick);
+    }
+
+    private void UpdatePlaylistTrigger()
+    {
+        bool chosen = AmpUp.Core.Services.SpotifyLink.TryParse(_value, out _, out var uri);
+        _label.Text = chosen ? AmpUp.Core.Services.SpotifyLink.NameOf(_value) : "Choose a playlist\u2026";
+        _label.SetResourceReference(TextBlock.ForegroundProperty, chosen ? "TextPrimaryBrush" : "TextDimBrush");
+        _sub.Text = chosen ? "Click to choose another one" : "From your Spotify, or a link";
+        var cover = chosen ? AmpUp.Services.SpotifyCovers.Saved(uri) : null;
+        _iconHost.Content = cover != null
+            ? new System.Windows.Controls.Border { Width = 34, Height = 34, CornerRadius = new CornerRadius(7), Background = new ImageBrush(cover) { Stretch = Stretch.UniformToFill } }
+            : GridPicker.BuildTile(MaterialIconKind.Spotify, null, null, PlaylistPickerDialog.Green, 32);
+        ToolTip = null;
+    }
+
     private void UpdateTrigger()
     {
+        _chevron.Kind = _mode == PickerMode.Playlist ? MaterialIconKind.ChevronRight : MaterialIconKind.ChevronDown;
+        if (_mode == PickerMode.Playlist)
+        {
+            UpdatePlaylistTrigger();
+            return;
+        }
         if (string.IsNullOrWhiteSpace(_value))
         {
             _label.Text = "Choose an app…";

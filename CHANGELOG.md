@@ -8,6 +8,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased] - 2.1.1
 
+### Added
+- **Play a playlist** (Spotify): set an N3 key, side button, knob press or Turn Up button to one of your Spotify playlists. Choose it by its cover, and the N3 key shows that cover. Press to play, press again to pause. Liked Songs works too, and so does a pasted link to any playlist, album or artist. If nothing is playing yet, it starts on this PC and opens Spotify when needed. Set the key to Dynamic and it lights up while its playlist is on. Spotify needs a Premium account for this.
+
 ### Fixed
 - **Amp Up could freeze after the PC woke from sleep** if Corsair iCUE is installed. The window stopped at the next setting you changed, whatever it was, because iCUE never answered. Amp Up no longer waits for it.
 - With Corsair lights switched off in Amp Up, iCUE keeps control of them, also after sleep.

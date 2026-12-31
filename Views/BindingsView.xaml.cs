@@ -530,6 +530,7 @@ public class BindingsView : UserControl
         "launch_exe" when !string.IsNullOrEmpty(path) => $"Open {AppPathPicker.NameFor(path)}",
         "close_program" when !string.IsNullOrEmpty(path) => $"Close {AppPathPicker.NameFor(path)}",
         "mute_program" when !string.IsNullOrEmpty(path) => $"Mute {AppPathPicker.NameFor(path)}",
+        "spotify_playlist" when AmpUp.Core.Services.SpotifyLink.NameOf(path) is { Length: > 0 } playlist => $"Play {playlist}",
         "group_toggle" when !string.IsNullOrEmpty(path) => $"{path} on / off",
         "switch_profile" when !string.IsNullOrEmpty(profile) => $"Switch to {profile}",
         "switch_profile" when !string.IsNullOrEmpty(path) => $"Switch to {path}",

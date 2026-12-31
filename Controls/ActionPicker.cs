@@ -122,6 +122,7 @@ public class ActionPicker : System.Windows.Controls.Border
         ["vm_mute_strip"]           = (MaterialIconKind.TuneVertical, "VoiceMeeter strip mute", "Mute or unmute a VoiceMeeter input strip"),
         ["vm_mute_bus"]             = (MaterialIconKind.TuneVertical, "VoiceMeeter bus mute", "Mute or unmute a VoiceMeeter output bus"),
         ["spotify_play_pause"]      = (MaterialIconKind.PlayPause, "Play / pause", "Play or pause Spotify"),
+        ["spotify_playlist"]        = (MaterialIconKind.PlaylistPlay, "Play a playlist", "Play one of your Spotify playlists, or pause it when it's on"),
         ["spotify_next"]            = (MaterialIconKind.SkipNext, "Next track", "Skip to the next Spotify track"),
         ["spotify_prev"]            = (MaterialIconKind.SkipPrevious, "Previous track", "Go back to the previous Spotify track"),
         ["spotify_shuffle"]         = (MaterialIconKind.Shuffle, "Shuffle", "Turn Spotify shuffle on or off"),

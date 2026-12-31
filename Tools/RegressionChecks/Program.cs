@@ -1578,6 +1578,55 @@ using (var obsRgb = new RgbController())
     Check((float)paper[0] == 1f && (float)paper[1] == 0.5f, "Colors up to normal white stay exact");
 }
 {
+    // Playlist keys: what is stored, what Spotify sends, and what a press does
+    const string id = "37i9dQZF1DXcBWIGoYBM5M", uri = "spotify:playlist:" + id;
+    string Link(string text) => SpotifyLink.TryParse(text, out var n, out var u) ? $"{n}/{u}" : "no";
+    Check(Link($"Road | Trip | {uri}") == "Road | Trip/" + uri && Link(uri) == "/" + uri && Link($"spotify:user:me:playlist:{id}") == "/" + uri
+          && Link($"https://open.spotify.com/playlist/{id}?si=abc123") == "/" + uri && Link($"https://open.spotify.com/intl-de/album/{id}") == "/spotify:album:" + id
+          && Link("spotify:user:me:collection") == "Liked Songs/spotify:collection"
+          && Link("") == "no" && Link("Road Trip") == "no" && Link(@"C:\Spotify.exe") == "no" && Link($"spotify:track:{id}") == "no",
+        "Stored playlists and pasted Spotify links are understood");
+    Check(SpotifyLink.Store("Gym", uri) == $"Gym | {uri}" && SpotifyLink.NameOf($"Gym | {uri}") == "Gym" && SpotifyLink.NameOf("spotify:album:" + id) == "Album" && SpotifyLink.NameOf("x") == ""
+          && SpotifyLink.Same($"Gym | {uri}", $"spotify:user:a:playlist:{id}") && !SpotifyLink.Same("", "") && !SpotifyLink.Same(uri, null), "A playlist is recognized in any spelling");
+
+    var hidden = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Instance;
+    var read = typeof(SpotifyIntegration).GetMethod("ReadPlaylists", hidden)!;
+    var (page, more) = ((List<SpotifyPlaylist>, bool))read.Invoke(null, new object[] { "{\"next\":\"more\",\"items\":[null,"
+        + "{\"name\":\"Gym\",\"uri\":\"" + uri + "\",\"images\":[{\"url\":\"big\",\"width\":640},{\"url\":\"mid\",\"width\":300},{\"url\":\"tiny\",\"width\":60}],\"tracks\":{\"total\":42},\"owner\":{\"display_name\":\"Me\"}},"
+        + "{\"name\":\"\",\"uri\":\"spotify:playlist:0123456789abcdef\",\"images\":null,\"items\":{\"total\":7},\"owner\":null},"
+        + "{\"name\":\"Own\",\"uri\":\"spotify:playlist:0123456789abcdeg\",\"images\":[{\"url\":\"own\",\"width\":null}]}]}" })!;
+    Check(more && page.Count == 3 && page[0] == new SpotifyPlaylist("Gym", uri, "mid", 42, "Me") && page[1].Name == "Untitled playlist" && page[1].Songs == 7 && page[1].CoverUrl == ""
+          && page[2].CoverUrl == "own" && page[2].Songs == null, "The playlist list reads with gaps, own covers and either song count");
+
+    (SpotifyPlayResult Result, string Log, int Started) Press(string? playing, bool isOn, string target, params (string When, int Status, string Body)[] answers)
+    {
+        var http = new FakeSpotifyWeb { Answers = answers };
+        var spotify = new SpotifyIntegration(new SpotifyConfig(), _ => { });
+        typeof(SpotifyIntegration).GetField("_client", hidden)!.SetValue(spotify, new SpotifyAPI.Web.SpotifyClient(SpotifyAPI.Web.SpotifyClientConfig.CreateDefault().WithToken("x").WithHTTPClient(http)));
+        typeof(SpotifyIntegration).GetField("_userId", hidden)!.SetValue(spotify, "me");
+        if (playing != null) typeof(SpotifyIntegration).GetProperty("CurrentTrack")!.SetValue(spotify, new SpotifyTrackState("t", "T", "A", "", "", isOn, false, "off", 0, false, playing));
+        int started = 0;
+        var result = spotify.PlayContextAsync(target, () => { started++; return false; }).GetAwaiter().GetResult();
+        lock (http.Log) return (result, string.Join(" > ", http.Log.Where(l => !l.StartsWith("GET me/player{", StringComparison.Ordinal))), started);
+    }
+    string devices = "{\"devices\":[{\"id\":\"tv\",\"name\":\"TV\",\"type\":\"TV\"},{\"id\":\"other\",\"name\":\"Laptop\",\"type\":\"Computer\"},{\"id\":\"pc\",\"name\":\"" + Environment.MachineName + "\",\"type\":\"Computer\"}]}";
+    var plays = Press(null, false, uri);
+    Check(plays.Result == SpotifyPlayResult.Playing && plays.Log == "PUT me/player/play{} " + uri, "A playlist key plays on the active player: " + plays.Log);
+    var liked = Press(null, false, SpotifyLink.LikedSongs);
+    Check(liked.Log.EndsWith(" spotify:user:me:collection"), "Liked Songs play as the user's collection: " + liked.Log);
+    var pauses = Press(uri, true, uri);
+    var resumes = Press(uri, false, uri);
+    Check(pauses.Result == SpotifyPlayResult.Paused && pauses.Log.StartsWith("PUT me/player/pause") && resumes.Result == SpotifyPlayResult.Playing && resumes.Log == "PUT me/player/play{} ", "The same key pauses and goes on where it was: " + pauses.Log + " / " + resumes.Log);
+    var idle = Press(null, false, uri, ("play{}", 404, "{\"error\":{\"status\":404,\"message\":\"No active device\"}}"), ("devices", 200, devices));
+    Check(idle.Result == SpotifyPlayResult.Playing && idle.Started == 0 && idle.Log.EndsWith("PUT me/player/play{device_id=pc} " + uri), "Without an active player it plays on this PC, not on the TV: " + idle.Log);
+    var closed = Press(null, false, uri, ("play{}", 404, "{\"error\":{\"status\":404,\"message\":\"No active device\"}}"), ("devices", 200, "{\"devices\":[{\"id\":\"tv\",\"name\":\"TV\",\"type\":\"TV\"}]}"));
+    var free = Press(null, false, uri, ("play{}", 403, "{\"error\":{\"status\":403,\"message\":\"Player command failed: Premium required\",\"reason\":\"PREMIUM_REQUIRED\"}}"));
+    Check(closed.Result == SpotifyPlayResult.NoDevice && closed.Started == 1 && free.Result == SpotifyPlayResult.NeedsPremium, $"Closed Spotify gets opened, a free account is told: {closed.Result} {free.Result}");
+    var source = typeof(AmpUp.MainWindow).Assembly.GetType("AmpUp.DynamicKeyStateProvider")!.GetMethod("DeriveSource")!;
+    Check((string)source.Invoke(null, new object?[] { new ButtonConfig { Action = "spotify_playlist", Path = $"Gym | {uri}" } })! == "spotify_playlist:" + uri
+          && (string)source.Invoke(null, new object?[] { new ButtonConfig { Action = "spotify_playlist" } })! == "", "A playlist key can follow its own playlist");
+}
+{
     // Spotify renews the login every hour, usually without a new refresh token
     SpotifyAPI.Web.PKCETokenResponse Expired(string refresh) => new() { AccessToken = "old", TokenType = "Bearer", RefreshToken = refresh, ExpiresIn = 0, CreatedAt = DateTime.UtcNow.AddHours(-2) };
     string Renew(SpotifyAPI.Web.PKCEAuthenticator auth, FakeSpotify server, int times)
@@ -1651,5 +1700,27 @@ sealed class FakeScreen : AmpUp.Core.Interfaces.IScreenCapture
                 grid[row, col] = Paint != null ? Paint(row, col) : HalfDark && row >= rows / 2 ? default : color;
         return grid;
     }
+    public void Dispose() { }
+}
+
+/// <summary>Answers like Spotify's web service and remembers what was asked.</summary>
+class FakeSpotifyWeb : SpotifyAPI.Web.Http.IHTTPClient
+{
+    public (string When, int Status, string Body)[] Answers = Array.Empty<(string, int, string)>();
+    public List<string> Log = new();
+
+    public Task<SpotifyAPI.Web.Http.IResponse> DoRequest(SpotifyAPI.Web.Http.IRequest request, CancellationToken cancel = default)
+    {
+        string call = $"{request.Method} {request.Endpoint}{{{string.Join("&", request.Parameters.Where(p => p.Key != "additional_types").Select(p => $"{p.Key}={p.Value}"))}}}";
+        string context = request.Body is string body && Newtonsoft.Json.Linq.JObject.Parse(body)["context_uri"] is { } uri ? (string)uri! : "";
+        lock (Log) Log.Add(call.StartsWith("PUT") ? $"{call} {context}" : call);
+        var hit = Answers.FirstOrDefault(a => call.Contains(a.When));
+        return Task.FromResult<SpotifyAPI.Web.Http.IResponse>(new SpotifyAPI.Web.Http.Response(new Dictionary<string, string>())
+        {
+            StatusCode = (System.Net.HttpStatusCode)(hit.When == null ? 204 : hit.Status), Body = hit.When == null ? "" : hit.Body, ContentType = "application/json",
+        });
+    }
+
+    public void SetRequestTimeout(TimeSpan timeout) { }
     public void Dispose() { }
 }

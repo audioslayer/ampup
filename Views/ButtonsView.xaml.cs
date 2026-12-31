@@ -56,7 +56,7 @@ public partial class ButtonsView : UserControl
         ("iCUE: Toggle Lights", "corsair_toggle"),
         ("Govee: Toggle", "govee_toggle"), ("Govee: Color", "govee_color"), ("Room: White Toggle", "govee_white_toggle"),
         ("Spotify: Play/Pause", "spotify_play_pause"), ("Spotify: Next", "spotify_next"), ("Spotify: Prev", "spotify_prev"),
-        ("Spotify: Shuffle", "spotify_shuffle"), ("Spotify: Like Track", "spotify_like"),
+        ("Spotify: Playlist", "spotify_playlist"), ("Spotify: Shuffle", "spotify_shuffle"), ("Spotify: Like Track", "spotify_like"),
         ("Chrome: Play/Pause", "chrome_play_pause"), ("Chrome: Next", "chrome_next"), ("Chrome: Prev", "chrome_prev"),
         ("Pocket Casts: Open", "pocketcasts_open"),
         ("Pocket Casts: Play/Pause", "pocketcasts_play_pause"),
@@ -87,7 +87,7 @@ public partial class ButtonsView : UserControl
         ("Screenshot",    "screenshot"),
     };
 
-    private static readonly string[] PathActions = { "mute_program", "launch_exe", "close_program", "sc_go_to_page", "open_url", "signalrgb_effect", "signalrgb_effect_cycle", "signalrgb_restore" };
+    private static readonly string[] PathActions = { "spotify_playlist", "mute_program", "launch_exe", "close_program", "sc_go_to_page", "open_url", "signalrgb_effect", "signalrgb_effect_cycle", "signalrgb_restore" };
     private static readonly string[] DiscordActionValues =
     {
         "discord_toggle_mute", "discord_toggle_deafen",
@@ -133,7 +133,7 @@ public partial class ButtonsView : UserControl
         { "toggle_action", "⇄" }, { "open_url", "🌐" },
         { "type_text", "✎" }, { "screenshot", "📷" },
         { "spotify_play_pause", "▶" }, { "spotify_next", "⏭" }, { "spotify_prev", "⏮" },
-        { "spotify_shuffle", "⇌" }, { "spotify_like", "♥" },
+        { "spotify_playlist", "\u2630" }, { "spotify_shuffle", "⇌" }, { "spotify_like", "♥" },
         { "chrome_play_pause", "▶" }, { "chrome_next", "⏭" }, { "chrome_prev", "⏮" },
         { "pocketcasts_open", "P" }, { "pocketcasts_play_pause", "▶" },
         { "pocketcasts_skip_back", "↶" }, { "pocketcasts_skip_forward", "↷" },
@@ -149,6 +149,12 @@ public partial class ButtonsView : UserControl
 
     internal static readonly Dictionary<string, Color> ActionColors = new()
     {
+        { "spotify_playlist",   Color.FromRgb(0x1D, 0xB9, 0x54) },
+        { "spotify_play_pause", Color.FromRgb(0x1D, 0xB9, 0x54) },
+        { "spotify_next",       Color.FromRgb(0x1D, 0xB9, 0x54) },
+        { "spotify_prev",       Color.FromRgb(0x1D, 0xB9, 0x54) },
+        { "spotify_shuffle",    Color.FromRgb(0x1D, 0xB9, 0x54) },
+        { "spotify_like",       Color.FromRgb(0x1D, 0xB9, 0x54) },
         { "none",               Color.FromRgb(0x44, 0x44, 0x44) },
         { "media_play_pause",   Color.FromRgb(0x66, 0xBB, 0x6A) },
         { "media_next",         Color.FromRgb(0x66, 0xBB, 0x6A) },
@@ -1052,7 +1058,7 @@ public partial class ButtonsView : UserControl
         pickBtn.Tag = action; // read by the Stream Controller pick button to pick the right list
 
         // App-targeting actions show the app picker trigger; everything else shows the textbox input.
-        bool showChip = action is "launch_exe" or "close_program" or "mute_program" && chip != null;
+        bool showChip = action is "launch_exe" or "close_program" or "mute_program" or "spotify_playlist" && chip != null;
         UIElement? inputElement = box?.Parent as System.Windows.Controls.Border ?? (UIElement?)box;
         if (chip != null)
             chip.Visibility = showChip ? Visibility.Visible : Visibility.Collapsed;
@@ -1060,7 +1066,7 @@ public partial class ButtonsView : UserControl
             inputElement.Visibility = showChip ? Visibility.Collapsed : Visibility.Visible;
         if (showChip && chip is AppPathPicker appPicker)
         {
-            appPicker.Mode = action == "launch_exe" ? AppPathPicker.PickerMode.LaunchPath : AppPathPicker.PickerMode.ProcessName;
+            appPicker.Mode = action == "spotify_playlist" ? AppPathPicker.PickerMode.Playlist : action == "launch_exe" ? AppPathPicker.PickerMode.LaunchPath : AppPathPicker.PickerMode.ProcessName;
             var mixer = _mixer;
             appPicker.ExtraRunningProvider = action == "mute_program" && mixer != null
                 ? () => mixer.GetRunningAudioApps()
@@ -1092,6 +1098,12 @@ public partial class ButtonsView : UserControl
                 SetPlaceholderText("C:\\Path\\To\\App.exe");
                 if (box != null) box.ToolTip = "Full path to the executable to launch, or use the app picker";
                 browseBtn.Visibility = Visibility.Visible;
+                pickBtn.Visibility = Visibility.Collapsed;
+                break;
+            case "spotify_playlist":
+                label.Text = "Playlist";
+                SetPlaceholderText("Spotify link");
+                browseBtn.Visibility = Visibility.Collapsed;
                 pickBtn.Visibility = Visibility.Collapsed;
                 break;
             case "ha_service":
@@ -1377,6 +1389,7 @@ public partial class ButtonsView : UserControl
         { "vm_mute_strip",      "Toggle mute on a VoiceMeeter strip (Potato indices: 0-7)" },
         { "vm_mute_bus",        "Toggle mute on a VoiceMeeter bus (Potato indices: 0-7)" },
         { "spotify_play_pause", "Play / pause Spotify playback (requires Spotify connected in Settings)" },
+        { "spotify_playlist",   "Play one of your Spotify playlists" },
         { "spotify_next",       "Skip to the next Spotify track" },
         { "spotify_prev",       "Go to the previous Spotify track" },
         { "spotify_shuffle",    "Toggle Spotify shuffle mode" },
@@ -1614,7 +1627,7 @@ public partial class ButtonsView : UserControl
             new[] { "govee_toggle", "govee_color", "govee_white_toggle" });
         picker.AddActionGroup("group_spotify", "Spotify", "♪",
             Color.FromRgb(0x1D, 0xB9, 0x54),
-            new[] { "spotify_play_pause", "spotify_next", "spotify_prev", "spotify_shuffle", "spotify_like" });
+            new[] { "spotify_playlist", "spotify_play_pause", "spotify_next", "spotify_prev", "spotify_shuffle", "spotify_like" });
         picker.AddActionGroup("group_chrome", "Chrome Media", "▶",
             Color.FromRgb(0x42, 0x85, 0xF4),
             new[] { "chrome_play_pause", "chrome_next", "chrome_prev" });

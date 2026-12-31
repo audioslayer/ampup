@@ -912,6 +912,7 @@ public partial class ButtonsView
             "toggle_action" => b.ToggleActionA is null or "" or "none" && b.ToggleActionB is null or "" or "none",
             "signalrgb_effect_cycle" or "signalrgb_restore" or "mute_app_group" or "add_active_app_to_group"
                 or "room_vu_fill" or "room_music_reactive" or "room_light" or "room_screen_sound" => false, // work without a choice
+            "spotify_playlist" => !AmpUp.Core.Services.SpotifyLink.TryParse(path, out _, out _),
             _ => No(path),
         };
         return missing && V2SetupLabels(action) is { } text ? (text.Missing, text.Choose) : null;
@@ -922,6 +923,7 @@ public partial class ButtonsView
     {
         "macro" or "macro_hold" => ("No keys recorded yet", "Record keys", "Change keys"),
         "launch_exe" or "close_program" or "mute_program" => ("No app chosen yet", "Choose app", "Change app"),
+        "spotify_playlist" => ("No playlist chosen yet", "Choose playlist", "Change playlist"),
         "open_url" => ("No address yet", "Add address", "Change address"),
         "type_text" => ("No text yet", "Write text", "Change text"),
         "select_output" or "select_input" or "mute_device" or "mute_input_device" => ("No device chosen yet", "Choose device", "Change device"),
@@ -967,7 +969,7 @@ public partial class ButtonsView
         return string.IsNullOrWhiteSpace(keys) ? V2ActionText(button, gesture) : "Keys: " + V2KeysText(keys);
     }
 
-    /// <summary>Keystrokes go straight to the recorder and groups to the list; everything else is set in the panel.</summary>
+    /// <summary>Keystrokes go straight to the recorder, playlists to their covers and groups to the list; everything else is set in the panel.</summary>
     private void StartV2Setup()
     {
         CloseV2Catalog();
@@ -975,6 +977,11 @@ public partial class ButtonsView
         if (button != null && GetGestureAction(button) == "group_toggle" && _v2BarSearch != null)
         {
             _v2BarSearch.Text = "device group"; // opens the list on the groups
+            return;
+        }
+        if (button != null && GetGestureAction(button) == "spotify_playlist" && _scAppChip is AppPathPicker playlists)
+        {
+            playlists.PickPlaylist();
             return;
         }
         if (button == null || _v2CommandBar == null || GetGestureAction(button) is not ("macro" or "macro_hold"))
@@ -1040,6 +1047,11 @@ public partial class ButtonsView
         {
             string? group = gesture switch { V2Gesture.Double => button.DoublePressPath, V2Gesture.Hold => button.HoldPath, _ => button.Path };
             if (!string.IsNullOrWhiteSpace(group)) return $"{group} on / off";
+        }
+        if (action == "spotify_playlist")
+        {
+            string playlist = AmpUp.Core.Services.SpotifyLink.NameOf(gesture switch { V2Gesture.Double => button.DoublePressPath, V2Gesture.Hold => button.HoldPath, _ => button.Path });
+            if (playlist.Length > 0) return $"Play {playlist}";
         }
         string text = gesture == V2Gesture.Tap ? GetStreamActionDisplay(button) : GetStreamActionDisplay(action);
         return text.StartsWith("SC: ", StringComparison.Ordinal) ? text[4..] : text;
@@ -1239,9 +1251,9 @@ public partial class ButtonsView
 
         string? group = value.StartsWith(V2GroupPrefix, StringComparison.Ordinal) ? value[V2GroupPrefix.Length..] : null;
         string action = space != null ? "open_folder" : group != null ? "group_toggle" : value;
-        // An effect's name means nothing to VU Fill and the other way round
+        // An effect's name means nothing to VU Fill, nor a playlist to an app
         if (before != null && GetGestureAction(before) is var was && was != action
-            && (Services.RoomKeyChoices.Has(was) || Services.RoomKeyChoices.Has(action)))
+            && (Services.RoomKeyChoices.Has(was) || Services.RoomKeyChoices.Has(action) || was == "spotify_playlist" || action == "spotify_playlist"))
         {
             SetGesturePath(before, "");
             if (_scPathBox != null) SetTextBoxValue(_scPathBox, "");
@@ -1267,6 +1279,34 @@ public partial class ButtonsView
         int prefix = title.IndexOf(": ", StringComparison.Ordinal);
         if (prefix > 0) title = char.ToUpperInvariant(title[prefix + 2]) + title[(prefix + 3)..];
         return (kind.Value.ToString(), $"#{color.R:X2}{color.G:X2}{color.B:X2}", title);
+    }
+
+    /// <summary>Whether a chosen playlist puts its cover on the key by default: unless a playlist key got another picture by hand. Null when there is no screen to put it on.</summary>
+    private bool? PlaylistCoverForKey()
+    {
+        if (_v2Gesture != V2Gesture.Tap || GetSelectedDisplayKeyConfig() is not { } key || V2SelectedButton() is not { } button) return null;
+        bool hadPlaylist = AmpUp.Core.Services.SpotifyLink.TryParse(button.Path, out _, out _);
+        return !hadPlaylist || Services.SpotifyCovers.IsCover(key.ImagePath);
+    }
+
+    private void UsePlaylistCover(PlaylistPick pick)
+    {
+        if (GetSelectedDisplayKeyConfig() is not { } key || V2SelectedButton() is not { } button) return;
+        SetGesturePath(button, AmpUp.Core.Services.SpotifyLink.Store(pick.Playlist.Name, pick.Playlist.Uri)); // reloading below reads it back
+        if (key.DisplayType is not (DisplayKeyType.Normal or DisplayKeyType.DynamicState)) key.DisplayType = DisplayKeyType.Normal;
+        key.ImagePath = pick.CoverPath;
+        key.PresetIconKind = pick.CoverPath.Length > 0 ? "" : V2AutoLook(button.Action, "").Icon;
+        key.ImageColor = "";
+        key.Title = pick.Playlist.Name;
+        key.Subtitle = "";
+        key.TextSize = pick.Playlist.Name.Length > 11 ? 10 : 12;
+        // The real cover speaks for itself; a drawn one looks the same for every playlist
+        key.TextPosition = pick.CoverPath.EndsWith(".jpg", StringComparison.OrdinalIgnoreCase) || pick.Playlist.Uri == AmpUp.Core.Services.SpotifyLink.LikedSongs
+            ? DisplayTextPosition.Hidden : DisplayTextPosition.Bottom;
+        key.TextColor = "#FFFFFF";
+        key.AccentColor = "#1DB954";
+        LoadStreamControllerSelection();
+        QueueSave();
     }
 
     /// <summary>Give an empty key (or one still wearing the previous automatic look) the new action's icon and name.</summary>

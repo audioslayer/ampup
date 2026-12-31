@@ -451,6 +451,7 @@ public partial class ButtonsView
         "vm_mute_strip"  => "VoiceMeeter strip",
         "vm_mute_bus"    => "VoiceMeeter bus",
         "launch_exe"     => "Path",
+        "spotify_playlist" => "Playlist",
         "close_program"  => "Process name",
         "mute_program"   => "Process name",
         _                => fallback,

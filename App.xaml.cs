@@ -432,6 +432,7 @@ public partial class App : Application
         _buttons.OnSpotifyNext         += () => { _ = _spotify?.NextAsync(); };
         _buttons.OnSpotifyPrev         += () => { _ = _spotify?.PreviousAsync(); };
         _buttons.OnSpotifyShuffleToggle+= () => { _ = _spotify?.ToggleShuffleAsync(); };
+        _buttons.OnSpotifyPlaylist     += path => { _ = PlaySpotifyPlaylistAsync(path); };
         _buttons.OnSpotifyLikeToggle   += () => { _ = _spotify?.ToggleLikeAsync(); };
         _buttons.OnRoomEffectSet += HandleRoomEffectSet;
         _buttons.OnRoomEffectStep += StepRoomEffect;
@@ -4843,6 +4844,45 @@ public partial class App : Application
     /// shuffle, repeat, or like state changes. Triggers an N3 display
     /// refresh so any Spotify-now-playing dynamic keys repaint.
     /// </summary>
+    private async Task PlaySpotifyPlaylistAsync(string stored)
+    {
+        string name = AmpUp.Core.Services.SpotifyLink.NameOf(stored);
+        var result = SpotifyPlayResult.NotConnected;
+        if (AmpUp.Core.Services.SpotifyLink.TryParse(stored, out _, out var uri) && _spotify is { } spotify)
+            result = await Task.Run(() => spotify.PlayContextAsync(uri, StartSpotify));
+        else if (name.Length == 0) return; // nothing chosen yet
+        var (kind, text, icon) = result switch
+        {
+            SpotifyPlayResult.Playing => ("Now playing", name, "MusicNote"),
+            SpotifyPlayResult.Paused => ("Paused", name, "Pause"),
+            SpotifyPlayResult.NotConnected => ("Spotify", _spotify?.IsRestoring == true ? "Still connecting" : "Not connected. See Settings", "LinkOff"),
+            SpotifyPlayResult.NoDevice => ("Spotify", "Open Spotify on this PC first", "Alert"),
+            SpotifyPlayResult.NeedsPremium => ("Spotify", "Playing from a key needs Premium", "Alert"),
+            SpotifyPlayResult.Failed => (name, "Spotify couldn't play this", "Alert"),
+            _ => ("", "", ""),
+        };
+        if (text.Length == 0) return;
+        _ = Dispatcher.BeginInvoke(() =>
+        {
+            if (EnsureOsd())
+                _osdOverlay!.ShowNotice(kind, text, icon, icon is "Alert" or "LinkOff" ? "#FFB74D" : "#1DB954", _config.Osd.DeviceDuration);
+        });
+    }
+
+    private static bool StartSpotify()
+    {
+        try
+        {
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("spotify:") { UseShellExecute = true });
+            return true;
+        }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
+        {
+            Logger.Log($"Couldn't start Spotify: {ex.Message}");
+            return false;
+        }
+    }
+
     private void HandleSpotifyStateChanged()
     {
         Dispatcher.BeginInvoke(() =>
