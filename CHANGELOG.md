@@ -10,6 +10,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Added
 - **Play a playlist** (Spotify): set an N3 key, side button, knob press or Turn Up button to one of your Spotify playlists. Choose it by its cover, and the N3 key shows that cover. Press to play, press again to pause. Liked Songs works too, and so does a pasted link to any playlist, album or artist. If nothing is playing yet, it starts on this PC and opens Spotify when needed. Set the key to Dynamic and it lights up while its playlist is on. Spotify needs a Premium account for this.
+- **DreamView G1S Pro can follow your screen without its camera** (Room > Screen Sync, on its card: Follows > Screen). Amp Up sends it the colors of the screen around the monitor and on both bars, in Smooth or Vivid. The camera stays the default, because it reacts faster.
+
+### Changed
+- **Room effects, Music Reactive and VU Fill look much finer on the DreamView G1S Pro:** each of its 48 dots gets its own place in the picture, with up to 12 colors at once instead of 6 or 9 blocks, and they all change together.
+- **Vivid (Screen Sync) picks the strongest color instead of mixing:** a red sign in front of a blue sky now gives red or blue, no longer purple, and two equally strong colors don't flicker.
+- Thanks to the makers of H6098 Bridge and govee-tv-backlight-sync, whose open source work showed how (see THIRD-PARTY-NOTICES.md).
 
 ### Fixed
 - **Amp Up could freeze after the PC woke from sleep** if Corsair iCUE is installed. The window stopped at the next setting you changed, whatever it was, because iCUE never answered. Amp Up no longer waits for it.

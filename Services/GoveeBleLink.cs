@@ -18,6 +18,11 @@ internal sealed class GoveeBleLink : IDisposable
     private const int SendIntervalMs = 40;
     private const int KeepAliveMs = 2000;
     private const int ReconnectDelayMs = 5000;
+    // Pictures go one at a time: an H604C takes about 170 ms for one, and went quiet for seconds at 12 a second.
+    private const int PictureGapMs = 130;
+    private const int PictureAnswerMs = 800;
+    private const int PictureRetryMs = 1000;
+    private const int PictureTries = 3;
 
     private readonly ulong _address;
     private readonly string _name;
@@ -31,6 +36,22 @@ internal sealed class GoveeBleLink : IDisposable
     private GattCharacteristic? _notify;
     private volatile bool _connected;
     private string? _lastLoggedProblem;
+    private IReadOnlyList<byte[]>? _picture; // the next one; a newer one replaces it
+    private volatile Answer? _answer;
+    private volatile bool _takesPictures = true;
+    private int _picturesFailed;
+
+    /// <summary>The answer being waited for: a packet that starts with these two bytes, and its third.</summary>
+    private sealed record Answer(byte First, byte Second)
+    {
+        public TaskCompletionSource<int> Code { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    }
+
+    /// <summary>False once the light has refused several pictures in a row. Tried again after the next connect.</summary>
+    public bool TakesPictures => _takesPictures;
+
+    /// <summary>A picture got no answer, so the light may still show the one before. Raised on the link's worker.</summary>
+    public event Action? PictureLost;
 
     public bool IsConnected => _connected;
     public string Name => _name;
@@ -60,6 +81,53 @@ internal sealed class GoveeBleLink : IDisposable
         }
     }
 
+    /// <summary>Shows a whole picture as soon as the light has taken the one before.</summary>
+    public void SendPicture(IReadOnlyList<byte[]> packets)
+    {
+        lock (_gate) _picture = packets;
+    }
+
+    public void DropPicture()
+    {
+        lock (_gate) _picture = null;
+    }
+
+    private async Task<int> AskAsync(byte[] packet, byte first, byte second, int timeoutMs, CancellationToken ct)
+    {
+        var answer = new Answer(first, second);
+        _answer = answer;
+        try
+        {
+            if (!await WriteAsync(packet)) throw new InvalidOperationException("write failed");
+            return await answer.Code.Task.WaitAsync(TimeSpan.FromMilliseconds(timeoutMs), ct);
+        }
+        catch (TimeoutException) { return -1; }
+        finally { _answer = null; }
+    }
+
+    private async Task ShowAsync(IReadOnlyList<byte[]> packets, CancellationToken ct)
+    {
+        long start = Environment.TickCount64;
+        for (int i = 0; i < packets.Count - 1; i++)
+            if (!await WriteAsync(packets[i])) throw new InvalidOperationException("write failed");
+        int code = await AskAsync(packets[^1], 0xA3, 0x03, PictureAnswerMs, ct);
+        if (code == 0)
+        {
+            _picturesFailed = 0;
+            await AskAsync(GoveeBleProtocol.ShowPicture(), 0x33, 0x05, PictureAnswerMs, ct);
+            int left = PictureGapMs - (int)(Environment.TickCount64 - start);
+            if (left > 0) await Task.Delay(left, ct);
+            return;
+        }
+        if (++_picturesFailed >= PictureTries)
+        {
+            _takesPictures = false;
+            Logger.Log($"Govee BLE: {_name} doesn't take pictures ({(code < 0 ? "no answer" : $"answer {code}")}); using zones");
+        }
+        PictureLost?.Invoke();
+        await Task.Delay(PictureRetryMs, ct);
+    }
+
     /// <summary>Drops queued color updates (e.g. when switching to camera mode).</summary>
     public void DropPending(Func<string, bool> match)
     {
@@ -87,10 +155,12 @@ internal sealed class GoveeBleLink : IDisposable
                         await Task.Delay(ReconnectDelayMs, ct);
                         continue;
                     }
+                    (_picturesFailed, _takesPictures) = (0, true);
                     Connected?.Invoke();
                 }
 
                 byte[]? next = null;
+                IReadOnlyList<byte[]>? picture = null;
                 lock (_gate)
                 {
                     if (_order.First is { } first)
@@ -98,6 +168,13 @@ internal sealed class GoveeBleLink : IDisposable
                         _order.RemoveFirst();
                         _pending.Remove(first.Value, out next);
                     }
+                    else (picture, _picture) = (_picture, null);
+                }
+                if (picture != null)
+                {
+                    await ShowAsync(picture, ct);
+                    lastWrite = Environment.TickCount64;
+                    continue;
                 }
                 if (next == null && Environment.TickCount64 - lastWrite >= KeepAliveMs)
                     next = GoveeBleProtocol.KeepAlive();
@@ -180,6 +257,8 @@ internal sealed class GoveeBleLink : IDisposable
     {
         var bytes = new byte[args.CharacteristicValue.Length];
         DataReader.FromBuffer(args.CharacteristicValue).ReadBytes(bytes);
+        if (_answer is { } waiting && bytes.Length > 2 && bytes[0] == waiting.First && bytes[1] == waiting.Second)
+            waiting.Code.TrySetResult(bytes[2]);
         Notification?.Invoke(bytes);
     }
 

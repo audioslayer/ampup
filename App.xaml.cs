@@ -357,6 +357,8 @@ public partial class App : Application
         }
         _dreamSync.Beats = () => _audioAnalyzer?.Beats.Read() ?? default;
         _dreamSync.SoundPath = () => _mainWindow?.GetRoomView()?.SoundPath() ?? default;
+        _dreamSync.PointsOf = dev => _goveeBle?.ScreenPoints(dev);
+        _dreamSync.OnPointColors += (dev, dots) => _goveeBle?.OnScreenColors(dev, dots);
         _dreamSync.WantsSoundChanged += () => Dispatcher.BeginInvoke(UpdateAudioAnalyzer);
         _dreamSync.OnZoneColors += zones =>
         {

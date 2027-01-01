@@ -21,7 +21,7 @@ namespace AmpUp.Core.Services;
 ///   - A persistent UdpClient per device avoids per-frame socket allocation
 ///   - Delta threshold suppresses sends when color hasn't changed enough
 /// </summary>
-public class DreamSyncController : IDisposable
+public sealed partial class DreamSyncController : IDisposable
 {
     private ScreenSyncConfig _config;
     private AmbienceConfig _ambience;
@@ -572,7 +572,7 @@ public class DreamSyncController : IDisposable
 
                                 // Map screen zones to device segments (side-aware for edge glow)
                                 (byte R, byte G, byte B)[] segColors;
-                                bool vivid = dev.ColorVariety == LightColorVariety.Vivid && grid != null;
+                                var vivid = dev.ColorVariety == LightColorVariety.Vivid && grid != null ? VividOf(mapping.DeviceIp) : null;
                                 var testSections = test?.Target == mapping.DeviceIp ? test.Sections : null;
 
                                 if (testSections != null)
@@ -619,7 +619,7 @@ public class DreamSyncController : IDisposable
                                     else
                                     {
                                         // Fallback if device not in spatial layout
-                                        segColors = MapZonesToSegments(vivid ? FlattenVivid(grid, gridCols, gridRows) : zones, segCount, mapping.Side, vivid);
+                                        segColors = MapZonesToSegments(vivid != null ? FlattenVivid(grid, gridCols, gridRows, vivid) : zones, segCount, mapping.Side, vivid != null);
                                     }
                                 }
                                 else if (AmbienceSync.IsPairedDevice(dev.Sku))
@@ -640,9 +640,9 @@ public class DreamSyncController : IDisposable
                                         // Paired horizontal (default): first half = right screen edge, second half = left
                                         // (H610A wiring: segments 0-5 = right panel, 6-11 = left panel)
                                         var effectiveZones = (mapping.CropMode == DeviceCropMode.FullScreen && fullScreenZones != null)
-                                            ? fullScreenZones : vivid ? FlattenVivid(grid!, gridCols, gridRows) : zones;
-                                        var leftColors = MapZonesToSegments(effectiveZones, half, ZoneSide.Right, vivid);
-                                        var rightColors = MapZonesToSegments(effectiveZones, segCount - half, ZoneSide.Left, vivid);
+                                            ? fullScreenZones : vivid != null ? FlattenVivid(grid!, gridCols, gridRows, vivid) : zones;
+                                        var leftColors = MapZonesToSegments(effectiveZones, half, ZoneSide.Right, vivid != null);
+                                        var rightColors = MapZonesToSegments(effectiveZones, segCount - half, ZoneSide.Left, vivid != null);
                                         segColors = new (byte R, byte G, byte B)[segCount];
                                         // Reverse first panel to match physical orientation
                                         for (int si = 0; si < half; si++)
@@ -666,8 +666,8 @@ public class DreamSyncController : IDisposable
                                 else
                                 {
                                     var effectiveZones = (mapping.CropMode == DeviceCropMode.FullScreen && fullScreenZones != null)
-                                        ? fullScreenZones : vivid ? FlattenVivid(grid!, gridCols, gridRows) : zones;
-                                    segColors = MapZonesToSegments(effectiveZones, segCount, mapping.Side, vivid);
+                                        ? fullScreenZones : vivid != null ? FlattenVivid(grid!, gridCols, gridRows, vivid) : zones;
+                                    segColors = MapZonesToSegments(effectiveZones, segCount, mapping.Side, vivid != null);
                                 }
 
                                 if (test?.Lights(mapping.DeviceIp) == false) Array.Clear(segColors);
@@ -727,6 +727,9 @@ public class DreamSyncController : IDisposable
                             }
                         }
                     }
+
+                    if (sendThisFrame && grid != null && (amb.GoveeEnabled || amb.GoveeCloudEnabled))
+                        SendPoints(grid, gridCols, gridRows, amb, cfg, test);
 
                     // After the Govee lights: Corsair, Turn Up and the live preview listen here, and
                     // the iCUE calls take a moment
@@ -801,7 +804,7 @@ public class DreamSyncController : IDisposable
     /// </summary>
     private static (byte R, byte G, byte B)[] MapZonesToSegmentsSpatial(
         (byte R, byte G, byte B)[,] grid, int cols, int rows,
-        ScreenSpatialMapper.ScreenRegion region, int segmentCount, bool vivid = false)
+        ScreenSpatialMapper.ScreenRegion region, int segmentCount, VividColor? vivid = null)
     {
 
         // Convert normalized region bounds to grid indices (clamped)
@@ -822,14 +825,14 @@ public class DreamSyncController : IDisposable
             // Side lights follow the outermost screen column only — inner columns would mix in
             // content from further toward the middle of the screen.
             // Vivid does look further in, but the edge counts most.
-            int depth = vivid ? Math.Max(1, (int)(cols * VividReach + 0.5f)) : 1;
+            int depth = vivid != null ? Math.Max(1, (int)(cols * VividReach + 0.5f)) : 1;
             if (region.PrimaryEdge == ZoneSide.Left) { colStart = 0; colEnd = depth; }
             else { colStart = cols - depth; colEnd = cols; }
 
             return SmoothProfileToSegments(grid, rowStart, rowEnd, colStart, colEnd, true, segmentCount, vivid, region.PrimaryEdge);
         }
-        if (vivid && region.PrimaryEdge == ZoneSide.Top) rowEnd = Math.Max(rowEnd, rowStart + (int)(rows * VividReach + 0.5f));
-        if (vivid && region.PrimaryEdge == ZoneSide.Bottom) rowStart = Math.Min(rowStart, rowEnd - (int)(rows * VividReach + 0.5f));
+        if (vivid != null && region.PrimaryEdge == ZoneSide.Top) rowEnd = Math.Max(rowEnd, rowStart + (int)(rows * VividReach + 0.5f));
+        if (vivid != null && region.PrimaryEdge == ZoneSide.Bottom) rowStart = Math.Min(rowStart, rowEnd - (int)(rows * VividReach + 0.5f));
         rowStart = Math.Max(rowStart, 0);
         rowEnd = Math.Min(rowEnd, rows);
 
@@ -842,12 +845,10 @@ public class DreamSyncController : IDisposable
     private const float VividReach = 0.35f;    // how much of the screen it looks into, from the edge
     private const float VividContrast = 1.4f;  // how much sections differ from the light's average
 
-    /// <summary>Colorful and bright spots count more than grey and dark ones, so a sign or an explosion isn't averaged away.</summary>
-    private static float VividWeight(float r, float g, float b)
-    {
-        float chroma = MathF.Max(r, MathF.Max(g, b)) - MathF.Min(r, MathF.Min(g, b));
-        return 0.15f + 6f * chroma * chroma;
-    }
+    private readonly Dictionary<string, VividColor> _vivid = new(); // capture thread only
+
+    /// <summary>What Vivid remembers about a light.</summary>
+    private VividColor VividOf(string light) => _vivid.TryGetValue(light, out var v) ? v : _vivid[light] = new VividColor();
 
     /// <summary>Moves each section away from the average of all of them, in linear light. One color stays one color.</summary>
     private static void AddContrast(float[] seg)
@@ -862,20 +863,17 @@ public class DreamSyncController : IDisposable
         }
     }
 
-    /// <summary>One color per screen column, like <see cref="FlattenGridToHorizontal"/>, with colorful spots counting more.</summary>
-    private static (byte R, byte G, byte B)[] FlattenVivid((byte R, byte G, byte B)[,] grid, int cols, int rows)
+    /// <summary>One color per screen column, like <see cref="FlattenGridToHorizontal"/>, where the strongest color wins.</summary>
+    private static (byte R, byte G, byte B)[] FlattenVivid((byte R, byte G, byte B)[,] grid, int cols, int rows, VividColor vivid)
     {
         var result = new (byte R, byte G, byte B)[cols];
         for (int col = 0; col < cols; col++)
         {
-            float r = 0, g = 0, b = 0, sum = 0;
+            vivid.Begin();
             for (int row = 0; row < rows; row++)
-            {
-                float lr = Lin(grid[row, col].R), lg = Lin(grid[row, col].G), lb = Lin(grid[row, col].B);
-                float w = VividWeight(lr, lg, lb);
-                r += lr * w; g += lg * w; b += lb * w; sum += w;
-            }
-            if (sum > 0) result[col] = (UnLin(r / sum), UnLin(g / sum), UnLin(b / sum));
+                vivid.Add(Lin(grid[row, col].R), Lin(grid[row, col].G), Lin(grid[row, col].B), 1f);
+            var (r, g, b) = vivid.Pick((-2, 0, col));
+            result[col] = (UnLin(r), UnLin(g), UnLin(b));
         }
         return result;
     }
@@ -888,7 +886,7 @@ public class DreamSyncController : IDisposable
     /// </summary>
     private static (byte R, byte G, byte B)[] SmoothProfileToSegments(
         (byte R, byte G, byte B)[,] grid, int rowStart, int rowEnd, int colStart, int colEnd,
-        bool vertical, int segmentCount, bool vivid = false, ZoneSide edge = ZoneSide.Full)
+        bool vertical, int segmentCount, VividColor? vivid = null, ZoneSide edge = ZoneSide.Full)
     {
         var result = new (byte R, byte G, byte B)[segmentCount];
         if (segmentCount <= 0) return result;
@@ -899,17 +897,24 @@ public class DreamSyncController : IDisposable
         for (int i = 0; i < len; i++)
         {
             float r = 0, g = 0, b = 0, count = 0;
+            vivid?.Begin();
             int a0 = vertical ? colStart : rowStart, a1 = vertical ? colEnd : rowEnd;
             for (int j = a0; j < a1; j++)
             {
                 var c = vertical ? grid[rowStart + i, j] : grid[j, colStart + i];
-                float lr = Lin(c.R), lg = Lin(c.G), lb = Lin(c.B), w = 1;
-                if (vivid)
+                float lr = Lin(c.R), lg = Lin(c.G), lb = Lin(c.B);
+                if (vivid != null)
                 {
                     float inward = edge is ZoneSide.Left or ZoneSide.Top ? j - a0 : edge is ZoneSide.Right or ZoneSide.Bottom ? a1 - 1 - j : 0;
-                    w = VividWeight(lr, lg, lb) * (1f - 0.7f * inward / (a1 - a0));
+                    vivid.Add(lr, lg, lb, 1f - 0.7f * inward / (a1 - a0));
+                    continue;
                 }
-                r += lr * w; g += lg * w; b += lb * w; count += w;
+                r += lr; g += lg; b += lb; count++;
+            }
+            if (vivid != null)
+            {
+                (prof[i * 3], prof[i * 3 + 1], prof[i * 3 + 2]) = vivid.Pick(((int)edge, vertical ? rowStart + i : rowStart, vertical ? colStart : colStart + i));
+                continue;
             }
             if (count > 0) { prof[i * 3] = r / count; prof[i * 3 + 1] = g / count; prof[i * 3 + 2] = b / count; }
         }
@@ -926,7 +931,7 @@ public class DreamSyncController : IDisposable
                 seg[sI * 3 + ch] = prof[i0 * 3 + ch] + (prof[i1 * 3 + ch] - prof[i0 * 3 + ch]) * t;
         }
 
-        if (vivid)
+        if (vivid != null)
         {
             AddContrast(seg);
             for (int sI = 0; sI < segmentCount; sI++)
@@ -956,7 +961,7 @@ public class DreamSyncController : IDisposable
 
     /// <summary>Explicit per-range wiring (GoveeDeviceConfig.SegmentMap). Unmapped segments stay off.</summary>
     private static (byte R, byte G, byte B)[] MapSegmentRanges(
-        (byte R, byte G, byte B)[,] grid, int cols, int rows, List<SegmentEdgeRange> map, int segCount, bool vivid = false)
+        (byte R, byte G, byte B)[,] grid, int cols, int rows, List<SegmentEdgeRange> map, int segCount, VividColor? vivid = null)
     {
         var result = new (byte R, byte G, byte B)[segCount];
         foreach (var r in map)
@@ -1303,16 +1308,16 @@ public class DreamSyncController : IDisposable
     /// column slice from top to bottom. Used for vertical light bars on screen edges.
     /// </summary>
     private static (byte R, byte G, byte B)[] MapGridToSegmentsVertical(
-        (byte R, byte G, byte B)[,] grid, int cols, int rows, int segmentCount, ZoneSide side, bool vivid = false)
+        (byte R, byte G, byte B)[,] grid, int cols, int rows, int segmentCount, ZoneSide side, VividColor? vivid = null)
     {
         var result = new (byte R, byte G, byte B)[segmentCount];
         if (rows == 0 || cols == 0) return result;
-        if (vivid)
+        if (vivid != null)
             return MapZonesToSegmentsSpatial(grid, cols, rows, new ScreenSpatialMapper.ScreenRegion
             {
                 XStart = 0, XEnd = 1, YStart = 0, YEnd = 1,
                 PrimaryEdge = side == ZoneSide.LeftVertical ? ZoneSide.Left : ZoneSide.Right,
-            }, segmentCount, true);
+            }, segmentCount, vivid);
 
         // Which columns to sample (leftmost 25% or rightmost 25%)
         int colStart, colEnd;

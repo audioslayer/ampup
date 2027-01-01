@@ -932,6 +932,8 @@ public class GoveeDeviceConfig : AmpUp.Core.Engine.ILightColorMatch
     /// <summary>The light's own camera-mode settings as read over Bluetooth ("00 00 32 06 01 32"),
     /// replayed when Screen Sync switches it to camera mode. Empty = not read yet.</summary>
     public string BleCameraMode { get; set; } = "";
+    /// <summary>Screen Sync sends this Bluetooth light the colors of the screen, instead of switching it to its own camera.</summary>
+    public bool BleScreenColors { get; set; }
     /// <summary>How many separate colors the light shows, found with "Test sections". 0 = the usual number for the model.</summary>
     public int Sections { get; set; }
     /// <summary>How Screen Sync spreads the screen over the light's sections.</summary>

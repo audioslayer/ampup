@@ -342,6 +342,8 @@ dotnet build AmpUp.sln -c Debug
 dotnet build AmpUp.sln -c Release
 ```
 
+Parts of Amp Up build on other open source work: see [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+
 ---
 
 <p align="center">

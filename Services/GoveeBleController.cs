@@ -1,3 +1,4 @@
+using AmpUp.Core.Engine;
 using AmpUp.Core.Models;
 
 namespace AmpUp.Services;
@@ -7,8 +8,10 @@ namespace AmpUp.Services;
 ///
 /// A light qualifies when it has no IP, its SKU has a <see cref="GoveeBleProtocol.Profile"/>, and
 /// its device id carries a Bluetooth address. For each one:
-///   • Screen Sync on  → the light is switched to its own camera mode (it syncs itself, per segment).
-///   • otherwise       → room effects / Music Reactive / VU Fill frames become zone colors.
+///   • Screen Sync on  → the light is switched to its own camera mode (it syncs itself, per segment), or gets
+///                       the colors of the screen if its card on Screen Sync says so.
+///   • otherwise       → room effects / Music Reactive / VU Fill frames become pictures, dot by dot, or zone
+///                       colors on a light that doesn't take pictures.
 ///   • power and the Room Lights knob go over Bluetooth too.
 /// </summary>
 internal sealed class GoveeBleController : IDisposable
@@ -22,11 +25,14 @@ internal sealed class GoveeBleController : IDisposable
         public bool InCamera;
         public (byte R, byte G, byte B)?[] LastSent = Array.Empty<(byte, byte, byte)?>();
         public long[] LastSentTick = Array.Empty<long>();
+        public (byte R, byte G, byte B)[]? LastPicture;
     }
 
     // A zone is resent when any channel moved this much, or after this long anyway.
     private const int ChangeThreshold = 6;
     private const int RefreshMs = 1500;
+    // A picture that stays is stored by the light, so the same one isn't sent twice.
+    private const int PictureThreshold = 3;
 
     private readonly Func<AppConfig?> _config;
     private readonly Action _stateChanged;
@@ -86,6 +92,7 @@ internal sealed class GoveeBleController : IDisposable
                     LastSentTick = new long[Math.Max(profile.Zones.Length, profile.Fine.Length)],
                 };
                 entry.Link.Connected += () => OnConnected(entry);
+                entry.Link.PictureLost += () => { lock (_gate) entry.LastPicture = null; };
                 entry.Link.Notification += bytes => OnNotification(entry, bytes);
                 _entries[dev.DeviceId] = entry;
             }
@@ -108,7 +115,11 @@ internal sealed class GoveeBleController : IDisposable
         // on, so drop queued zone colors first and keep OnRoomFrame from queueing more.
         lock (_gate)
         {
-            if (!on) e.Link.DropPending(k => k.StartsWith("zone", StringComparison.Ordinal) || k == "mode");
+            if (!on)
+            {
+                e.Link.DropPending(k => k.StartsWith("zone", StringComparison.Ordinal) || k == "mode");
+                e.Link.DropPicture();
+            }
             e.Link.Send("power", GoveeBleProtocol.Power(on), priority: true);
             if (on)
             {
@@ -129,8 +140,8 @@ internal sealed class GoveeBleController : IDisposable
     /// A room effect / Music Reactive / VU Fill frame (15 RGB LEDs, left to right). Ignored while a
     /// light is in camera mode (Screen Sync) or switched off. Only zones that changed are sent.
     /// </summary>
-    /// <param name="scene">Room scenes are drawn zone by zone instead of from the frame.</param>
-    /// <param name="detailed">Calm effects get the small zones; music needs the few big ones, which update faster.</param>
+    /// <param name="scene">Room scenes are drawn dot by dot (or zone by zone) instead of from the frame.</param>
+    /// <param name="detailed">Only for lights without pictures: calm effects get the small zones; music needs the few big ones, which update faster.</param>
     public void OnRoomFrame(byte[] frame45, AmbienceConfig ambience, AmpUp.Core.Engine.RoomScene? scene = null, bool detailed = false)
     {
         if (ambience.ScreenSync.Enabled) return;
@@ -140,6 +151,14 @@ internal sealed class GoveeBleController : IDisposable
             foreach (var e in _entries.Values)
             {
                 if (!e.Device.PoweredOn || !e.Device.SyncWithAmpUp || e.InCamera) continue;
+                if (TakesPictures(e))
+                {
+                    var points = e.Profile.Points;
+                    SendPicture(e, scene is { } drawn
+                        ? Array.ConvertAll(points, p => drawn.At(p.X, p.Y, drawn.Path?.At(e.Device.DeviceId, p.X)))
+                        : GoveeBleProtocol.Sample(Array.ConvertAll(points, p => p.X), frame45));
+                    continue;
+                }
                 var parts = detailed ? e.Profile.Fine : e.Profile.Zones;
                 if (e.Parts != parts)
                 {
@@ -166,6 +185,42 @@ internal sealed class GoveeBleController : IDisposable
         }
     }
 
+    private static bool TakesPictures(Entry e) => e.Profile.Points.Length > 0 && e.Link.TakesPictures;
+
+    /// <summary>Under the frame lock.</summary>
+    private static void SendPicture(Entry e, (byte R, byte G, byte B)[] dots)
+    {
+        if (!e.Link.IsConnected) return;
+        e.Parts = null; // zones would start over
+        if (e.LastPicture is { } last && last.Length == dots.Length)
+        {
+            bool changed = false;
+            for (int i = 0; i < dots.Length && !changed; i++)
+                changed = Math.Abs(last[i].R - dots[i].R) > PictureThreshold || Math.Abs(last[i].G - dots[i].G) > PictureThreshold || Math.Abs(last[i].B - dots[i].B) > PictureThreshold;
+            if (!changed) return;
+        }
+        e.LastPicture = dots;
+        e.Link.SendPicture(GoveeBleProtocol.Picture(dots));
+    }
+
+    /// <summary>True if this light can show the colors of the screen, so its card offers the choice.</summary>
+    public static bool CanFollowScreen(GoveeDeviceConfig dev) => Qualifies(dev) && GoveeBleProtocol.GetProfile(dev.Sku)!.Points.Length > 0;
+
+    /// <summary>The dots Screen Sync has to color, or null while the light uses its own camera.</summary>
+    public LightPoint[]? ScreenPoints(GoveeDeviceConfig dev)
+    {
+        if (!dev.BleScreenColors) return null;
+        lock (_gate) return _entries.TryGetValue(dev.DeviceId, out var e) && TakesPictures(e) ? e.Profile.Points : null;
+    }
+
+    /// <summary>The colors of the screen, one per dot.</summary>
+    public void OnScreenColors(GoveeDeviceConfig dev, (byte R, byte G, byte B)[] dots)
+    {
+        lock (_gate)
+            if (_entries.TryGetValue(dev.DeviceId, out var e) && e.Device.PoweredOn && e.Device.SyncWithAmpUp && !e.InCamera && TakesPictures(e))
+                SendPicture(e, dots);
+    }
+
     // Screen Sync (manual or Game Mode) decides camera mode; checked twice a second.
     // Runs on a timer thread, where an unhandled exception would end the process.
     private void Reconcile()
@@ -183,10 +238,11 @@ internal sealed class GoveeBleController : IDisposable
         {
             foreach (var e in _entries.Values)
             {
-                bool wantCamera = screenSync && e.Device.PoweredOn && e.Device.SyncWithAmpUp;
+                bool wantCamera = screenSync && e.Device.PoweredOn && e.Device.SyncWithAmpUp && !(e.Device.BleScreenColors && TakesPictures(e));
                 if (wantCamera && !e.InCamera && e.Link.IsConnected)
                 {
                     e.Link.DropPending(k => k.StartsWith("zone", StringComparison.Ordinal));
+                    e.Link.DropPicture();
                     e.Link.Send("mode", GoveeBleProtocol.CameraMode(GoveeBleProtocol.FromHex(e.Device.BleCameraMode)), priority: true);
                     e.InCamera = true;
                     Logger.Log($"Govee BLE: {e.Link.Name} -> camera mode (Screen Sync)");
@@ -196,7 +252,7 @@ internal sealed class GoveeBleController : IDisposable
                     // Leaving Screen Sync: room frames take over; resend every zone right away.
                     e.InCamera = false;
                     ForgetZones(e);
-                    Logger.Log($"Govee BLE: {e.Link.Name} -> room effects");
+                    Logger.Log($"Govee BLE: {e.Link.Name} -> {(screenSync ? "screen colors" : "room effects")}");
                 }
             }
         }
@@ -227,6 +283,7 @@ internal sealed class GoveeBleController : IDisposable
     {
         Array.Clear(e.LastSent);
         Array.Clear(e.LastSentTick);
+        e.LastPicture = null;
     }
 
     private Entry? Get(GoveeDeviceConfig dev)

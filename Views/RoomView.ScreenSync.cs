@@ -371,6 +371,8 @@ public partial class RoomView
             foreach (var dev in _config.Ambience.GoveeDevices)
                 if (!string.IsNullOrWhiteSpace(dev.Ip) && dev.PoweredOn && dev.SyncWithAmpUp && cfg.DeviceMappings.Any(m => m.DeviceIp == dev.Ip))
                     lights.Add(new(GoveeName(dev), dev.Ip, dev, RoomDevicePicture.ShapeFor(dev)));
+                else if (string.IsNullOrWhiteSpace(dev.Ip) && dev.BleScreenColors && dev.PoweredOn && dev.SyncWithAmpUp && App.GoveeBle?.Handles(dev) == true)
+                    lights.Add(new(GoveeName(dev), dev.DeviceId, dev, RoomDevicePicture.ShapeFor(dev)));
         if (_config.Corsair.Enabled && _corsairSync?.IsAvailable == true)
             lights.Add(new("Corsair iCUE", DreamSyncController.CorsairTarget, _config.Corsair, RoomDeviceShape.LinkHub));
         if (lights.Count == 0)
@@ -458,7 +460,7 @@ public partial class RoomView
     private void BuildScreenLights(StackPanel stack)
     {
         _screenLightPictures.Clear();
-        var lights = _config!.Ambience.GoveeDevices.Where(d => !string.IsNullOrWhiteSpace(d.Ip)).ToList();
+        var lights = _config!.Ambience.GoveeDevices.Where(d => !string.IsNullOrWhiteSpace(d.Ip) || App.GoveeBle?.Handles(d) == true && AmpUp.Services.GoveeBleController.CanFollowScreen(d)).ToList();
         var head = UiKit.SectionHeader("Lights", lights.Count == 0 ? "" : $"{lights.Count}");
         head.Margin = new Thickness(head.Margin.Left, 12, 0, head.Margin.Bottom);
         stack.Children.Add(head);
@@ -469,7 +471,7 @@ public partial class RoomView
             return;
         }
         var cards = new FlowColumns { MinColumnWidth = 320, MaxColumnWidth = 520 };
-        foreach (var dev in lights) cards.Children.Add(BuildScreenLightCard(dev));
+        foreach (var dev in lights) cards.Children.Add(string.IsNullOrWhiteSpace(dev.Ip) ? BuildBluetoothLightCard(dev) : BuildScreenLightCard(dev));
         ShowScreenLightColors();
         stack.Children.Add(cards);
     }
@@ -480,7 +482,7 @@ public partial class RoomView
     private void ShowScreenLightColors()
     {
         foreach (var (light, picture) in _screenLightPictures)
-            picture.ShowBright(light.PoweredOn && light.SyncWithAmpUp ? _dreamSync?.ColorsOf(light.Ip)?.Select(c => Color.FromRgb(c.R, c.G, c.B)).ToArray() : null);
+            picture.ShowBright(light.PoweredOn && light.SyncWithAmpUp ? _dreamSync?.ColorsOf(string.IsNullOrWhiteSpace(light.Ip) ? light.DeviceId : light.Ip)?.Select(c => Color.FromRgb(c.R, c.G, c.B)).ToArray() : null);
     }
 
     /// <summary>The part of the screen a light gets from its place in the room layout. Null = it isn't in there.</summary>
@@ -501,6 +503,64 @@ public partial class RoomView
             ZoneSide.Bottom => "Bottom edge",
             _ => "Whole screen",
         };
+    }
+
+    /// <summary>A light with its own camera that Amp Up reaches over Bluetooth: who watches the screen, and how.</summary>
+    private Border BuildBluetoothLightCard(GoveeDeviceConfig dev)
+    {
+        var details = new TextBlock { FontSize = 11.5, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 3, 0, 0) };
+        details.SetResourceReference(TextBlock.ForegroundProperty, "TextDimBrush");
+        FrameworkElement? colors = null;
+        void Refresh()
+        {
+            details.Text = !dev.PoweredOn ? "Off" : !dev.SyncWithAmpUp ? "Not synced with Amp Up"
+                : dev.BleScreenColors ? "Around the screen  ·  Bluetooth" : "Its own camera  ·  Bluetooth";
+            if (colors != null) colors.Visibility = dev.BleScreenColors ? Visibility.Visible : Visibility.Collapsed;
+        }
+        SegmentedControl Pick(string first, string second, bool isSecond, Action<bool> set)
+        {
+            var picker = new SegmentedControl { AccentColor = ThemeManager.Accent, SizeToText = true };
+            picker.AddSegment(first);
+            picker.AddSegment(second);
+            picker.SelectedIndex = isSecond ? 1 : 0;
+            picker.SelectionChanged += (_, _) =>
+            {
+                if (_loading || _config == null) return;
+                set(picker.SelectedIndex == 1);
+                ApplyScreenSync();
+                Refresh();
+            };
+            return picker;
+        }
+
+        var picture = new RoomDevicePicture(RoomDevicePicture.ShapeFor(dev)) { Width = 92, Height = 69, VerticalAlignment = VerticalAlignment.Center };
+        _screenLightPictures.Add((dev, picture));
+        var title = new TextBlock { Text = GoveeName(dev), ToolTip = GoveeName(dev), FontSize = 13.5, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis };
+        title.SetResourceReference(TextBlock.ForegroundProperty, "TextPrimaryBrush");
+        var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 8, 0) };
+        text.Children.Add(title);
+        text.Children.Add(details);
+        var head = new DockPanel();
+        DockPanel.SetDock(picture, Dock.Left);
+        head.Children.Add(picture);
+        head.Children.Add(text);
+        var stack = new StackPanel();
+        stack.Children.Add(head);
+        stack.Children.Add(SettingLine("Follows", "Camera: the light watches the screen with its own camera. Fastest.\n"
+            + "Screen: Amp Up sends it the colors of the screen, dot by dot. Cleaner colors, a few updates per second.",
+            Pick("Camera", "Screen", dev.BleScreenColors, screen => dev.BleScreenColors = screen)));
+        colors = SettingLine("Colors", "Smooth: follows the edge of the screen, with soft changes along the light.\n"
+            + "Vivid: looks further into the screen, and the strongest color wins. More colors at once, but busier.",
+            Pick("Smooth", "Vivid", dev.ColorVariety == LightColorVariety.Vivid, vivid => dev.ColorVariety = vivid ? LightColorVariety.Vivid : LightColorVariety.Smooth));
+        Refresh();
+        var layout = new DockPanel { LastChildFill = false };
+        DockPanel.SetDock(stack, Dock.Top);
+        layout.Children.Add(stack);
+        DockPanel.SetDock(colors, Dock.Bottom);
+        layout.Children.Add(colors);
+        var card = MakeCard(layout, 12);
+        card.CornerRadius = new CornerRadius(14);
+        return card;
     }
 
     private Border BuildScreenLightCard(GoveeDeviceConfig dev)
@@ -579,7 +639,7 @@ public partial class RoomView
         FrameworkElement? colors = null;
         if (hasSections)
             colors = SettingLine("Colors", "Smooth: follows the edge of the screen, with soft changes along the light.\n"
-                + "Vivid: looks further into the screen, and bright, colorful things get their own spot. More colors at once, but busier.",
+                + "Vivid: looks further into the screen, and the strongest color in each part wins. More colors at once, but busier.",
                 Pick("Smooth", "Vivid", dev.ColorVariety == LightColorVariety.Vivid, vivid => dev.ColorVariety = vivid ? LightColorVariety.Vivid : LightColorVariety.Smooth));
         Refresh();
 

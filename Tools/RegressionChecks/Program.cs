@@ -1289,6 +1289,64 @@ using (var obsRgb = new RgbController())
     var zc = AmpUp.Services.GoveeBleProtocol.SampleZones(prof.Zones, frame);
     Check(zc[0].R < 20 && zc[0].B > 230 && zc[^1].R > 230 && zc[^1].B < 20 && zc[2].R < zc[3].R,
         "Room-effect frames map left-to-right onto the bars and strip");
+    // Pictures: 48 dots in at most 12 colors, in packets the light takes
+    (byte R, byte G, byte B)[] Decode(List<byte[]> packets)
+    {
+        var body = packets[0][5..19].Concat(packets.Skip(1).SelectMany(p => p[2..19])).ToArray();
+        var dots = Enumerable.Repeat((body[3], body[4], body[5]), 48).ToArray();
+        for (int g = 0, at = 7; g < body[6]; g++)
+        {
+            int n = body[at];
+            for (int d = 0; d < n; d++) dots[body[at + 4 + d]] = (body[at + 1], body[at + 2], body[at + 3]);
+            at += 4 + n;
+        }
+        return dots;
+    }
+    bool Framed(List<byte[]> packets) => packets.Count >= 2 && packets.All(p => p.Length == 20 && p[0] == 0xA3 && p.Take(19).Aggregate(0, (x, b) => x ^ b) == p[19])
+        && packets[0][1] == 0 && packets[0][3] == packets.Count && packets[^1][1] == 0xFF && packets.Skip(1).SkipLast(1).Select((p, i) => p[1] == i + 1).All(ok => ok);
+    var plain = Enumerable.Repeat(((byte)0, (byte)200, (byte)10), 48).ToArray();
+    var onePicture = AmpUp.Services.GoveeBleProtocol.Picture(plain);
+    Check(Framed(onePicture) && Decode(onePicture).SequenceEqual(plain), "G1S Pro picture: one color fills all 48 dots");
+    var twelve = Enumerable.Range(0, 48).Select(i => ((byte)(i / 4 * 20), (byte)(255 - i / 4 * 20), (byte)(i / 4 % 2 * 200))).ToArray();
+    var twelvePicture = AmpUp.Services.GoveeBleProtocol.Picture(twelve);
+    Check(Framed(twelvePicture) && Decode(twelvePicture).SequenceEqual(twelve), "G1S Pro picture: twelve colors arrive exactly, each on its dots");
+    var rainbow = Enumerable.Range(0, 48).Select(i => ((byte)(127 + 127 * Math.Sin(i * .13)), (byte)(127 + 127 * Math.Sin(i * .13 + 2)), (byte)(127 + 127 * Math.Sin(i * .13 + 4)))).ToArray();
+    var rainbowPicture = AmpUp.Services.GoveeBleProtocol.Picture(rainbow);
+    var shown = Decode(rainbowPicture);
+    int off = shown.Zip(rainbow, (a, b) => Math.Max(Math.Abs(a.R - b.Item1), Math.Max(Math.Abs(a.G - b.Item2), Math.Abs(a.B - b.Item3)))).Max();
+    Check(Framed(rainbowPicture) && shown.Distinct().Count() is > 8 and <= 12 && rainbowPicture.Count <= 7 && off < 50, $"G1S Pro picture: 48 colors become {shown.Distinct().Count()} close ones in {rainbowPicture.Count} packets (at most {off} off)");
+    var dotsG1s = prof.Points;
+    Check(dotsG1s.Length == 48 && dotsG1s[0].Y < 0.1f && dotsG1s[9].Y > 0.9f && dotsG1s[38].X > 0.9f && dotsG1s[38].Y < 0.1f
+          && dotsG1s[10].ScreenY == 0 && dotsG1s[10].ScreenX > 0.5f && dotsG1s[37].ScreenX < 0.5f && dotsG1s[37].ScreenY == 0
+          && Enumerable.Range(15, 4).All(i => dotsG1s[i].ScreenX == 1) && dotsG1s[23].ScreenY == 1 && Enumerable.Range(29, 4).All(i => dotsG1s[i].ScreenX == 0),
+        "G1S Pro dots: bars from the bottom up, the strip clockwise from the top center");
+    var halves = new (byte R, byte G, byte B)[12, 16];
+    for (int row = 0; row < 12; row++) for (int col = 0; col < 16; col++) halves[row, col] = col < 8 ? ((byte)220, (byte)0, (byte)0) : ((byte)0, (byte)0, (byte)220);
+    foreach (var vividNow in new[] { null, new AmpUp.Core.Engine.VividColor() })
+    {
+        var around = AmpUp.Core.Services.DreamSyncController.PointColors(halves, 16, 12, dotsG1s, vividNow);
+        Check(around.Take(10).All(c => c.R > 180 && c.B < 40) && around.Skip(38).All(c => c.B > 180 && c.R < 40) && around[15].B > 180 && around[31].R > 180,
+            $"G1S Pro follows the screen: red left, blue right ({(vividNow == null ? "smooth" : "vivid")})");
+    }
+
+    // Vivid: the strongest color wins, and doesn't flicker
+    var vote = new AmpUp.Core.Engine.VividColor();
+    (float R, float G, float B) Vote(params (float R, float G, float B, float Share)[] spots)
+    {
+        vote.Begin();
+        foreach (var s in spots) vote.Add(s.R, s.G, s.B, s.Share);
+        return vote.Pick((0, 0, 0));
+    }
+    var redBlue = Vote((0.8f, 0, 0, 1.1f), (0, 0, 0.8f, 1f));
+    Check(redBlue.R > redBlue.B * 4, $"Vivid: red next to blue gives red, not purple ({redBlue.R:F2}, {redBlue.B:F2})");
+    redBlue = Vote((0.8f, 0, 0, 1f), (0, 0, 0.8f, 1.1f));
+    Check(redBlue.R > redBlue.B * 4, "Vivid: a slightly stronger color doesn't take over right away");
+    redBlue = Vote((0.8f, 0, 0, 1f), (0, 0, 0.8f, 1.8f));
+    Check(redBlue.B > redBlue.R * 4, "Vivid: a clearly stronger one does, at once");
+    var grey = Vote((0.5f, 0.5f, 0.5f, 1f), (0.1f, 0.1f, 0.1f, 1f));
+    Check(grey.R == grey.G && grey.G == grey.B && grey.R > 0.2f, "Vivid: a grey screen stays grey");
+    Check(Vote((0, 0, 0, 1f)) is (0f, 0f, 0f), "Vivid: black stays black");
+
     var ctl = typeof(App).Assembly.GetType("AmpUp.Services.GoveeBleController")!.GetMethod("Qualifies")!;
     bool Q(GoveeDeviceConfig d) => (bool)ctl.Invoke(null, new object[] { d })!;
     var g1s = new GoveeDeviceConfig { Sku = "H604C", DeviceId = "1E:51:D5:32:37:36:74:6C" };

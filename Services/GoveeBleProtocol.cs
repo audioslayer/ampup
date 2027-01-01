@@ -1,3 +1,5 @@
+using AmpUp.Core.Engine;
+
 namespace AmpUp.Services;
 
 /// <summary>
@@ -10,6 +12,7 @@ namespace AmpUp.Services;
 ///   33 04 &lt;0-100&gt;                    brightness
 ///   33 05 15 01 R G B 00×5 &lt;mask LE&gt;   color for every segment whose bit is set in the mask
 ///   33 05 00 &lt;5 bytes&gt;               camera (Video) mode; the light syncs itself from its camera
+///   A3 .. / 33 05 0A 20 03            a picture: a color for each of its dots, in one go (see Picture)
 ///   AA 01 / AA 04 / AA 05 01         keep-alive + power / brightness / mode queries (answered on notify)
 /// </summary>
 public static class GoveeBleProtocol
@@ -39,6 +42,77 @@ public static class GoveeBleProtocol
     public static byte[] SegmentColor(byte r, byte g, byte b, uint mask) =>
         Packet(0x33, 0x05, 0x15, 0x01, r, g, b, 0, 0, 0, 0, 0,
             (byte)mask, (byte)(mask >> 8), (byte)(mask >> 16), (byte)(mask >> 24));
+
+    // ── Pictures ──────────────────────────────────────────────────────────
+    // The format was worked out by unbvked/H6098-Bridge (MIT, see THIRD-PARTY-NOTICES.md); the dots of the H604C
+    // and how fast it takes pictures were measured on a real one.
+
+    /// <summary>More colors than this take the light noticeably longer.</summary>
+    public const int PictureColors = 12;
+
+    /// <summary>Puts the picture that was just sent on the light.</summary>
+    public static byte[] ShowPicture() => Packet(0x33, 0x05, 0x0A, 0x20, 0x03);
+
+    /// <summary>
+    /// The packets for a picture: 09 00 64, a background color, the number of groups, then for each group its dot count,
+    /// color and dots. Alike colors are merged, and the one with the most dots becomes the background.
+    /// </summary>
+    public static List<byte[]> Picture((byte R, byte G, byte B)[] dots, int maxColors = PictureColors)
+    {
+        var groups = MergeColors(dots, maxColors);
+        var (back, _) = groups[0];
+        var body = new List<byte> { 9, 0, 100, back.R, back.G, back.B, (byte)Math.Max(groups.Count - 1, 1) };
+        foreach (var (color, members) in groups.Count > 1 ? groups.Skip(1) : groups)
+        {
+            body.Add((byte)members.Count);
+            body.Add(color.R); body.Add(color.G); body.Add(color.B);
+            foreach (int dot in members) body.Add((byte)dot);
+        }
+
+        // 14 bytes in the first packet, 17 in the others, and always a last one (FF)
+        int count = 1 + Math.Max(1, (body.Count - 14 + 16) / 17);
+        var packets = new List<byte[]>(count);
+        for (int i = 0, at = 0; i < count; i++)
+        {
+            byte[] head = i == 0 ? new byte[] { 0xA3, 0, 1, (byte)count, 3 } : new byte[] { 0xA3, (byte)(i == count - 1 ? 0xFF : i) };
+            var part = body.Skip(at).Take(19 - head.Length).ToArray();
+            at += part.Length;
+            packets.Add(Packet(head.Concat(part).ToArray()));
+        }
+        return packets;
+    }
+
+    /// <summary>Brings the dots down to a few colors by joining the two that matter least, most dots first.</summary>
+    internal static List<((byte R, byte G, byte B) Color, List<int> Dots)> MergeColors((byte R, byte G, byte B)[] dots, int maxColors)
+    {
+        const float same = 30f; // about 4 steps of a channel on a dot: nobody sees that
+        var groups = new List<(float R, float G, float B, List<int> Dots)>();
+        for (int i = 0; i < dots.Length; i++)
+        {
+            var d = dots[i];
+            int g = groups.FindIndex(x => x.R == d.R && x.G == d.G && x.B == d.B);
+            if (g >= 0) groups[g].Dots.Add(i); else groups.Add((d.R, d.G, d.B, new List<int> { i }));
+        }
+        while (groups.Count > 1)
+        {
+            float least = float.MaxValue; int a = 0, b = 1;
+            for (int i = 0; i < groups.Count; i++)
+                for (int j = i + 1; j < groups.Count; j++)
+                {
+                    float dr = groups[i].R - groups[j].R, dg = groups[i].G - groups[j].G, db = groups[i].B - groups[j].B;
+                    float n = groups[i].Dots.Count, m = groups[j].Dots.Count, cost = (dr * dr + dg * dg + db * db) * n * m / (n + m);
+                    if (cost < least) (least, a, b) = (cost, i, j);
+                }
+            if (groups.Count <= maxColors && least > same) break;
+            var (x, y) = (groups[a], groups[b]);
+            float p = x.Dots.Count, q = y.Dots.Count;
+            x.Dots.AddRange(y.Dots);
+            groups[a] = ((x.R * p + y.R * q) / (p + q), (x.G * p + y.G * q) / (p + q), (x.B * p + y.B * q) / (p + q), x.Dots);
+            groups.RemoveAt(b);
+        }
+        return groups.OrderByDescending(g => g.Dots.Count)
+            .Select(g => (((byte)(g.R + 0.5f), (byte)(g.G + 0.5f), (byte)(g.B + 0.5f)), g.Dots)).ToList();
+    }
 
     /// <summary>33 05 + the mode bytes a mode query returned (byte 0 = mode 00, then its settings).</summary>
     public static byte[] CameraMode(byte[]? modeBytes)
@@ -97,7 +171,32 @@ public static class GoveeBleProtocol
     public sealed record Zone(string Name, uint Mask, float X, float Y = 0.5f);
 
     /// <param name="Fine">More, smaller zones for calm effects: prettier, but each one gets fewer updates.</param>
-    public sealed record Profile(string Sku, Zone[] Zones, Zone[] Fine);
+    /// <param name="Points">Every dot, for models that take pictures. They show those instead of zones.</param>
+    public sealed record Profile(string Sku, Zone[] Zones, Zone[] Fine, LightPoint[] Points);
+
+    /// <summary>
+    /// The 48 dots of an H604C: 0-9 left bar, bottom to top; 10-37 the strip, from the top center down the right side,
+    /// along the bottom and up the left side; 38-47 right bar, bottom to top.
+    /// </summary>
+    private static LightPoint[] DotsH604C()
+    {
+        const int bar = 10, strip = 28;
+        var dots = new List<LightPoint>();
+        void Bar(float x, float screenX)
+        {
+            for (int i = 0; i < bar; i++) { float y = (i + 0.5f) / bar; dots.Add(new(x, y, screenX, 1f - y)); }
+        }
+        Bar(0.03f, 0f);
+        for (int i = 0; i < strip; i++)
+        {
+            // Around a screen twice as wide as it is high: half the top, a side, the bottom, a side, half the top
+            float at = (i + 0.5f) / strip * 6f;
+            var (x, y) = at < 1f ? (0.5f + at / 2f, 0f) : at < 2f ? (1f, at - 1f) : at < 4f ? (1f - (at - 2f) / 2f, 1f) : at < 5f ? (0f, 5f - at) : ((at - 5f) / 2f, 0f);
+            dots.Add(new(0.2f + 0.6f * x, 0.95f - 0.9f * y, x, y));
+        }
+        Bar(0.97f, 1f);
+        return dots.ToArray();
+    }
 
     private static uint Bits(params int[] segments) => segments.Aggregate(0u, (m, s) => m | (1u << s));
 
@@ -129,7 +228,7 @@ public static class GoveeBleProtocol
             new Zone("Strip bottom",      Bits(6, 7, 8),    0.50f, 0.05f),
             new Zone("Right bar bottom",  Bits(19, 20),     0.94f, 0.15f),
             new Zone("Right bar top",     Bits(21, 22, 23), 0.98f, 0.85f),
-        }),
+        }, DotsH604C()),
     };
 
     public static Profile? GetProfile(string? sku) =>
@@ -139,14 +238,17 @@ public static class GoveeBleProtocol
     /// Color for each zone from a room-effect frame: 15 RGB LEDs laid out left to right
     /// (45 bytes), sampled at the zone's position with linear interpolation.
     /// </summary>
-    public static (byte R, byte G, byte B)[] SampleZones(Zone[] zones, byte[] frame45)
+    public static (byte R, byte G, byte B)[] SampleZones(Zone[] zones, byte[] frame45) =>
+        Sample(Array.ConvertAll(zones, z => z.X), frame45);
+
+    public static (byte R, byte G, byte B)[] Sample(float[] places, byte[] frame45)
     {
-        var result = new (byte, byte, byte)[zones.Length];
+        var result = new (byte, byte, byte)[places.Length];
         int leds = frame45.Length / 3;
         if (leds == 0) return result;
-        for (int z = 0; z < zones.Length; z++)
+        for (int z = 0; z < places.Length; z++)
         {
-            float pos = Math.Clamp(zones[z].X, 0f, 1f) * (leds - 1);
+            float pos = Math.Clamp(places[z], 0f, 1f) * (leds - 1);
             int a = (int)Math.Floor(pos), b = Math.Min(a + 1, leds - 1);
             float t = pos - a;
             byte Lerp(int ch) => (byte)Math.Round(frame45[a * 3 + ch] * (1 - t) + frame45[b * 3 + ch] * t);
