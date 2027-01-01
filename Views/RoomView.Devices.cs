@@ -79,6 +79,14 @@ public partial class RoomView
                     UiKit.LinkRow(MaterialIconKind.CogOutline, "Open Logitech settings", true, () => OpenIntegrations("logitech"))));
         }
 
+        if (_config.Fiio.Enabled)
+        {
+            var fiio = _stageLights.Where(l => l.Group == LightGroup.Fiio).ToList();
+            Section("FiiO", Count(fiio.Count, "device"), null, fiio.Count > 0 ? Cards(fiio)
+                : UiKit.EmptyState(MaterialIconKind.Amplifier, "Looking for your K13 R2R", "Switch it on, and turn on Bluetooth on this PC.",
+                    UiKit.LinkRow(MaterialIconKind.CogOutline, "Open FiiO settings", true, () => OpenIntegrations("fiio"))));
+        }
+
         // The slot below the header also says when Home Assistant isn't connected
         var haNote = new StackPanel();
         var add = ButtonsView.BuildV2BarButton(MaterialIconKind.Plus, "Add lights", filled: false, () => OpenHaLightPicker(haNote), out _);
@@ -638,12 +646,13 @@ public partial class RoomView
             picture.Show(new[] { a, ThemeManager.Mix(a, Colors.White, 0.35), a });
             pictures.Children.Add(picture);
         }
-        var tiles = new FlowColumns { MinColumnWidth = 220, MaxColumnWidth = 280, MaxColumns = 4, Gap = 8 };
+        var tiles = new FlowColumns { MinColumnWidth = 220, MaxColumnWidth = 280, MaxColumns = 3, Gap = 8 };
         foreach (var (name, detail, kind, color, key) in new[]
         {
             ("Govee", "Strips, bulbs and light bars", MaterialIconKind.LedStripVariant, GoveeColor, "govee"),
             ("Corsair iCUE", "Keyboards, fans and memory", MaterialIconKind.Keyboard, CorsairColor, "corsair"),
             ("Logitech", "Mouse, keyboard and headset", MaterialIconKind.Mouse, LogitechColor, "logitech"),
+            ("FiiO", "Lights of the K13 R2R", MaterialIconKind.Amplifier, FiioColor, "fiio"),
             ("Home Assistant", "Any color light it knows", MaterialIconKind.HomeAssistant, HaLightCardColor, "homeassistant"),
         })
             tiles.Children.Add(CatalogPanel.BuildTile(new CatalogItem("", name, detail, kind, color, ""), false, false, () => OpenIntegrations(key), MaterialIconKind.ChevronRight));

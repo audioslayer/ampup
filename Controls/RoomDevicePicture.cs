@@ -3,7 +3,7 @@ using System.Windows.Media;
 
 namespace AmpUp.Controls;
 
-public enum RoomDeviceShape { Strip, Bars, WallBars, Panels, Backlight, Bulb, Lamp, Keyboard, Mouse, Headset, Memory, Fan, TurnUp, Rope, GamingBacklight, FanController, LinkHub, GamingMouse }
+public enum RoomDeviceShape { Strip, Bars, WallBars, Panels, Backlight, Bulb, Lamp, Keyboard, Mouse, Headset, Memory, Fan, TurnUp, Rope, GamingBacklight, FanController, LinkHub, GamingMouse, Dac }
 
 /// <summary>
 /// A room light as it looks on the wall or desk, glowing in the colors it's showing. Drawn in a
@@ -58,6 +58,7 @@ public sealed class RoomDevicePicture : FrameworkElement
         {
             RoomDeviceShape.Bulb => Of(0xA855F7),
             RoomDeviceShape.GamingMouse => Of(0x22D3EE, 0x00B8FC),
+            RoomDeviceShape.Dac => Of(0xA855F7, 0x22D3EE),
             RoomDeviceShape.Bars => Of(0x22D3EE, 0x3B82F6, 0xA855F7, 0xEC4899, 0xFB7185),
             RoomDeviceShape.WallBars => Of(0x22D3EE, 0x3B82F6, 0x8B5CF6, 0xEC4899, 0xF97316, 0xFACC15),
             RoomDeviceShape.Rope => Of(0x2DD4BF, 0x3B82F6, 0xA855F7, 0xF43F5E, 0xFB923C),
@@ -275,6 +276,25 @@ public sealed class RoomDevicePicture : FrameworkElement
                 for (int bar = 0; bar < 3; bar++) dc.DrawRoundedRectangle(Fill(0), null, new Rect(44.5, 17 + bar * 6, 2.8, 4.4), 1.2, 1.2);
                 dc.DrawEllipse(Stroke(1, 1, 60).Brush, null, new Point(61, 62), 10.5, 10.5);
                 dc.DrawGeometry(null, Stroke(1, 3), MouseLogo);
+                break;
+            case RoomDeviceShape.Dac:
+                // A low metal box with an antenna, a light on top, a dark display and a glowing ring around each knob
+                dc.DrawRoundedRectangle(Dark, Edge, new Rect(33, 9, 4, 32), 2, 2);
+                dc.DrawRoundedRectangle(Dark, null, new Rect(24, 68, 72, 7), 2, 2);
+                dc.DrawRoundedRectangle(Plastic, Edge, new Rect(6, 37, 108, 34), 5, 5);
+                dc.DrawRoundedRectangle(Fill(0), null, new Rect(46, 34.6, 28, 3.2), 1.6, 1.6);
+                dc.DrawRoundedRectangle(Dark, null, new Rect(38, 45, 44, 18), 9, 9);
+                foreach (double bar in new[] { 0, 1, 2, 3, 4, 5 })
+                {
+                    double high = new[] { 4, 7, 9, 6, 8, 3.5 }[(int)bar];
+                    dc.DrawRoundedRectangle(Fill(1), null, new Rect(50 + bar * 3.6, 54 - high / 2, 1.9, high), 0.9, 0.9);
+                }
+                foreach (double x in new[] { 22.0, 98.0 })
+                {
+                    dc.DrawEllipse(Dark, null, new Point(x, 54), 12, 12);
+                    dc.DrawEllipse(Plastic, Stroke(1, 2.6), new Point(x, 54), 10.2, 10.2);
+                    dc.DrawLine(new Pen(Dark, 1.4), new Point(x, 46.5), new Point(x, 50));
+                }
                 break;
             case RoomDeviceShape.Headset:
                 Arc(dc, new Point(60, 46), 30, 180, 360, 16, 6, 0, 1);

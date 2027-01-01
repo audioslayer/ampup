@@ -33,3 +33,7 @@ The Logitech lights are our own code. What the devices understand is documented 
 [Solaar](https://github.com/pwr-Solaar/Solaar), [libratbag](https://github.com/libratbag/libratbag) and
 [OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB). No code of theirs is included. Logitech and G HUB are
 trademarks of Logitech; Amp Up is not affiliated with them.
+
+The commands for the FiiO K13 R2R lights match the documentation in
+[fiio-k13-control](https://github.com/SmookeyDev/fiio-k13-control). No code of it is included. FiiO is a trademark
+of its owner; Amp Up is not affiliated with it.

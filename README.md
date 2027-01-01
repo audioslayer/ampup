@@ -111,7 +111,7 @@ The experimental macOS port has been discontinued. Current releases support **64
 - Jump between pages from the drawing: a button on the Mixer opens its action, a knob on Buttons opens its volume settings.
 - **Overview** shows both controllers with what every knob, button, and key does next to them, and your profiles as tiles.
 - **Settings** has four tabs: **Devices**, **General**, **Profiles**, and **Integrations**. Themes and accent colors show a preview before you pick them.
-- **Integrations hub:** one sidebar lists Govee, Corsair iCUE, Logitech G, SignalRGB, Home Assistant, OBS Studio, VoiceMeeter, Discord, and Spotify with their logos and a Connected / On / Off status. Pick a service to see its settings, and use its **Setup guide** for a step-by-step walkthrough.
+- **Integrations hub:** one sidebar lists Govee, Corsair iCUE, Logitech G, FiiO, SignalRGB, Home Assistant, OBS Studio, VoiceMeeter, Discord, and Spotify with their logos and a Connected / On / Off status. Pick a service to see its settings, and use its **Setup guide** for a step-by-step walkthrough.
 - **Groups** page to tick apps and devices from icon tiles, and see which knobs and buttons use each group.
 - The same cards, switches, sliders, lists, and dialogs on every page, sized to fit your window.
 - Searchable pickers with sections, friendly names, short descriptions, and real app icons.
@@ -197,7 +197,7 @@ To connect, open **Tools → WebSocket Server Settings** in OBS, tick **Enable W
 
 ### Room lighting
 
-- Synchronize Govee, Corsair iCUE, Logitech G, Home Assistant, and Turn Up lighting from one Room workspace.
+- Synchronize Govee, Corsair iCUE, Logitech G, FiiO K13 R2R, Home Assistant, and Turn Up lighting from one Room workspace.
 - Add **Home Assistant lights** from a searchable picker grouped by room, then control power, brightness, and white balance and let room effects, Music Reactive, and VU Fill drive them (best for static colors and slow effects; optional Screen Sync).
 - Use static and animated room effects, Music Reactive (seven styles, from Bass Flash to Comets), VU Fill, Screen Sync, and Game Mode.
 - Screen Sync uses GPU capture (DXGI Desktop Duplication) with HDR tone-mapping. It samples the screen edges, picks dominant colors, and adjusts brightness to the scene.
@@ -228,6 +228,7 @@ To connect, open **Tools → WebSocket Server Settings** in OBS, tick **Enable W
 | **Govee** | LAN and Cloud devices, scenes, brightness, color, temperature, groups, RGBIC segments, room effects, and screen/music sync |
 | **Corsair iCUE** | Room lighting, static and reactive effects, device sync, and supported fan/pump controls |
 | **Logitech G** | Color lights on mice, keyboards, headsets, and speakers, without G HUB: room effects, Music Reactive, VU Fill, and Screen Sync, with battery level and a rest mode for wireless devices. Tested with the G502 Lightspeed; other models are untested |
+| **FiiO** | The two lights of the K13 R2R change color with the music, room effects, and Screen Sync, over Bluetooth while the sound stays on USB |
 | **Home Assistant** | Entity actions and controls from hardware buttons, knobs, and N3 keys, plus Home Assistant lights in the Room page driven by room effects |
 | **OBS Studio** | Source volume knobs with live OBS meters and two-way sync, scene / mute / source / filter / stream / record / replay / virtual camera actions, On Air lighting, and a scene Quick Wheel, on this PC or a second streaming PC. See [OBS Studio](#obs-studio) |
 | **VoiceMeeter** | Strip and bus gain and mute for Basic, Banana, and Potato; automatic detection or a chosen install folder, with automatic reconnect when VoiceMeeter restarts |

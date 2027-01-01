@@ -1,6 +1,6 @@
 # Integration setup guides
 
-All nine guides (Corsair, Discord, Govee, Home Assistant, Logitech, OBS, SignalRGB, Spotify, VoiceMeeter) share
+All ten guides (Corsair, Discord, FiiO, Govee, Home Assistant, Logitech, OBS, SignalRGB, Spotify, VoiceMeeter) share
 `IntegrationSetupGuide` (Controls/IntegrationSetupGuide.cs), which sits on `DialogFrame`. A guide adds its steps in the
 constructor (`AddStep`, `AddLink`, `AddCopy`, `AddNote`, `AddField`) and calls `Init()`. Each has a parameterless
 constructor, is shown with `ShowDialog()`, and exposes `bool WasSuccessful`:

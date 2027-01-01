@@ -1389,6 +1389,42 @@ using (var obsRgb = new RgbController())
     Check(new AppConfig().Logitech.Enabled == false, "Logitech stays off until it's switched on");
 }
 
+// ── FiiO lights ──
+{
+    Check(AmpUp.Services.FiioProtocol.Set(3, 3, 7).SequenceEqual(new byte[] { 0xF1, 0x10, 0, 9, 0x15, 3, 3, 7, 0xFF }) && AmpUp.Services.FiioProtocol.Get(1, 2).SequenceEqual(new byte[] { 0xF1, 0x10, 0, 8, 5, 1, 2, 0xFF }), "FiiO: the packets Wolf EQ tested");
+    var own = (Top: new AmpUp.Services.FiioLight(true, 1, 0), Knob: new AmpUp.Services.FiioLight(false, 0, 8));
+    Check(AmpUp.Services.FiioProtocol.Unpack(AmpUp.Services.FiioProtocol.Pack(own.Top, own.Knob)) == own && AmpUp.Services.FiioProtocol.Unpack("1,0,9;1,0,1") == null && AmpUp.Services.FiioProtocol.Unpack(null) == null, "FiiO: its own lights are remembered, nonsense isn't");
+    Check(DacLightShow.Palette.All(p => DacLightShow.Nearest(p.Color) == p.Id) && DacLightShow.Nearest((3, 3, 3)) == 0, "FiiO: each of its colors is its own closest");
+    Check(DacLightShow.Nearest((0, 170, 255), 2) == 2 && DacLightShow.Nearest((0, 170, 255), 3) == 3, "FiiO: a color in between doesn't flicker");
+
+    (int Knob, int Top, long Shortest) Play(FiioPace pace, Func<float, (byte, byte, byte)> room, int kickMs, bool music)
+    {
+        var show = new DacLightShow();
+        int knobs = 0, tops = 0;
+        long last = -10_000, shortest = long.MaxValue;
+        for (long t = 0; t < 60_000; t += 50)
+        {
+            var (top, knob) = (show.Top, show.Knob);
+            show.Step(room, music ? new BeatSnapshot(new BeatHit((int)(t / kickMs), 1f, 0), default, default, .5f, .5f, .5f, true) : null, pace, t);
+            if (show.Top != top) tops++;
+            if (show.Knob == knob) continue;
+            knobs++;
+            shortest = Math.Min(shortest, t - last);
+            last = t;
+        }
+        return (knobs, tops, shortest);
+    }
+    (byte, byte, byte) Blue(float x) => (20, 60, 200);
+    var beat = Play(FiioPace.Beat, Blue, 500, true);
+    Check(beat.Knob is > 110 and <= 121 && beat.Top is > 25 and <= 31, $"FiiO: 120 beats a minute change the knob on each and the top light on every fourth ({beat.Knob}, {beat.Top})");
+    var wild = Play(FiioPace.Beat, x => ((byte)(x * 255), (byte)(255 - x * 255), 90), 100, true);
+    Check(wild.Shortest >= 450 && wild.Knob <= 134, $"FiiO: never more than about two knob changes a second ({wild.Knob} in a minute)");
+    Check(Play(FiioPace.Calm, Blue, 500, true).Knob <= 31, "FiiO: Calm has a quarter of them");
+    var still = Play(FiioPace.Beat, Blue, 500, false);
+    Check(still is { Knob: 1, Top: 1 }, "FiiO: a still room is sent once");
+    Check(new AppConfig().Fiio is { Enabled: false, OwnLights: null }, "FiiO stays off until it's switched on");
+}
+
 // ── Background idle CPU / lazy HardwareMonitorService & HALightSync ──
 {
     var hwType = typeof(App).Assembly.GetType("AmpUp.HardwareMonitorService")!;

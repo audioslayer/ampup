@@ -569,6 +569,7 @@
                                                Margin="0" VerticalAlignment="Center" ToolTip="Set this up step by step" />
                                     <local:SettingsSwitch x:Name="ChkCorsairEnabled" Margin="14,0,0,0" VerticalAlignment="Center" ToolTip="Turn Corsair iCUE on or off" />
                                     <local:SettingsSwitch x:Name="ChkLogitechEnabled" Margin="14,0,0,0" VerticalAlignment="Center" ToolTip="Turn Logitech on or off" />
+                                    <local:SettingsSwitch x:Name="ChkFiioEnabled" Margin="14,0,0,0" VerticalAlignment="Center" ToolTip="Turn FiiO on or off" />
                                     <local:SettingsSwitch x:Name="ChkSignalRgbEnabled" Margin="14,0,0,0" VerticalAlignment="Center" ToolTip="Turn SignalRGB on or off" />
                                     <local:SettingsSwitch x:Name="ChkHaEnabled" Margin="14,0,0,0" VerticalAlignment="Center" ToolTip="Turn Home Assistant on or off" />
                                     <local:SettingsSwitch x:Name="ChkObsEnabled" Margin="14,0,0,0" VerticalAlignment="Center" ToolTip="Turn OBS Studio on or off" />
@@ -652,6 +653,16 @@
                                         </StackPanel>
                                         <UniformGrid x:Name="LogitechDeviceList" Margin="-3,0" />
                                         <TextBlock x:Name="TxtLogitechDevices" Style="{StaticResource SSub}" />
+                                    </StackPanel>
+                                </Border>
+
+                                <Border x:Name="FiioIntegration" Style="{StaticResource SCard}">
+                                    <StackPanel>
+                                        <StackPanel Style="{StaticResource SHead}">
+                                            <TextBlock Text="FiiO devices" Style="{StaticResource STitle}" />
+                                        </StackPanel>
+                                        <UniformGrid x:Name="FiioDeviceList" Margin="-3,0" />
+                                        <TextBlock x:Name="TxtFiioDevices" Style="{StaticResource SSub}" />
                                     </StackPanel>
                                 </Border>
 

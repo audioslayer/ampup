@@ -51,6 +51,7 @@ public class AppConfig
     public bool HasShownAudioGuide { get; set; } = false;
     public CorsairConfig Corsair { get; set; } = new();
     public LogitechConfig Logitech { get; set; } = new();
+    public FiioConfig Fiio { get; set; } = new();
     public SpotifyConfig Spotify { get; set; } = new();
     public List<DeviceGroup> Groups { get; set; } = new();
     /// <summary>Named app groups shared by any knob / encoder whose Target is "apps".</summary>
@@ -102,6 +103,24 @@ public class CorsairConfig : AmpUp.Core.Engine.ILightColorMatch
     public int WhiteBalanceB { get; set; } = 100;
     public float ColorDepth { get; set; } = AmpUp.Core.Engine.LightColorMatch.DefaultDepth;
     public float DimCurve { get; set; } = AmpUp.Core.Engine.LightColorMatch.DefaultDim;
+}
+
+/// <summary>How often the lights of the DAC change color with the music.</summary>
+public enum FiioPace { Beat, Medium, Calm }
+
+/// <summary>The two lights of a FiiO K13 R2R, over Bluetooth.</summary>
+public class FiioConfig
+{
+    public bool Enabled { get; set; } = false;
+    /// <summary>Bluetooth address, empty until it's found.</summary>
+    public string Address { get; set; } = "";
+    public string Name { get; set; } = "";
+    public bool PoweredOn { get; set; } = true;
+    /// <summary>When false, it keeps its own lighting.</summary>
+    public bool SyncWithAmpUp { get; set; } = true;
+    public FiioPace Pace { get; set; } = FiioPace.Beat;
+    /// <summary>What its lights showed before Amp Up took them. Null once it has them back.</summary>
+    public string? OwnLights { get; set; }
 }
 
 /// <summary>Logitech mice, keyboards, headsets and speakers, without G HUB.</summary>

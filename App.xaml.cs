@@ -79,6 +79,9 @@ public partial class App : Application
     /// <summary>Logitech mice, keyboards and more, without G HUB.</summary>
     private LogitechLights? _logitech;
     internal static LogitechLights? Logitech => (Current as App)?._logitech;
+    /// <summary>The lights of a FiiO DAC.</summary>
+    private FiioLights? _fiio;
+    internal static FiioLights? Fiio => (Current as App)?._fiio;
     internal static GoveeBleController? GoveeBle => (Current as App)?._goveeBle;
     internal RoomView? MainWindowRoomView => _mainWindow?.GetRoomView();
     private RadialWheelOverlay? _radialWheel;
@@ -287,6 +290,8 @@ public partial class App : Application
         _goveeBle.Sync(_config);
         _logitech = new LogitechLights(NativeMethods.GetIdleMilliseconds);
         _logitech.Changed += () => Dispatcher.BeginInvoke(OnLogitechChanged);
+        _fiio = new FiioLights(NativeMethods.GetIdleMilliseconds);
+        _fiio.Changed += () => Dispatcher.BeginInvoke(OnFiioChanged);
         _rgb.OnFrameReady += _ambienceSync.OnFrame;
 
         // Corsair iCUE sync
@@ -387,6 +392,9 @@ public partial class App : Application
             // Forward to Turn Up hardware LEDs when enabled
             if (_config.Ambience.ScreenSync.SyncToTurnUp)
                 _rgb.SetScreenSyncColors(forLeds);
+
+            if (_config.Fiio.Enabled && test == null)
+                _fiio?.Show(x => { int led = Math.Clamp((int)(x * 15), 0, 14) * 3; return (frame[led], frame[led + 1], frame[led + 2]); }, null);
 
             // Logitech devices lie in front of the screen: the part of it above them
             if (_config.Logitech.Enabled && _logitech is { } logitech)
@@ -1563,6 +1571,7 @@ public partial class App : Application
         _ambienceSync?.UpdateConfig(_config.Ambience);
         _goveeBle?.Sync(_config);
         _logitech?.Sync(_config.Logitech);
+        _fiio?.Sync(_config.Fiio);
         _dreamSync?.UpdateConfig(_config.Ambience.ScreenSync, _config.Ambience);
         // Clear Turn Up screen sync override when neither screen sync nor room mixer is active
         if ((!_config.Ambience.ScreenSync.Enabled || !_config.Ambience.ScreenSync.SyncToTurnUp)
@@ -2957,6 +2966,7 @@ public partial class App : Application
         var voiceMeeter = _config.VoiceMeeter;
         var corsair = _config.Corsair;
         var logitech = _config.Logitech;
+        var fiio = _config.Fiio;
         var tabs = _config.TabSelection;
 
         _config = profile;
@@ -2977,6 +2987,7 @@ public partial class App : Application
         _config.VoiceMeeter = voiceMeeter;
         _config.Corsair = corsair;
         _config.Logitech = logitech;
+        _config.Fiio = fiio;
         _config.TabSelection = tabs;
         ConfigManager.Save(_config);
         ApplyRgbConfig();
@@ -3034,6 +3045,7 @@ public partial class App : Application
     {
         UpdateVolumeKeys();
         _logitech?.Sync(_config.Logitech); // looks for devices on its own threads
+        _fiio?.Sync(_config.Fiio);
 
         // Corsair — SDK init can stall for a few hundred ms if iCUE is
         // sleeping. Run it on a background thread so we don't block.
@@ -4276,8 +4288,17 @@ public partial class App : Application
         _mainWindow?.OnLogitechChanged();
     }
 
-    private void SetLogitechPower(bool on)
+    /// <summary>The DAC was found or lost, or its own lights have to be saved.</summary>
+    private void OnFiioChanged()
     {
+        ConfigManager.Save(_config);
+        _mainWindow?.OnFiioChanged();
+    }
+
+    /// <summary>The lights on the desk: Logitech and FiiO.</summary>
+    private void SetDeskLightsPower(bool on)
+    {
+        if (_config.Fiio.SyncWithAmpUp) _config.Fiio.PoweredOn = on;
         foreach (var device in _config.Logitech.Devices)
             if (device.SyncWithAmpUp) device.PoweredOn = on;
     }
@@ -4287,7 +4308,7 @@ public partial class App : Application
     {
         _roomForcedWhite = false;
         _roomLightsOn = true;
-        SetLogitechPower(true);
+        SetDeskLightsPower(true);
         foreach (var dev in _config.Ambience.GoveeDevices)
             if (dev.SyncWithAmpUp && !dev.PoweredOn) SetGoveePower(dev, true);
         foreach (var light in _config.Ambience.HomeAssistantLights ?? new List<HALightConfig>())
@@ -4799,7 +4820,7 @@ public partial class App : Application
     {
         bool repeatedOff = pctRoom == 0 && _roomKnobAtZero;
         _roomKnobAtZero = pctRoom == 0;
-        SetLogitechPower(pctRoom > 0);
+        SetDeskLightsPower(pctRoom > 0);
         if (pctRoom > 0)
             foreach (var device in _config.Logitech.Devices)
                 if (device.SyncWithAmpUp) device.Brightness = pctRoom;
@@ -4973,7 +4994,7 @@ public partial class App : Application
             // Govee devices with SyncWithAmpUp=false must stay untouched.
             _roomForcedWhite = false;
             _roomLightsOn = false;
-            SetLogitechPower(false);
+            SetDeskLightsPower(false);
 
             foreach (var dev in _config.Ambience.GoveeDevices)
             {
@@ -5058,8 +5079,9 @@ public partial class App : Application
         // effect immediately on segment devices.
         _ambienceSync?.ClearAllSegmentTracking();
 
-        SetLogitechPower(true);
+        SetDeskLightsPower(true);
         _logitech?.Hold(W, W, W);
+        _fiio?.HoldWhite();
 
         // Corsair: park it on static white.
         if (_corsairSync is { } corsairW)
@@ -5082,7 +5104,7 @@ public partial class App : Application
     {
         _roomForcedWhite = false; // any normal room toggle exits forced-white mode
         _roomLightsOn = !_roomLightsOn;
-        SetLogitechPower(_roomLightsOn);
+        SetDeskLightsPower(_roomLightsOn);
 
         // Toggle all Govee devices (LAN + Cloud-only like the H604C G1S Pro)
         bool anyGoveeOn = false;
@@ -6428,6 +6450,12 @@ public partial class App : Application
         _obs?.Dispose();
         _goveeBle?.Dispose();
         _logitech?.Dispose();
+        if (_config.Fiio.OwnLights != null)
+        {
+            _fiio?.Dispose(); // gives the DAC its own lights back
+            ConfigManager.Save(_config);
+        }
+        else _fiio?.Dispose();
         _vm?.Dispose();
         _ambienceSync?.Dispose();
         _dreamSync?.Dispose();

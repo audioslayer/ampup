@@ -227,6 +227,46 @@ public partial class SettingsView
         TxtLogitechDevices.Visibility = devices.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
+    // ── FiiO settings ──────────────────────────────────────────────────
+
+    private void OnFiioEnabledChanged(object sender, RoutedEventArgs e)
+    {
+        if (_loading) return;
+        CollectAndSave(); // starts looking
+        RefreshFiioStatus();
+        RefreshIntegrationBody();
+    }
+
+    public void RefreshFiioStatus()
+    {
+        if (_config == null) return;
+        bool on = ChkFiioEnabled.IsChecked == true, known = _config.Fiio.Address.Length > 0;
+        var fiio = App.Fiio;
+        bool away = fiio?.State == FiioState.Unreachable, choose = !known && fiio?.State == FiioState.Choose;
+        if (!on) SetStatus(IntegrationId.Fiio, IntegrationState.Off, "Off");
+        else if (choose) SetStatus(IntegrationId.Fiio, IntegrationState.Waiting, "Choose your K13 R2R below");
+        else if (!known) SetStatus(IntegrationId.Fiio, IntegrationState.Waiting, "Looking for your K13 R2R\u2026");
+        else if (away) SetStatus(IntegrationId.Fiio, IntegrationState.Waiting, "Out of reach or switched off");
+        else SetStatus(IntegrationId.Fiio, IntegrationState.Connected, RoomView.FiioName(_config.Fiio));
+
+        FiioDeviceList.Children.Clear();
+        var color = Integration(IntegrationId.Fiio).Color;
+        void Pick(string address, string name)
+        {
+            (_config!.Fiio.Address, _config.Fiio.Name) = (address, name);
+            CollectAndSave();
+            RefreshFiioStatus();
+        }
+        if (on && known)
+            FiioDeviceList.Children.Add(BuildDeviceRow(MaterialIconKind.Amplifier, color, RoomView.FiioName(_config.Fiio), away ? "Out of reach or off" : "2 lights, over Bluetooth", null));
+        else if (on && choose)
+            foreach (var (address, name) in fiio!.Found)
+                FiioDeviceList.Children.Add(BuildDeviceRow(MaterialIconKind.Amplifier, color, name.Replace("FIIO", "FiiO"), $"Ends in {address & 0xFFFF:X4}",
+                    UiKit.LinkRow(MaterialIconKind.Check, "This one", true, () => Pick(address.ToString("X12"), name))));
+        TxtFiioDevices.Text = choose ? "Is this yours? A neighbor's would show up here too." : "Not found yet. Switch it on, and turn on Bluetooth on this PC.";
+        TxtFiioDevices.Visibility = on && known ? Visibility.Collapsed : Visibility.Visible;
+    }
+
     private static bool IsGHubRunning()
     {
         try

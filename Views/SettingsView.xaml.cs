@@ -100,6 +100,8 @@ public partial class SettingsView : UserControl
         ChkCorsairEnabled.Unchecked += OnCorsairEnabledChanged;
         ChkLogitechEnabled.Checked += OnLogitechEnabledChanged;
         ChkLogitechEnabled.Unchecked += OnLogitechEnabledChanged;
+        ChkFiioEnabled.Checked += OnFiioEnabledChanged;
+        ChkFiioEnabled.Unchecked += OnFiioEnabledChanged;
         OnSwitch(ChkVmEnabled, RefreshVmStatus);
 
         // SignalRGB
@@ -150,7 +152,7 @@ public partial class SettingsView : UserControl
         PaintStageGlows();
         SldN3IdleSleep.AccentColor = ThemeManager.Accent;
         foreach (var sw in new[] { ChkStartWithWindows, ChkAutoSuggestLayout, ChkHaEnabled, ChkObsEnabled, ChkObsReplayFlash, ChkVmEnabled,
-                     ChkCorsairEnabled, ChkLogitechEnabled, ChkSignalRgbEnabled, ChkSignalRgbProfileSync, ChkGoveeEnabled, ChkGoveeCloudEnabled })
+                     ChkCorsairEnabled, ChkLogitechEnabled, ChkFiioEnabled, ChkSignalRgbEnabled, ChkSignalRgbProfileSync, ChkGoveeEnabled, ChkGoveeCloudEnabled })
             sw.Repaint();
         if (_config == null) return;
         RefreshDevicesPage();
@@ -217,6 +219,7 @@ public partial class SettingsView : UserControl
         {
             RefreshCorsairStatus();
             RefreshLogitechStatus();
+            RefreshFiioStatus();
         }
     }
 
@@ -311,6 +314,8 @@ public partial class SettingsView : UserControl
         RefreshCorsairStatus();
         ChkLogitechEnabled.IsChecked = config.Logitech.Enabled;
         RefreshLogitechStatus();
+        ChkFiioEnabled.IsChecked = config.Fiio.Enabled;
+        RefreshFiioStatus();
 
         // SignalRGB
         ChkSignalRgbEnabled.IsChecked = config.SignalRgb.Enabled;
@@ -414,6 +419,7 @@ public partial class SettingsView : UserControl
         // Corsair iCUE
         _config.Corsair.Enabled = ChkCorsairEnabled.IsChecked == true;
         _config.Logitech.Enabled = ChkLogitechEnabled.IsChecked == true;
+        _config.Fiio.Enabled = ChkFiioEnabled.IsChecked == true;
 
         // SignalRGB
         _config.SignalRgb.Enabled = ChkSignalRgbEnabled.IsChecked == true;
