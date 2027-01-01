@@ -300,6 +300,9 @@ internal sealed class FiioLights : IDisposable
                 _service = (await _device.GetGattServicesForUuidAsync(FiioProtocol.ServiceId, attempt == 0 ? BluetoothCacheMode.Cached : BluetoothCacheMode.Uncached)).Services.FirstOrDefault();
                 if (_service != null)
                 {
+                    // Otherwise Windows keeps every other app out, such as Wolf EQ
+                    var open = await _service.OpenAsync(GattSharingMode.SharedReadAndWrite);
+                    if (open is not (GattOpenStatus.Success or GattOpenStatus.AlreadyOpened)) throw new InvalidOperationException($"in use by another app, {open}");
                     _write = (await _service.GetCharacteristicsForUuidAsync(FiioProtocol.WriteId)).Characteristics.FirstOrDefault();
                     _notify = (await _service.GetCharacteristicsForUuidAsync(FiioProtocol.NotifyId)).Characteristics.FirstOrDefault();
                 }
