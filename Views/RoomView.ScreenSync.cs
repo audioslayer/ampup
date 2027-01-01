@@ -375,9 +375,13 @@ public partial class RoomView
                     lights.Add(new(GoveeName(dev), dev.DeviceId, dev, RoomDevicePicture.ShapeFor(dev)));
         if (_config.Corsair.Enabled && _corsairSync?.IsAvailable == true)
             lights.Add(new("Corsair iCUE", DreamSyncController.CorsairTarget, _config.Corsair, RoomDeviceShape.LinkHub));
+        if (_config.Logitech.Enabled && App.Logitech is { } logitech)
+            foreach (var device in logitech.Devices)
+                if (!device.Away && _config.Logitech.Devices.FirstOrDefault(d => d.Id == device.Id) is { PoweredOn: true, SyncWithAmpUp: true } settings)
+                    lights.Add(new(device.Name, device.Id, settings, ShapeFor(device)));
         if (lights.Count == 0)
         {
-            GlassDialog.ShowInfo("Turn on a Govee light on your network, or Corsair iCUE, first.", "No lights to match", Window.GetWindow(this));
+            GlassDialog.ShowInfo("Turn on a Govee light on your network, Corsair iCUE or a Logitech device first.", "No lights to match", Window.GetWindow(this));
             return;
         }
 

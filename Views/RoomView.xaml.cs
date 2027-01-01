@@ -359,12 +359,15 @@ public partial class RoomView : UserControl
         else if (_config.Corsair.Enabled)
             parts.Add("iCUE connecting");
 
+        if (_config.Logitech.Enabled && LogitechDevices.Count is > 0 and var logitech)
+            parts.Add(logitech == 1 ? "1 Logitech device" : $"{logitech} Logitech devices");
+
         if (parts.Count > 0)
         {
             _topStatusDot.Background = Brush("#00E676");
             _topStatusLabel.Text = string.Join("  ·  ", parts);
         }
-        else if (lanEnabled || cloudEnabled || _config.Corsair.Enabled)
+        else if (lanEnabled || cloudEnabled || _config.Corsair.Enabled || _config.Logitech.Enabled)
         {
             _topStatusDot.Background = Brush("#FFB800");
             _topStatusLabel.Text = "No lights yet, set them up in Settings";
@@ -428,7 +431,7 @@ public partial class RoomView : UserControl
         if (_config == null) return;
 
         bool hasGovee = _config.Ambience.GoveeEnabled || _config.Ambience.GoveeCloudEnabled;
-        bool hasCorsair = _config.Corsair.Enabled;
+        bool hasCorsair = _config.Corsair.Enabled || _config.Logitech.Enabled; // lights of the PC itself
         bool hasAnyDevices = _config.Ambience.GoveeDevices.Count > 0 || _cloudDevices.Count > 0
             || (_corsairSync?.Devices.Count > 0);
 
@@ -3867,13 +3870,14 @@ public partial class RoomView : UserControl
         return config.Ambience.GoveeEnabled
             || config.Ambience.GoveeCloudEnabled
             || config.Corsair.Enabled
+            || config.Logitech.Enabled
             || config.HomeAssistant.Enabled
             || config.Ambience.SyncRoomToTurnUp;
     }
 
     private static bool HasActiveRoomEffectTarget(AppConfig config)
     {
-        if (config.Corsair.Enabled || config.HomeAssistant.Enabled || config.Ambience.SyncRoomToTurnUp)
+        if (config.Corsair.Enabled || config.Logitech.Enabled || config.HomeAssistant.Enabled || config.Ambience.SyncRoomToTurnUp)
             return true;
 
         return (config.Ambience.GoveeEnabled || config.Ambience.GoveeCloudEnabled)
@@ -4517,6 +4521,8 @@ public partial class RoomView : UserControl
         if (scene != null && musicReactive && analyzer != null)
             scene = _musicRenderer.Light is { } beat ? scene.Value with { Beat = beat } : null;
         if (scene != null) scene = scene.Value with { Path = PathNow(config) };
+        if (config.Logitech.Enabled)
+            ShowOnLogitech(config, linearColors, frameForSync, picture is { } whole ? whole with { Path = PathNow(config) } : null, scene, musicReactive);
 
         if (_stageShown) _roomFrame = (byte[])frameForSync.Clone(); // the stage on the Room page
 
@@ -4702,6 +4708,8 @@ public partial class RoomView : UserControl
         }
         if (_corsairSync?.IsAvailable == true && config.Corsair.Enabled)
             lights.AddRange(from device in _corsairSync.Devices where !string.IsNullOrWhiteSpace(device.Id) && device.LedCount > 0 select (device.Id, 12, false));
+        if (config.Logitech.Enabled && !_roomPatternCorsairOnly)
+            lights.AddRange(from device in LogitechDevices where !device.Away select (device.Id, 1, true));
         return _path = (_spatialMapper ?? NoLayout).PathThrough(lights);
     }
 

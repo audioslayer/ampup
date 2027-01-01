@@ -191,6 +191,7 @@ public partial class SettingsView
         loaded.Ambience = _config.Ambience;
         loaded.VoiceMeeter = _config.VoiceMeeter;
         loaded.Corsair = _config.Corsair;
+        loaded.Logitech = _config.Logitech;
         loaded.SignalRgb = _config.SignalRgb;
         loaded.DiscordRpc = _config.DiscordRpc;
         loaded.Spotify = _config.Spotify;

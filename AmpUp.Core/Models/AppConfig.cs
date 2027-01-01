@@ -50,6 +50,7 @@ public class AppConfig
     public bool AutoCheckUpdates { get; set; } = true;
     public bool HasShownAudioGuide { get; set; } = false;
     public CorsairConfig Corsair { get; set; } = new();
+    public LogitechConfig Logitech { get; set; } = new();
     public SpotifyConfig Spotify { get; set; } = new();
     public List<DeviceGroup> Groups { get; set; } = new();
     /// <summary>Named app groups shared by any knob / encoder whose Target is "apps".</summary>
@@ -96,6 +97,31 @@ public class CorsairConfig : AmpUp.Core.Engine.ILightColorMatch
     public string SelectedMural { get; set; } = "";
     public bool SyncToGlobal { get; set; } = true; // Corsair follows Global tab effects
     // Screen Sync color matching (Room > Screen Sync > Match colors)
+    public int WhiteBalanceR { get; set; } = 100;
+    public int WhiteBalanceG { get; set; } = 100;
+    public int WhiteBalanceB { get; set; } = 100;
+    public float ColorDepth { get; set; } = AmpUp.Core.Engine.LightColorMatch.DefaultDepth;
+    public float DimCurve { get; set; } = AmpUp.Core.Engine.LightColorMatch.DefaultDim;
+}
+
+/// <summary>Logitech mice, keyboards, headsets and speakers, without G HUB.</summary>
+public class LogitechConfig
+{
+    public bool Enabled { get; set; } = false;
+    /// <summary>Replaced as a whole when a device is added, since the workers read it.</summary>
+    public List<LogitechDeviceConfig> Devices { get; set; } = new();
+}
+
+public class LogitechDeviceConfig : AmpUp.Core.Engine.ILightColorMatch
+{
+    public string Id { get; set; } = "";
+    public string Name { get; set; } = "";
+    public bool PoweredOn { get; set; } = true;
+    /// <summary>When false, it keeps its own lighting.</summary>
+    public bool SyncWithAmpUp { get; set; } = true;
+    public int Brightness { get; set; } = 100;
+    /// <summary>Goes dark after a few minutes without input, to save the battery.</summary>
+    public bool RestWhenIdle { get; set; } = true;
     public int WhiteBalanceR { get; set; } = 100;
     public int WhiteBalanceG { get; set; } = 100;
     public int WhiteBalanceB { get; set; } = 100;

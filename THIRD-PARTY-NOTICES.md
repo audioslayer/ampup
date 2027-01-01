@@ -7,7 +7,7 @@ Amp Up uses ideas and formats from these projects. Thank you!
 - **[govee-tv-backlight-sync](https://github.com/theoryofchao/govee-tv-backlight-sync)**: letting the strongest color on the screen win (`AmpUp.Core/Engine/VividColor.cs`).
   Copyright (c) 2026 theoryofchao
 
-Both are under the MIT License:
+The two projects above are under the MIT License:
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -26,3 +26,10 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+---
+
+The Logitech lights are our own code. What the devices understand is documented by the work of
+[Solaar](https://github.com/pwr-Solaar/Solaar), [libratbag](https://github.com/libratbag/libratbag) and
+[OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB). No code of theirs is included. Logitech and G HUB are
+trademarks of Logitech; Amp Up is not affiliated with them.

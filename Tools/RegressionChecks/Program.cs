@@ -1356,6 +1356,39 @@ using (var obsRgb = new RgbController())
         "Only known models without LAN use Bluetooth (and only when allowed)");
 }
 
+// ── Logitech lights ──
+{
+    var color = LogitechProtocol.Color(1, 7, false, 1, 1, 10, 20, 30);
+    Check(color.Length == 20 && Convert.ToHexString(color) == "1101073A01010A141E020000000000000000000000"[..40], "Logitech: the color packet a G502 Lightspeed took");
+    var newer = LogitechProtocol.Color(0xFF, 9, true, 0, 2, 1, 2, 3);
+    Check(newer[1] == 0xFF && newer[3] == 0x1A && newer[9] == 0 && newer[16] == 1, "Logitech: newer devices get the color in memory only");
+    Check(LogitechProtocol.Control(1, 7, false, true).AsSpan(3, 3).SequenceEqual(new byte[] { 0x8A, 1, 1 }) && LogitechProtocol.Control(1, 7, false, false).AsSpan(3, 3).SequenceEqual(new byte[] { 0x8A, 0, 0 })
+          && LogitechProtocol.Control(1, 7, true, true).AsSpan(3, 4).SequenceEqual(new byte[] { 0x5A, 1, 3, 5 }) && LogitechProtocol.Control(1, 7, true, false).AsSpan(3, 4).SequenceEqual(new byte[] { 0x5A, 1, 0, 0 }),
+        "Logitech: lights are taken over and given back");
+    Check(LogitechProtocol.IsAnswer(color, color) && !LogitechProtocol.IsAnswer(newer, color)
+          && LogitechProtocol.IsRefusal(new byte[] { 0x11, 1, 0xFF, 7, 0x3A, 5, 0 }, color) && !LogitechProtocol.IsRefusal(new byte[] { 0x11, 1, 0xFF, 7, 0x3B, 5, 0 }, color), "Logitech: answers to other programs are ignored");
+    Check(LogitechProtocol.PercentOf(4300) == 100 && LogitechProtocol.PercentOf(4001) is > 80 and < 90 && LogitechProtocol.PercentOf(3671) == 10 && LogitechProtocol.PercentOf(3000) == 0, "Logitech: battery from its voltage");
+
+    LogitechDevice Device(LogitechKind kind, params int[] places) => new()
+        { Id = "x", Name = "x", Kind = kind, Wireless = true, Zones = places.Select((p, i) => new LogitechZone((byte)i, p, 1)).ToArray() };
+    var mouse = Device(LogitechKind.Mouse, 1, 2);
+    Check(DeskLightMusic.TakesHighs(mouse, 0) && !DeskLightMusic.TakesHighs(mouse, 1) && !DeskLightMusic.TakesHighs(Device(LogitechKind.Mouse, 1), 0)
+          && !DeskLightMusic.TakesHighs(Device(LogitechKind.Speakers, 3, 4), 1), "Logitech: bass on the logo, high notes on the second light of a mouse only");
+    var desk = new DeskLightMusic();
+    BeatSnapshot Beat(int kicks, int hats, float loud) => new(new BeatHit(kicks, 1f, 0), default, new BeatHit(hats, 1f, 0), loud, loud, loud, true);
+    for (int i = 0; i < 60; i++) desk.Advance(Beat(1, 1, 0.1f), 0.05f);
+    var calm = desk.Light((0, 90, 0), false, false);
+    desk.Advance(Beat(2, 1, 0.1f), 0.05f);
+    var hit = desk.Light((0, 90, 0), false, false);
+    var other = desk.Light((0, 90, 0), true, false);
+    Check(hit.G > 220 && calm.G < 40 && other.G < 40 && hit.R == 0, $"Logitech: a kick lights the logo up and leaves the other one ({calm.G} -> {hit.G}, {other.G})");
+    for (int i = 0; i < 10; i++) desk.Advance(Beat(2, 1, 1f), 0.05f);
+    int loudG = desk.Light((0, 90, 0), true, true).G;
+    for (int i = 0; i < 20; i++) desk.Advance(Beat(2, 1, 0.1f), 0.05f);
+    Check(loudG > 200 && desk.Light((0, 90, 0), true, true).G < 40, "Logitech: VU Fill is as bright as the music is loud");
+    Check(new AppConfig().Logitech.Enabled == false, "Logitech stays off until it's switched on");
+}
+
 // ── Background idle CPU / lazy HardwareMonitorService & HALightSync ──
 {
     var hwType = typeof(App).Assembly.GetType("AmpUp.HardwareMonitorService")!;

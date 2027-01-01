@@ -16,7 +16,7 @@ namespace AmpUp.Views;
 // Settings for each service are in SettingsView.Services.cs.
 public partial class SettingsView
 {
-    private enum IntegrationId { Govee, Corsair, SignalRgb, HomeAssistant, Obs, VoiceMeeter, Discord, Spotify }
+    private enum IntegrationId { Govee, Corsair, SignalRgb, HomeAssistant, Obs, VoiceMeeter, Discord, Spotify, Logitech }
 
     private enum IntegrationState { Off, NotSetUp, Waiting, Connected, Problem }
 
@@ -62,6 +62,11 @@ public partial class SettingsView
             (MaterialIconKind.SofaOutline, "Part of your room", "Your PC's lights join the effects on the Room page"),
             (MaterialIconKind.Fan, "Fans on a knob", "Pump and case fan speed"),
             (MaterialIconKind.GestureTapButton, "Lights on a button", "Turn them on or off"));
+        Add(IntegrationId.Logitech, "Logitech", 0x00B8FC, MaterialIconKind.Mouse, true, LogitechIntegration, ChkLogitechEnabled,
+            (MaterialIconKind.SofaOutline, "Part of your room", "Your mouse, keyboard or headset joins the effects on the Room page"),
+            (MaterialIconKind.MusicNote, "Hits with the music", "Bass on the logo, high notes on the second light"),
+            (MaterialIconKind.MonitorShimmer, "Follows your screen", "With Screen Sync and Game Mode"),
+            (MaterialIconKind.BatteryHeartVariant, "Easy on the battery", "Rests while you're away"));
         Add(IntegrationId.SignalRgb, "SignalRGB", 0xB57BFF, MaterialIconKind.PaletteSwatchOutline, true, SignalRgbIntegration, ChkSignalRgbEnabled,
             (MaterialIconKind.Knob, "Turn Up lights", "SignalRGB effects run on your knobs"),
             (MaterialIconKind.GestureTapButton, "Effects on a button", "Pick one, go through a list, or black out"),
@@ -93,6 +98,7 @@ public partial class SettingsView
         AutoColumns(IntegrationFeatureList, 230, 4);
         AutoColumns(GoveeDeviceList, 200, 4);
         AutoColumns(CorsairDeviceList, 200, 4);
+        AutoColumns(LogitechDeviceList, 200, 4);
         InitServices();
 
         BtnIntegrationSetupGuide.Click += OnIntegrationSetupGuide;
@@ -194,13 +200,14 @@ public partial class SettingsView
     {
         _selectedIntegration = id;
         if (id == IntegrationId.Corsair) RefreshCorsairStatus();
+        if (id == IntegrationId.Logitech) RefreshLogitechStatus();
         RefreshIntegrationNav();
         RefreshIntegrationBody();
     }
 
     /// <summary>
     /// Deep-link entry point: open Settings → Integrations on a service
-    /// ("govee", "corsair", "signalrgb", "homeassistant", "obs", "voicemeeter", "discord", "spotify").
+    /// ("govee", "corsair", "logitech", "signalrgb", "homeassistant", "obs", "voicemeeter", "discord", "spotify").
     /// Unknown keys just open the tab on the last selected service.
     /// </summary>
     public void ShowIntegration(string key)
@@ -288,6 +295,7 @@ public partial class SettingsView
             case IntegrationId.Obs: OnObsSetupGuide(sender, e); break;
             case IntegrationId.VoiceMeeter: OnVmSetupGuide(sender, e); break;
             case IntegrationId.Corsair: OnCorsairSetupGuide(sender, e); break;
+            case IntegrationId.Logitech: OnLogitechSetupGuide(); break;
             case IntegrationId.SignalRgb: OnSignalRgbSetupGuide(sender, e); break;
         }
     }
@@ -329,6 +337,13 @@ public partial class SettingsView
         var guide = new AmpUp.Controls.CorsairSetupGuide { Owner = Window.GetWindow(this) };
         if (guide.ShowDialog() != true || !guide.WasSuccessful) return;
         ChkCorsairEnabled.IsChecked = true; // OnCorsairEnabledChanged saves
+    }
+
+    private void OnLogitechSetupGuide()
+    {
+        var guide = new AmpUp.Controls.LogitechSetupGuide { Owner = Window.GetWindow(this) };
+        if (guide.ShowDialog() != true || !guide.WasSuccessful) return;
+        ChkLogitechEnabled.IsChecked = true; // OnLogitechEnabledChanged saves
     }
 
     private void OnSignalRgbSetupGuide(object sender, RoutedEventArgs e)

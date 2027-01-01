@@ -140,10 +140,10 @@ public static class IntegrationAppIcons
     // (OBS, VoiceMeeter, Govee, SignalRGB, Corsair) so the card still shows the real brand mark.
     private static BitmapSource? LoadBundled(string app)
     {
-        if (app is not ("obs" or "voicemeeter" or "govee" or "signalrgb" or "corsair")) return null;
+        if (app is not ("obs" or "voicemeeter" or "govee" or "signalrgb" or "corsair" or "logitech")) return null;
         var bmp = new BitmapImage();
         bmp.BeginInit();
-        bmp.UriSource = new Uri($"pack://application:,,,/Assets/integrations/{app}.png", UriKind.Absolute);
+        bmp.UriSource = new Uri($"pack://application:,,,/AmpUp;component/Assets/integrations/{app}.png", UriKind.Absolute);
         bmp.CacheOption = BitmapCacheOption.OnLoad;
         bmp.EndInit();
         bmp.Freeze();

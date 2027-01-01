@@ -76,6 +76,9 @@ public partial class App : Application
     internal static VoiceMeeterIntegration? VoiceMeeter => (Current as App)?._vm;
     private GoveeBleController? _goveeBle;
     /// <summary>Bluetooth path for Govee lights without LAN (e.g. DreamView G1S Pro).</summary>
+    /// <summary>Logitech mice, keyboards and more, without G HUB.</summary>
+    private LogitechLights? _logitech;
+    internal static LogitechLights? Logitech => (Current as App)?._logitech;
     internal static GoveeBleController? GoveeBle => (Current as App)?._goveeBle;
     internal RoomView? MainWindowRoomView => _mainWindow?.GetRoomView();
     private RadialWheelOverlay? _radialWheel;
@@ -282,6 +285,8 @@ public partial class App : Application
         _ambienceSync = new AmbienceSync(_config.Ambience);
         _goveeBle = new GoveeBleController(() => _config, RefreshStreamControllerDynamicStateVisuals);
         _goveeBle.Sync(_config);
+        _logitech = new LogitechLights(NativeMethods.GetIdleMilliseconds);
+        _logitech.Changed += () => Dispatcher.BeginInvoke(OnLogitechChanged);
         _rgb.OnFrameReady += _ambienceSync.OnFrame;
 
         // Corsair iCUE sync
@@ -382,6 +387,20 @@ public partial class App : Application
             // Forward to Turn Up hardware LEDs when enabled
             if (_config.Ambience.ScreenSync.SyncToTurnUp)
                 _rgb.SetScreenSyncColors(forLeds);
+
+            // Logitech devices lie in front of the screen: the part of it above them
+            if (_config.Logitech.Enabled && _logitech is { } logitech)
+                foreach (var device in logitech.Devices)
+                {
+                    var spots = new (byte, byte, byte)[device.Zones.Length];
+                    if (test?.Lights(device.Id) != false)
+                        for (int z = 0; z < spots.Length; z++)
+                        {
+                            int led = spots.Length > 1 ? 5 + 4 * z / (spots.Length - 1) : 7;
+                            spots[z] = LightColorMatch.Apply((frame[led * 3], frame[led * 3 + 1], frame[led * 3 + 2]), logitech.SettingsOf(device.Id));
+                        }
+                    logitech.Show(device.Id, spots);
+                }
 
             // Forward to Corsair when in dreamview mode
             if (_corsairSync?.IsAvailable == true && _config.Corsair.Enabled
@@ -1543,6 +1562,7 @@ public partial class App : Application
         ConfigureGameModeTimer();
         _ambienceSync?.UpdateConfig(_config.Ambience);
         _goveeBle?.Sync(_config);
+        _logitech?.Sync(_config.Logitech);
         _dreamSync?.UpdateConfig(_config.Ambience.ScreenSync, _config.Ambience);
         // Clear Turn Up screen sync override when neither screen sync nor room mixer is active
         if ((!_config.Ambience.ScreenSync.Enabled || !_config.Ambience.ScreenSync.SyncToTurnUp)
@@ -2936,6 +2956,7 @@ public partial class App : Application
         var spotify = _config.Spotify;
         var voiceMeeter = _config.VoiceMeeter;
         var corsair = _config.Corsair;
+        var logitech = _config.Logitech;
         var tabs = _config.TabSelection;
 
         _config = profile;
@@ -2955,6 +2976,7 @@ public partial class App : Application
         _config.Spotify = spotify;
         _config.VoiceMeeter = voiceMeeter;
         _config.Corsair = corsair;
+        _config.Logitech = logitech;
         _config.TabSelection = tabs;
         ConfigManager.Save(_config);
         ApplyRgbConfig();
@@ -3011,6 +3033,7 @@ public partial class App : Application
     private void InitializeHardwareDeferred()
     {
         UpdateVolumeKeys();
+        _logitech?.Sync(_config.Logitech); // looks for devices on its own threads
 
         // Corsair — SDK init can stall for a few hundred ms if iCUE is
         // sleeping. Run it on a background thread so we don't block.
@@ -4239,11 +4262,32 @@ public partial class App : Application
             });
     }
 
+    /// <summary>New devices get settings of their own, and the pages show what changed.</summary>
+    private void OnLogitechChanged()
+    {
+        if (_logitech == null || !_config.Logitech.Enabled) return;
+        var known = _config.Logitech.Devices;
+        var added = _logitech.Devices.Where(d => known.All(k => k.Id != d.Id)).Select(d => new LogitechDeviceConfig { Id = d.Id, Name = d.Name }).ToList();
+        if (added.Count > 0)
+        {
+            _config.Logitech.Devices = known.Concat(added).ToList();
+            ConfigManager.Save(_config);
+        }
+        _mainWindow?.OnLogitechChanged();
+    }
+
+    private void SetLogitechPower(bool on)
+    {
+        foreach (var device in _config.Logitech.Devices)
+            if (device.SyncWithAmpUp) device.PoweredOn = on;
+    }
+
     /// <summary>Switch on every room light that is off, without choosing what they show.</summary>
     private void TurnRoomLightsOn()
     {
         _roomForcedWhite = false;
         _roomLightsOn = true;
+        SetLogitechPower(true);
         foreach (var dev in _config.Ambience.GoveeDevices)
             if (dev.SyncWithAmpUp && !dev.PoweredOn) SetGoveePower(dev, true);
         foreach (var light in _config.Ambience.HomeAssistantLights ?? new List<HALightConfig>())
@@ -4755,6 +4799,10 @@ public partial class App : Application
     {
         bool repeatedOff = pctRoom == 0 && _roomKnobAtZero;
         _roomKnobAtZero = pctRoom == 0;
+        SetLogitechPower(pctRoom > 0);
+        if (pctRoom > 0)
+            foreach (var device in _config.Logitech.Devices)
+                if (device.SyncWithAmpUp) device.Brightness = pctRoom;
 
         if (pctRoom == 0)
         {
@@ -4925,6 +4973,7 @@ public partial class App : Application
             // Govee devices with SyncWithAmpUp=false must stay untouched.
             _roomForcedWhite = false;
             _roomLightsOn = false;
+            SetLogitechPower(false);
 
             foreach (var dev in _config.Ambience.GoveeDevices)
             {
@@ -5009,6 +5058,9 @@ public partial class App : Application
         // effect immediately on segment devices.
         _ambienceSync?.ClearAllSegmentTracking();
 
+        SetLogitechPower(true);
+        _logitech?.Hold(W, W, W);
+
         // Corsair: park it on static white.
         if (_corsairSync is { } corsairW)
         {
@@ -5030,6 +5082,7 @@ public partial class App : Application
     {
         _roomForcedWhite = false; // any normal room toggle exits forced-white mode
         _roomLightsOn = !_roomLightsOn;
+        SetLogitechPower(_roomLightsOn);
 
         // Toggle all Govee devices (LAN + Cloud-only like the H604C G1S Pro)
         bool anyGoveeOn = false;
@@ -6374,6 +6427,7 @@ public partial class App : Application
         _ha?.Dispose();
         _obs?.Dispose();
         _goveeBle?.Dispose();
+        _logitech?.Dispose();
         _vm?.Dispose();
         _ambienceSync?.Dispose();
         _dreamSync?.Dispose();

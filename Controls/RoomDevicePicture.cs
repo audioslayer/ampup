@@ -3,7 +3,7 @@ using System.Windows.Media;
 
 namespace AmpUp.Controls;
 
-public enum RoomDeviceShape { Strip, Bars, WallBars, Panels, Backlight, Bulb, Lamp, Keyboard, Mouse, Headset, Memory, Fan, TurnUp, Rope, GamingBacklight, FanController, LinkHub }
+public enum RoomDeviceShape { Strip, Bars, WallBars, Panels, Backlight, Bulb, Lamp, Keyboard, Mouse, Headset, Memory, Fan, TurnUp, Rope, GamingBacklight, FanController, LinkHub, GamingMouse }
 
 /// <summary>
 /// A room light as it looks on the wall or desk, glowing in the colors it's showing. Drawn in a
@@ -57,6 +57,7 @@ public sealed class RoomDevicePicture : FrameworkElement
         return shape switch
         {
             RoomDeviceShape.Bulb => Of(0xA855F7),
+            RoomDeviceShape.GamingMouse => Of(0x22D3EE, 0x00B8FC),
             RoomDeviceShape.Bars => Of(0x22D3EE, 0x3B82F6, 0xA855F7, 0xEC4899, 0xFB7185),
             RoomDeviceShape.WallBars => Of(0x22D3EE, 0x3B82F6, 0x8B5CF6, 0xEC4899, 0xF97316, 0xFACC15),
             RoomDeviceShape.Rope => Of(0x2DD4BF, 0x3B82F6, 0xA855F7, 0xF43F5E, 0xFB923C),
@@ -259,6 +260,22 @@ public sealed class RoomDevicePicture : FrameworkElement
                 dc.DrawRoundedRectangle(Fill(0.2), null, new Rect(57, 22, 6, 14), 3, 3);
                 dc.DrawEllipse(Fill(0.8), null, new Point(60, 58), 7, 7);
                 break;
+            case RoomDeviceShape.GamingMouse:
+                // Seen from above: a wide thumb rest, split buttons, a metal wheel, three bars beside it and the logo in the palm
+                dc.DrawGeometry(Body, Edge, MouseShell);
+                dc.DrawGeometry(Dark, null, MouseGrip);
+                dc.DrawGeometry(MouseShine, null, MouseShell);
+                var seam = new Pen(Dark, 1.4);
+                dc.DrawLine(seam, new Point(61, 7), new Point(61, 40));
+                dc.DrawLine(seam, new Point(41, 41), new Point(61, 40));
+                dc.DrawLine(seam, new Point(61, 40), new Point(81, 41));
+                dc.DrawRoundedRectangle(Dark, null, new Rect(56.5, 12, 9, 20), 4.5, 4.5);
+                dc.DrawRoundedRectangle(Plastic, null, new Rect(58, 14, 6, 16), 3, 3);
+                for (int notch = 0; notch < 4; notch++) dc.DrawLine(new Pen(Dark, 0.9), new Point(58, 17 + notch * 3.4), new Point(64, 17 + notch * 3.4));
+                for (int bar = 0; bar < 3; bar++) dc.DrawRoundedRectangle(Fill(0), null, new Rect(44.5, 17 + bar * 6, 2.8, 4.4), 1.2, 1.2);
+                dc.DrawEllipse(Stroke(1, 1, 60).Brush, null, new Point(61, 62), 10.5, 10.5);
+                dc.DrawGeometry(null, Stroke(1, 3), MouseLogo);
+                break;
             case RoomDeviceShape.Headset:
                 Arc(dc, new Point(60, 46), 30, 180, 360, 16, 6, 0, 1);
                 dc.DrawRoundedRectangle(Fill(0), Edge, new Rect(22, 44, 14, 28), 6, 6);
@@ -312,6 +329,11 @@ public sealed class RoomDevicePicture : FrameworkElement
         }
     }
 
+    private static readonly Geometry MouseShell = Frozen(Geometry.Parse("M 47,7 C 52,4 70,4 75,7 C 81,13 83,28 82,42 C 86,56 82,74 73,81 C 66,86 54,86 47,81 C 40,76 30,68 29,58 C 28,51 36,48 39,42 C 39,28 41,13 47,7 Z"));
+    private static readonly Geometry MouseGrip = Frozen(Geometry.Parse("M 38.5,45 C 41,54 41,66 46,77 C 38,72 32,65 31,58 C 30.5,52.5 36,50 38.5,45 Z"));
+    /// <summary>A plain ring where the logo glows.</summary>
+    private static readonly Geometry MouseLogo = Frozen(Geometry.Parse("M 67.5,62 A 6.5,6.5 0 1 1 54.5,62 A 6.5,6.5 0 1 1 67.5,62 Z"));
+    private static readonly Brush MouseShine = Frozen(new LinearGradientBrush(Color.FromArgb(0x30, 255, 255, 255), Color.FromArgb(0, 255, 255, 255), 75));
     private static readonly Geometry BulbDome = Frozen(Geometry.Parse("M 60,5 C 75,5 84,16 84,29 C 84,42 73,48 71.5,58 L 48.5,58 C 47,48 36,42 36,29 C 36,16 45,5 60,5 Z"));
     private static readonly Geometry BulbNeck = Frozen(Geometry.Parse("M 47.5,56 L 72.5,56 L 70,67 L 50,67 Z"));
     private static readonly Brush BulbShade = Frozen(new RadialGradientBrush(new GradientStopCollection

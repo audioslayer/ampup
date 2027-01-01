@@ -384,6 +384,10 @@ internal static partial class DynamicKeyStateProvider
                 // The Turn Up can be the only light the room effects have
                 if (cfg.Ambience.SyncRoomToTurnUp && cfg.Ambience.GoveeDevices.Count == 0 && !SyncedHaLights(cfg).Any()) return true;
 
+                // So can a Logitech mouse or keyboard
+                if (cfg.Logitech.Enabled && cfg.Ambience.GoveeDevices.Count == 0 && !SyncedHaLights(cfg).Any()
+                    && cfg.Logitech.Devices.Any(d => d.SyncWithAmpUp && d.PoweredOn)) return true;
+
                 // Enabled Corsair lighting counts as "on" even in static mode
                 // (e.g. forced white). Only explicit "off" should read false.
                 if (cfg.Corsair.Enabled

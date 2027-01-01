@@ -98,6 +98,8 @@ public partial class SettingsView : UserControl
         // Corsair iCUE
         ChkCorsairEnabled.Checked += OnCorsairEnabledChanged;
         ChkCorsairEnabled.Unchecked += OnCorsairEnabledChanged;
+        ChkLogitechEnabled.Checked += OnLogitechEnabledChanged;
+        ChkLogitechEnabled.Unchecked += OnLogitechEnabledChanged;
         OnSwitch(ChkVmEnabled, RefreshVmStatus);
 
         // SignalRGB
@@ -148,7 +150,7 @@ public partial class SettingsView : UserControl
         PaintStageGlows();
         SldN3IdleSleep.AccentColor = ThemeManager.Accent;
         foreach (var sw in new[] { ChkStartWithWindows, ChkAutoSuggestLayout, ChkHaEnabled, ChkObsEnabled, ChkObsReplayFlash, ChkVmEnabled,
-                     ChkCorsairEnabled, ChkSignalRgbEnabled, ChkSignalRgbProfileSync, ChkGoveeEnabled, ChkGoveeCloudEnabled })
+                     ChkCorsairEnabled, ChkLogitechEnabled, ChkSignalRgbEnabled, ChkSignalRgbProfileSync, ChkGoveeEnabled, ChkGoveeCloudEnabled })
             sw.Repaint();
         if (_config == null) return;
         RefreshDevicesPage();
@@ -211,7 +213,11 @@ public partial class SettingsView : UserControl
         if (_settingsTabIndex == DevicesTabIndex) RefreshN3Keys();
         else if (_settingsTabIndex == GeneralTabIndex) BuildCardThemeSwatches();
         else if (_settingsTabIndex == ProfilesTabIndex) BuildProfileTiles();
-        else RefreshCorsairStatus();
+        else
+        {
+            RefreshCorsairStatus();
+            RefreshLogitechStatus();
+        }
     }
 
     // ── Layout helpers ─────────────────────────────────────────────────
@@ -303,6 +309,8 @@ public partial class SettingsView : UserControl
         // Corsair iCUE
         ChkCorsairEnabled.IsChecked = config.Corsair.Enabled;
         RefreshCorsairStatus();
+        ChkLogitechEnabled.IsChecked = config.Logitech.Enabled;
+        RefreshLogitechStatus();
 
         // SignalRGB
         ChkSignalRgbEnabled.IsChecked = config.SignalRgb.Enabled;
@@ -405,6 +413,7 @@ public partial class SettingsView : UserControl
 
         // Corsair iCUE
         _config.Corsair.Enabled = ChkCorsairEnabled.IsChecked == true;
+        _config.Logitech.Enabled = ChkLogitechEnabled.IsChecked == true;
 
         // SignalRGB
         _config.SignalRgb.Enabled = ChkSignalRgbEnabled.IsChecked == true;

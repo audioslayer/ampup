@@ -194,6 +194,50 @@ public partial class SettingsView
         PopulateCorsairDeviceList();
     }
 
+    // ── Logitech settings ──────────────────────────────────────────────
+
+    private void OnLogitechEnabledChanged(object sender, RoutedEventArgs e)
+    {
+        if (_loading) return;
+        CollectAndSave(); // starts looking
+        RefreshLogitechStatus();
+        RefreshIntegrationBody();
+    }
+
+    public void RefreshLogitechStatus()
+    {
+        bool on = ChkLogitechEnabled.IsChecked == true;
+        var devices = on ? App.Logitech?.Devices ?? Array.Empty<LogitechDevice>() : Array.Empty<LogitechDevice>();
+        bool hub = on && IsGHubRunning();
+        if (!on) SetStatus(IntegrationId.Logitech, IntegrationState.Off, "Off");
+        else if (devices.Count == 0) SetStatus(IntegrationId.Logitech, IntegrationState.Waiting, "Looking for devices\u2026");
+        else if (hub) SetStatus(IntegrationId.Logitech, IntegrationState.Waiting, "G HUB is open too, close it if the lights flicker");
+        else SetStatus(IntegrationId.Logitech, IntegrationState.Connected, devices.Count == 1 ? "1 device" : $"{devices.Count} devices");
+
+        LogitechDeviceList.Children.Clear();
+        var color = Integration(IntegrationId.Logitech).Color;
+        foreach (var dev in devices)
+        {
+            string about = dev.Zones.Length == 1 ? "1 light" : $"{dev.Zones.Length} lights";
+            if (dev.Away) about += ", asleep or off";
+            else if (dev.Battery >= 0) about += dev.Charging ? $", charging at {dev.Battery}%" : $", battery {dev.Battery}%";
+            LogitechDeviceList.Children.Add(BuildDeviceRow(RoomView.IconFor(dev.Kind), color, dev.Name, about, null));
+        }
+        TxtLogitechDevices.Text = "No lights found yet. Move the mouse or press a key to wake the device.";
+        TxtLogitechDevices.Visibility = devices.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private static bool IsGHubRunning()
+    {
+        try
+        {
+            var found = System.Diagnostics.Process.GetProcessesByName("lghub_agent");
+            foreach (var p in found) p.Dispose();
+            return found.Length > 0;
+        }
+        catch { return false; }
+    }
+
     /// <summary>True when the Corsair iCUE app is running (the SDK needs it).</summary>
     private static bool IsICueRunning()
     {

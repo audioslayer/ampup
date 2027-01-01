@@ -71,6 +71,14 @@ public partial class RoomView
                     ready ? "Check that iCUE sees them, then come back to this tab." : "Make sure iCUE is running, then come back to this tab."));
         }
 
+        if (_config.Logitech.Enabled)
+        {
+            var logitech = _stageLights.Where(l => l.Group == LightGroup.Logitech).ToList();
+            Section("Logitech", Count(logitech.Count, "device"), null, logitech.Count > 0 ? Cards(logitech)
+                : UiKit.EmptyState(MaterialIconKind.Mouse, "No Logitech lights found yet", "Move or switch on the device to wake it. It shows up here within a few seconds.",
+                    UiKit.LinkRow(MaterialIconKind.CogOutline, "Open Logitech settings", true, () => OpenIntegrations("logitech"))));
+        }
+
         // The slot below the header also says when Home Assistant isn't connected
         var haNote = new StackPanel();
         var add = ButtonsView.BuildV2BarButton(MaterialIconKind.Plus, "Add lights", filled: false, () => OpenHaLightPicker(haNote), out _);
@@ -630,11 +638,12 @@ public partial class RoomView
             picture.Show(new[] { a, ThemeManager.Mix(a, Colors.White, 0.35), a });
             pictures.Children.Add(picture);
         }
-        var tiles = new FlowColumns { MinColumnWidth = 220, MaxColumnWidth = 280, MaxColumns = 3, Gap = 8 };
+        var tiles = new FlowColumns { MinColumnWidth = 220, MaxColumnWidth = 280, MaxColumns = 4, Gap = 8 };
         foreach (var (name, detail, kind, color, key) in new[]
         {
             ("Govee", "Strips, bulbs and light bars", MaterialIconKind.LedStripVariant, GoveeColor, "govee"),
             ("Corsair iCUE", "Keyboards, fans and memory", MaterialIconKind.Keyboard, CorsairColor, "corsair"),
+            ("Logitech", "Mouse, keyboard and headset", MaterialIconKind.Mouse, LogitechColor, "logitech"),
             ("Home Assistant", "Any color light it knows", MaterialIconKind.HomeAssistant, HaLightCardColor, "homeassistant"),
         })
             tiles.Children.Add(CatalogPanel.BuildTile(new CatalogItem("", name, detail, kind, color, ""), false, false, () => OpenIntegrations(key), MaterialIconKind.ChevronRight));
