@@ -17,6 +17,7 @@ public sealed class DacLightShow
     };
     private static readonly float[] Hues = { 0, 50, 125, 175, 225, 285 };
 
+    private const float MinStrength = 0.35f; // like the other lights: softer hits are left out
     private int _kicks = -1, _step;
     private long _topAt = long.MinValue / 2, _knobAt = long.MinValue / 2, _kickAt = long.MinValue / 2;
 
@@ -58,9 +59,10 @@ public sealed class DacLightShow
         bool kick = false;
         if (beat is { } b)
         {
-            kick = b.Playing && _kicks >= 0 && b.Kick.Count != _kicks;
-            _kicks = b.Kick.Count;
-            if (kick) _kickAt = now;
+            if (_kicks < 0) _kicks = b.Kick.Count; // whatever played before
+            // The strength can still rise after the hit was first reported
+            kick = b.Playing && b.Kick.Count != _kicks && b.Kick.Strength >= MinStrength && b.Kick.AgeMs <= 150f;
+            if (kick) (_kicks, _kickAt) = (b.Kick.Count, now);
         }
         else _kicks = -1;
 

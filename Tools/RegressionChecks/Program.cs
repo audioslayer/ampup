@@ -1422,6 +1422,15 @@ using (var obsRgb = new RgbController())
     Check(Play(FiioPace.Calm, Blue, 500, true).Knob <= 31, "FiiO: Calm has a quarter of them");
     var still = Play(FiioPace.Beat, Blue, 500, false);
     Check(still is { Knob: 1, Top: 1 }, "FiiO: a still room is sent once");
+    var soft = new DacLightShow();
+    int softKnobs = 0;
+    for (long t = 0; t < 20_000; t += 50)
+    {
+        byte was = soft.Knob;
+        soft.Step(Blue, new BeatSnapshot(new BeatHit((int)(t / 500), 0.2f, 0), default, default, .5f, .5f, .5f, true), FiioPace.Beat, t);
+        if (soft.Knob != was) softKnobs++;
+    }
+    Check(softKnobs == 1, $"FiiO: soft hits, such as footsteps in a game, don't change it ({softKnobs})");
     Check(new AppConfig().Fiio is { Enabled: false, OwnLights: null }, "FiiO stays off until it's switched on");
 }
 

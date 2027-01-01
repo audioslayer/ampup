@@ -394,7 +394,8 @@ public partial class App : Application
                 _rgb.SetScreenSyncColors(forLeds);
 
             if (_config.Fiio.Enabled && test == null)
-                _fiio?.Show(x => { int led = Math.Clamp((int)(x * 15), 0, 14) * 3; return (frame[led], frame[led + 1], frame[led + 2]); }, null);
+                _fiio?.Show(x => { int led = Math.Clamp((int)(x * 15), 0, 14) * 3; return (frame[led], frame[led + 1], frame[led + 2]); },
+                    _config.Ambience.ScreenSync.SoundMode != ScreenSoundMode.Off ? _audioAnalyzer?.Beats.Read() : null);
 
             // Logitech devices lie in front of the screen: the part of it above them
             if (_config.Logitech.Enabled && _logitech is { } logitech)
