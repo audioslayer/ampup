@@ -175,6 +175,20 @@ internal sealed class PcLightsBus(ILightLine line) : IDisposable
     /// <returns>What it shows by itself, for <see cref="FreeBoard"/>. The first byte is its mode.</returns>
     public byte[] FindBoard()
     {
+        // Just after Amp Up starts the chip may not answer for a moment. Others can use the line between the tries.
+        foreach (int pause in new[] { 50, 100, 200, 400, 800, 1200 })
+        {
+            try { return LookForBoard(); }
+            catch (BusException ex) when (!ex.Stuck) { Retries++; Thread.Sleep(pause); }
+        }
+        return LookForBoard();
+    }
+
+    /// <summary>How often the motherboard had to be asked again.</summary>
+    public int Retries { get; private set; }
+
+    private byte[] LookForBoard()
+    {
         byte[] own = Array.Empty<byte>();
         Board = PcBoardKind.None;
         _asus = null;

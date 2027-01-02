@@ -135,6 +135,7 @@ internal sealed class PcLights : IDisposable
 
     private async Task<PcLightsState> ServeAsync(CancellationToken ct)
     {
+        var clock = System.Diagnostics.Stopwatch.StartNew();
         if (!PcLightsSetup.StartHelper()) { Logger.Log("PC lights: the helper didn't start"); return PcLightsState.Failed; }
         using var pipe = new NamedPipeClientStream(".", PcLightWire.Pipe, PipeDirection.InOut, PipeOptions.Asynchronous);
         try { await pipe.ConnectAsync(20_000, ct).ConfigureAwait(false); }
@@ -153,7 +154,7 @@ internal sealed class PcLights : IDisposable
                         (_sticks, _board) = (sticks, kindOfBoard);
                         // Plain static is most likely what Amp Up left there when it was ended the hard way
                         if (own.Length > 0 && (_config.OwnBoard == null || own[0] != 0x11)) _config.OwnBoard = Convert.ToHexString(own);
-                        Logger.Log($"PC lights: {sticks.Count} memory sticks ({string.Join(", ", sticks.Select(s => $"{s.Kind} {s.Lights}"))}), motherboard {kindOfBoard}");
+                        Logger.Log($"PC lights: {sticks.Count} memory sticks ({string.Join(", ", sticks.Select(s => $"{s.Kind} {s.Lights}"))}), motherboard {kindOfBoard}, after {clock.ElapsedMilliseconds} ms");
                         found = fresh = true;
                         Wake();
                     }
