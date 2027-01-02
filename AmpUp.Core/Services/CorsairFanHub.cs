@@ -33,7 +33,7 @@ internal sealed class CorsairFanHub : IDisposable
     private volatile bool _stop, _changed, _releasing;
     private double? _coolant;
     private long _lastRound = -1;
-    private int _rounds, _misses;
+    private int _rounds, _misses, _nextLook;
     private bool _toldFans, _looked;
     private int _frameParts, _part; // a frame for the lights comes in this many more parts after the first
     private HidStream? _stream;
@@ -213,7 +213,7 @@ internal sealed class CorsairFanHub : IDisposable
         _rounds++;
         if (!_looked || _rounds % (_fans.Count == 0 ? 20 : 120) == 0) FindFans();
         if (_fans.Count == 0) return;
-        if (!_changed && !_releasing && _rounds % 4 != 1) return;
+        if (!_changed && !_releasing && _rounds < _nextLook) return;
         _changed = false;
 
         var set = Ask(SetSpeeds);
@@ -235,12 +235,14 @@ internal sealed class CorsairFanHub : IDisposable
                 if (goal != now) fan.Tried = goal; // if it gets lost, the hub still has the last one, and that is ours too
                 else if (goal == fan.Icue) fan.Written = -1;
             }
+            // iCUE notes a few warnings in its log for every look, so look rarely while it has the fans
+            _nextLook = _rounds + (_fans.Values.Any(f => Ours(f) || f.Wanted >= 0) ? 8 : 40);
         }
         if (send.Count > 0)
         {
             try { Send(send.Select(s => (s.Key, s.Value)).ToList()); }
             catch { _changed = true; throw; }
-            _rounds = _rounds / 4 * 4; // look again in the next round
+            _nextLook = _rounds + 1; // see whether it arrived
             Written?.Invoke();
         }
         else if (_releasing) { _stop = true; _released.Set(); } // seen on the hub: iCUE's speeds are back
