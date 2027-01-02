@@ -683,7 +683,7 @@
                                                        Margin="12,0,0,0" VerticalAlignment="Center" ToolTip="Takes the driver off this PC" />
                                             <StackPanel VerticalAlignment="Center">
                                                 <TextBlock Text="PawnIO is installed" Style="{StaticResource STitle}" />
-                                                <TextBlock Text="Some anti-cheats block it, FACEIT for one. Remove it before you play those games." Style="{StaticResource SSub}" TextWrapping="Wrap" />
+                                                <TextBlock Text="In Amp Up only these lights use it, and it stays when you turn them off. FACEIT doesn't start while it's installed; other anti-cheats may block it too." Style="{StaticResource SSub}" TextWrapping="Wrap" />
                                             </StackPanel>
                                         </DockPanel>
                                     </Border>

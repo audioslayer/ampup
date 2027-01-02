@@ -12,9 +12,9 @@ public class PcLightsSetupGuide : IntegrationSetupGuide
             "RGB memory shows your room effects on every light: T-Force Xtreem and Delta, G.Skill Trident Z RGB and others with the same light chip. Motherboards show one color: ASRock Polychrome, and older ASUS boards with Aura.");
         AddNote(s1, "Tested with T-Force Xtreem memory and an ASRock B450M Steel Legend. The others follow their documentation but haven't been tried yet. Anything Amp Up doesn't recognize is left alone.");
 
-        var s2 = AddStep("Before you play online",
-            "These lights need PawnIO, a small driver that lets programs talk to chips on the motherboard. Some anti-cheats block it: FACEIT does, and others may too. If you play games with a strict anti-cheat, think twice, or remove PawnIO before you play.");
-        AddNote(s2, "You can remove it at any time in Settings > Integrations > RAM and motherboard.");
+        var s2 = AddStep("What gets installed",
+            "These lights need PawnIO, a free driver that lets programs talk to chips on the motherboard. It doesn't come with Amp Up and is only installed if you continue here. Everything else in Amp Up works without it.");
+        AddNote(s2, "Do you play online? FACEIT doesn't start while PawnIO is installed. We don't know of other anti-cheats that block it, but can't promise it for every game. Turning the lights off doesn't remove it: use Remove PawnIO in Settings > Integrations > RAM and motherboard.");
         AddLink(s2, "About PawnIO", "https://pawnio.eu");
 
         var s3 = AddStep("Install PawnIO",

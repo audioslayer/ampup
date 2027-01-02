@@ -306,8 +306,8 @@ public partial class SettingsView
             PcLightsDeviceList.Children.Add(BuildDeviceRow(MaterialIconKind.Memory, color, lights.RamName, lights.RamDetail(", "), null));
         if (ready && lights!.Board != PcBoardKind.None)
             PcLightsDeviceList.Children.Add(BuildDeviceRow(MaterialIconKind.DeveloperBoard, color, lights.BoardName, "One color", null));
-        TxtPcLightsDevices.Text = !on ? "Turn it on to see what your PC has."
-            : !installed || state == PcLightsState.NotInstalled ? "The setup guide installs what these lights need."
+        TxtPcLightsDevices.Text = !on ? installed ? "Turn it on to see what your PC has." : "These lights need PawnIO, a separate free driver. Turn this on and the setup guide explains it before anything is installed."
+            : !installed || state == PcLightsState.NotInstalled ? "These lights need PawnIO, a separate free driver. The setup guide explains it and installs it for you."
             : state == PcLightsState.Stuck ? "Shut down the PC, switch off its power supply for 30 seconds, and start it again."
             : state == PcLightsState.Nothing ? "Your memory or motherboard isn't supported, or it has no lights. The setup guide lists what works."
             : state == PcLightsState.Failed ? "Close other programs that set these lights, then turn this off and on again."

@@ -76,7 +76,7 @@ public partial class SettingsView
             (MaterialIconKind.Memory, "Effects on your RAM", "Every light on its own"),
             (MaterialIconKind.DeveloperBoard, "Motherboard in the room's color", "Many ASRock boards, older ASUS Aura boards"),
             (MaterialIconKind.Waveform, "Moves with the music", "VU Fill climbs the memory like a meter"),
-            (MaterialIconKind.GamepadVariantOutline, "Easy on games", "Holds still while you play"));
+            (MaterialIconKind.GamepadVariantOutline, "Light on your CPU", "Can hold still in fullscreen games"));
         Add(IntegrationId.SignalRgb, "SignalRGB", 0xB57BFF, MaterialIconKind.PaletteSwatchOutline, true, SignalRgbIntegration, ChkSignalRgbEnabled,
             (MaterialIconKind.Knob, "Turn Up lights", "SignalRGB effects run on your knobs"),
             (MaterialIconKind.GestureTapButton, "Effects on a button", "Pick one, go through a list, or black out"),
@@ -249,7 +249,8 @@ public partial class SettingsView
             entry.Section.Visibility = entry == selected ? Visibility.Visible : Visibility.Collapsed;
             if (entry.Switch != null) entry.Switch.Visibility = entry.Section.Visibility;
         }
-        IntegrationSettings.Visibility = selected.Switch == null || selected.Switch.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+        // RAM and motherboard also when off: what it needs, and the button to remove the driver
+        IntegrationSettings.Visibility = selected.Switch == null || selected.Switch.IsChecked == true || selected.Id == IntegrationId.PcLights ? Visibility.Visible : Visibility.Collapsed;
         _layoutIntegration();
 
         IntegrationFeatureList.Children.Clear();
