@@ -24,8 +24,9 @@ internal sealed class PcLights : IDisposable
     private readonly Task _worker;
     private volatile PcLightsConfig _config = new();
     private volatile PcLightsState _state;
-    private volatile int _sticks;
-    private volatile bool _board, _again, _retry;
+    private volatile IReadOnlyList<(PcRamKind Kind, int Lights)> _sticks = Array.Empty<(PcRamKind, int)>();
+    private volatile PcBoardKind _board;
+    private volatile bool _again, _retry;
     private long _due, _lookAt = -FrameLifeMs * 10;
     private byte[] _ram = Array.Empty<byte>();
     private (byte R, byte G, byte B)? _boardColor;
@@ -33,8 +34,12 @@ internal sealed class PcLights : IDisposable
 
     public event Action? Changed;
     public PcLightsState State => _state;
-    public int Sticks => _sticks;
-    public bool HasBoard => _board;
+    public IReadOnlyList<(PcRamKind Kind, int Lights)> Sticks => _sticks;
+    public PcBoardKind Board => _board;
+
+    public string RamName => _sticks.Any(s => s.Kind == PcRamKind.Aura) ? "RGB memory" : "T-Force Xtreem RAM";
+    public string BoardName => _board == PcBoardKind.Asus ? "ASUS motherboard" : "ASRock motherboard";
+    public string RamDetail(string between) => $"{(_sticks.Count == 1 ? "1 stick" : $"{_sticks.Count} sticks")}{between}{_sticks.Sum(s => s.Lights)} lights";
 
     public PcLights() => _worker = Task.Run(WorkAsync);
 
@@ -62,10 +67,12 @@ internal sealed class PcLights : IDisposable
         long now = Environment.TickCount64;
         if (now < Interlocked.Read(ref _due) && !force) return;
         Interlocked.Exchange(ref _due, now + FrameMs - 15);
-        int sticks = _sticks;
-        var colors = new byte[sticks * PcLightRules.LightsPerStick * 3];
-        for (int i = 0; i < colors.Length / 3; i++)
-            (colors[i * 3], colors[i * 3 + 1], colors[i * 3 + 2]) = stick(i / PcLightRules.LightsPerStick, i % PcLightRules.LightsPerStick / (PcLightRules.LightsPerStick - 1f));
+        var sticks = _sticks;
+        var colors = new byte[sticks.Sum(s => s.Lights) * 3];
+        int at = 0;
+        for (int s = 0; s < sticks.Count; s++)
+            for (int i = 0; i < sticks[s].Lights; i++, at += 3)
+                (colors[at], colors[at + 1], colors[at + 2]) = stick(s, i / Math.Max(1f, sticks[s].Lights - 1f));
         var full = PcLightRules.Full(board());
         lock (_gate)
         {
@@ -139,12 +146,12 @@ internal sealed class PcLights : IDisposable
             {
                 while (await PcLightWire.ReadAsync(pipe, ct).ConfigureAwait(false) is (var kind, var body))
                     if (kind == PcLightWire.Trouble) trouble = Encoding.UTF8.GetString(body);
-                    else if (kind == PcLightWire.Found && body.Length == 7)
+                    else if (kind == PcLightWire.Found && PcLightRules.ReadFound(body) is (var sticks, var kindOfBoard, var own))
                     {
-                        (_sticks, _board) = (body[0], body[1] == 1);
+                        (_sticks, _board) = (sticks, kindOfBoard);
                         // Plain static is most likely what Amp Up left there when it was ended the hard way
-                        if (_board && (_config.OwnBoard == null || body[2] != 0x11)) _config.OwnBoard = Convert.ToHexString(body, 2, 5);
-                        Logger.Log($"PC lights: {_sticks} memory sticks, motherboard {(_board ? "yes" : "no")}");
+                        if (own.Length > 0 && (_config.OwnBoard == null || own[0] != 0x11)) _config.OwnBoard = Convert.ToHexString(own);
+                        Logger.Log($"PC lights: {sticks.Count} memory sticks ({string.Join(", ", sticks.Select(s => $"{s.Kind} {s.Lights}"))}), motherboard {kindOfBoard}");
                         found = fresh = true;
                         Wake();
                     }
@@ -161,20 +168,20 @@ internal sealed class PcLights : IDisposable
         string chosen = "";
         bool ramOurs = false, boardOurs = false, still = false;
         long gameCheck = 0;
-        byte[] Own() => Convert.FromHexString(_config.OwnBoard ?? "0000000000");
+        byte[] Own() => Convert.FromHexString(_config.OwnBoard ?? "");
         try
         {
             while (!ct.IsCancellationRequested && !ended && _config.Enabled)
             {
-                await _wake.WaitAsync(found && _sticks + (_board ? 1 : 0) > 0 ? FrameMs : 1000, ct).ConfigureAwait(false);
+                await _wake.WaitAsync(found ? FrameMs : 1000, ct).ConfigureAwait(false);
                 if (!found) continue;
                 if (fresh)
                 {
                     fresh = false;
                     (sent, boardSent, ramOurs, boardOurs) = (Array.Empty<byte>(), null, false, false);
                     pace.Forget();
-                    if (_sticks == 0 && !_board) return PcLightsState.Nothing;
-                    if (_board) await Send(PcLightWire.Own, Own()).ConfigureAwait(false);
+                    if (_sticks.Count == 0 && _board == PcBoardKind.None) return PcLightsState.Nothing;
+                    if (_board != PcBoardKind.None) await Send(PcLightWire.Own, Own()).ConfigureAwait(false);
                     Set(PcLightsState.Ready);
                     Changed?.Invoke(); // the settings have the board's own look to keep
                 }
@@ -189,15 +196,16 @@ internal sealed class PcLights : IDisposable
                 lock (_gate) (ram, board, playing, choice) = (_ram, _boardColor, now - _lookAt < FrameLifeMs, _choice);
 
                 var config = _config;
-                if (_sticks > 0)
+                int ramBytes = _sticks.Sum(s => s.Lights) * 3;
+                if (ramBytes > 0)
                 {
-                    if (!config.Ram.PoweredOn) ram = new byte[_sticks * PcLightRules.LightsPerStick * 3];
+                    if (!config.Ram.PoweredOn) ram = new byte[ramBytes];
                     if (config.Ram.PoweredOn && (!config.Ram.SyncWithAmpUp || !playing))
                     {
                         if (ramOurs) await Send(PcLightWire.FreeRam).ConfigureAwait(false);
                         (ramOurs, sent) = (false, Array.Empty<byte>());
                     }
-                    else if (ram.Length == _sticks * PcLightRules.LightsPerStick * 3 && !(still && ramOurs && config.Ram.PoweredOn))
+                    else if (ram.Length == ramBytes && !(still && ramOurs && config.Ram.PoweredOn))
                     {
                         var dimmed = new byte[ram.Length];
                         for (int i = 0; i < ram.Length; i++) dimmed[i] = (byte)(ram[i] * Math.Clamp(config.Ram.Brightness, 1, 100) / 100);
@@ -208,7 +216,7 @@ internal sealed class PcLights : IDisposable
                         }
                     }
                 }
-                if (_board)
+                if (_board != PcBoardKind.None)
                 {
                     (byte, byte, byte)? want = null;
                     choice += $" {config.Board.Brightness}";

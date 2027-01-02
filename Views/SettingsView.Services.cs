@@ -302,14 +302,14 @@ public partial class SettingsView
 
         PcLightsDeviceList.Children.Clear();
         var color = Integration(IntegrationId.PcLights).Color;
-        if (ready && lights!.Sticks > 0)
-            PcLightsDeviceList.Children.Add(BuildDeviceRow(MaterialIconKind.Memory, color, "T-Force Xtreem RAM", lights.Sticks == 1 ? "1 stick, 15 lights" : $"{lights.Sticks} sticks, {lights.Sticks * 15} lights", null));
-        if (ready && lights!.HasBoard)
-            PcLightsDeviceList.Children.Add(BuildDeviceRow(MaterialIconKind.DeveloperBoard, color, "ASRock motherboard", "One color, changes now and then", null));
+        if (ready && lights!.Sticks.Count > 0)
+            PcLightsDeviceList.Children.Add(BuildDeviceRow(MaterialIconKind.Memory, color, lights.RamName, lights.RamDetail(", "), null));
+        if (ready && lights!.Board != PcBoardKind.None)
+            PcLightsDeviceList.Children.Add(BuildDeviceRow(MaterialIconKind.DeveloperBoard, color, lights.BoardName, "One color", null));
         TxtPcLightsDevices.Text = !on ? "Turn it on to see what your PC has."
             : !installed || state == PcLightsState.NotInstalled ? "The setup guide installs what these lights need."
             : state == PcLightsState.Stuck ? "Shut down the PC, switch off its power supply for 30 seconds, and start it again."
-            : state == PcLightsState.Nothing ? "Made for T-Force Xtreem memory and ASRock Polychrome boards with an AMD chipset."
+            : state == PcLightsState.Nothing ? "Your memory or motherboard isn't supported, or it has no lights. The setup guide lists what works."
             : state == PcLightsState.Failed ? "Close other programs that set these lights, then turn this off and on again."
             : "This takes a few seconds.";
         TxtPcLightsDevices.Visibility = ready ? Visibility.Collapsed : Visibility.Visible;

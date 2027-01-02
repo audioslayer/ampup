@@ -1493,7 +1493,76 @@ using (var obsRgb = new RgbController())
     var two = PcLightWire.ReadAsync(line, default).Result;
     Check(one is { Kind: PcLightWire.Ram, Body.Length: 180 } && two is { Kind: PcLightWire.Again, Body.Length: 0 } && PcLightWire.ReadAsync(line, default).Result == null, "PC lights: messages arrive whole, half a one is the end");
     Check(new AppConfig().PcLights is { Enabled: false, StillInGames: true, OwnBoard: null }, "PC lights stay off until they're switched on");
-    Check(typeof(AmpUp.Services.PcLightsBus).Assembly.GetManifestResourceStream("SmbusPIIX4.bin") is { Length: 42404 }, "PC lights: the PawnIO module is in the program");
+    Check(typeof(AmpUp.Services.PcLightsBus).Assembly.GetManifestResourceStream("SmbusPIIX4.bin") is { Length: 42404 }
+        && typeof(AmpUp.Services.PcLightsBus).Assembly.GetManifestResourceStream("SmbusI801.bin") is { Length: 55540 }, "PC lights: both PawnIO modules are in the program");
+
+    // The chips themselves, simulated. Two sticks that answer differently at once hang the line, as they did for real.
+    static (int, int, (byte, byte, byte))[] Red(int sticks, int lights) => (from s in Enumerable.Range(0, sticks) from l in Enumerable.Range(0, lights) select (s, l, ((byte)255, (byte)20, (byte)10))).ToArray();
+    bool OnlyLights(FakeLine l) => l.Asked.All(a => a is >= 0x70 and <= 0x77 or 0x6A or 0x40 or 0x4E or 0x4F);
+
+    var x2 = new FakeAura(0x77, 2, true, "", 0);
+    var x3 = new FakeAura(0x77, 3, true, "", 0);
+    var tyson = new FakeAsRock(1, 3, new byte[] { 1, 1, 0, 8, 10, 15 });
+    tyson.Looks[(0, 0x1E)] = new byte[] { 10 };
+    var mine = new FakeLine(0x1849, 2, x2, x3, tyson);
+    using (var bus = new AmpUp.Services.PcLightsBus(mine))
+    {
+        bus.FindRam();
+        byte[] before = bus.FindBoard();
+        Check(!mine.Stuck && x2.Address == 0x72 && x3.Address == 0x73 && bus.Sticks.SequenceEqual(new[] { (PcRamKind.Xtreem, 15), (PcRamKind.Xtreem, 15) }), "Memory: two Xtreem sticks at one address get their own, without hanging the line");
+        bus.ShowRam(Red(2, 15), true);
+        Check(x3.Memory[0xE020] == 1 && x3.Memory.AsSpan(0xE100, 45).ToArray().Chunk(3).All(c => c.SequenceEqual(new byte[] { 255, 10, 20 })) && x3.Memory.AsSpan(0x8000, 0x200).ToArray().All(b => b == 0), "Memory: Xtreem shows the color on all 15 lights, and only there");
+        bus.FreeRam();
+        Check(x2.Memory[0xE020] == 0 && x2.Memory[0xE02F] == 1, "Memory: gets its own look back");
+        Check(bus.Board == PcBoardKind.AsRock && before.SequenceEqual(new byte[] { 0x1E, 10, 1, 2, 3 }), "Motherboard: Polychrome 3 is known, and what it showed");
+        foreach (var _ in bus.ShowBoard((1, 200, 30))) { }
+        Check(tyson.Modes[0] == 0x11 && tyson.Colors.Count == 21 && tyson.Colors.ContainsKey(0x19) && tyson.Colors.Values.All(c => c.SequenceEqual(new byte[] { 1, 200, 30 })), "Motherboard: Polychrome 3 shows it on its 20 lights and the strip connector");
+        bus.FreeBoard(before);
+        Check(tyson.Modes[0] == 0x1E && tyson.Looks[(0, 0x1E)].SequenceEqual(new byte[] { 10 }), "Motherboard: Polychrome 3 gets its rainbow back");
+        bus.FindRam();
+        Check(!mine.Stuck && bus.Sticks.Count == 2 && OnlyLights(mine), "Memory: found again when it already has addresses");
+    }
+
+    var z = new[] { 0, 1, 2, 3 }.Select(s => new FakeAura(0x77, s, false, "AUDA0-E6K5-0101", 8)).ToArray();
+    var old = new FakeAsRock(0, 2, new byte[] { 1, 0, 3, 0, 0, 30 });
+    old.Modes[2] = 0x12;
+    old.Looks[(2, 0x12)] = new byte[] { 5, 6, 7, 2 };
+    var intel = new FakeLine(0x1849, 1, z.Cast<FakeChip>().Append(old).ToArray());
+    using (var bus = new AmpUp.Services.PcLightsBus(intel))
+    {
+        bus.FindRam();
+        Check(!intel.Stuck && z.Select(s => s.Address).SequenceEqual(new[] { 0x70, 0x71, 0x72, 0x73 }) && bus.Sticks.All(s => s == (PcRamKind.Aura, 8)) && bus.Sticks.Count == 4, "Memory: four Trident Z type sticks on Intel");
+        bus.ShowRam(Red(4, 8), true);
+        Check(z[3].Memory[0x8020] == 1 && z[3].Memory[0x8100] == 255 && z[3].Memory[0x8101] == 10 && z[3].Memory[0x8102] == 20 && z[3].Memory[0x8115] == 255 && z[3].Memory[0x8118] == 0, "Memory: they show it in their own registers");
+        byte[] before = bus.FindBoard();
+        foreach (var _ in bus.ShowBoard((9, 9, 200))) { }
+        Check(old.Modes[0] == 0x11 && old.Modes[2] == 0x11 && old.Modes[5] == 0x11 && old.Modes[1] == 0x1E && old.Looks[(2, 0x11)].SequenceEqual(new byte[] { 9, 9, 200 }), "Motherboard: Polychrome 2 shows it in each zone it has");
+        bus.FreeBoard(before);
+        Check(old.Modes[2] == 0x12 && old.Looks[(2, 0x12)].SequenceEqual(new byte[] { 5, 6, 7, 2 }) && old.Modes[0] == 0x1E && OnlyLights(intel), "Motherboard: Polychrome 2 gets every zone's look back");
+    }
+
+    var aura = new FakeAura(0x4E, 9, false, "AUMA0-E6K5-0105", 5, 1);
+    using (var bus = new AmpUp.Services.PcLightsBus(new FakeLine(0x1043, 2, aura)))
+    {
+        bus.FindRam();
+        bus.FindBoard();
+        foreach (var _ in bus.ShowBoard((50, 60, 70))) { }
+        Check(bus.Board == PcBoardKind.Asus && bus.Sticks.Count == 0 && aura.Memory[0x8020] == 1 && aura.Memory.AsSpan(0x8100, 15).ToArray().Chunk(3).All(c => c.SequenceEqual(new byte[] { 50, 70, 60 })), "Motherboard: an older ASUS Aura board");
+    }
+
+    // Anything unknown is left alone: another chip at the shared address, an Aura name we don't know, a board of another make
+    var strange = new FakeAura(0x77, 1, false, "SOMETHING-NEW", 8);
+    var other = new FakeAsRock(1, 3, new byte[] { 1, 1, 0, 8, 10, 15 });
+    var unknown = new FakeLine(0x1462, 2, strange, other);
+    using (var bus = new AmpUp.Services.PcLightsBus(unknown))
+    {
+        bus.FindRam();
+        bus.FindBoard();
+        Check(bus.Sticks.Count == 0 && bus.Board == PcBoardKind.None && strange.Memory[0x8020] == 0 && !unknown.Asked.Contains(0x6A) && !unknown.Asked.Contains(0x4E), "PC lights: chips and boards it doesn't know stay as they are");
+    }
+    var found = PcLightRules.ReadFound(PcLightRules.PackFound(new[] { (PcRamKind.Aura, 8), (PcRamKind.Xtreem, 15) }, PcBoardKind.Asus, new byte[] { 7, 8 }));
+    Check(found is { Board: PcBoardKind.Asus, Sticks: [(PcRamKind.Aura, 8), (PcRamKind.Xtreem, 15)], Own: [7, 8] } && PcLightRules.ReadFound(new byte[] { 3, 1 }) == null, "PC lights: what was found reaches Amp Up");
+
 }
 
 // ── FiiO lights ──

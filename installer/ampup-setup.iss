@@ -62,6 +62,33 @@ Filename: "{sys}\schtasks.exe"; Parameters: "/delete /tn ""Amp Up PC lights"" /f
 Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""Amp Up (Govee lights)"""; Flags: runhidden; RunOnceId: "FirewallRule"
 
 [Code]
+// Ends Amp Up, without its helper or with it, and waits until the processes are gone so their files can be replaced.
+procedure StopAmpUp(Helper: Boolean);
+var
+  Service, Processes, One: Variant;
+  I, Round: Integer;
+  Line: String;
+begin
+  try
+    Service := CreateOleObject('WbemScripting.SWbemLocator').ConnectServer('.', 'root\cimv2');
+    for Round := 1 to 20 do
+    begin
+      Processes := Service.ExecQuery('SELECT * FROM Win32_Process WHERE Name = ''AmpUp.exe''');
+      if Processes.Count = 0 then Exit;
+      for I := 0 to Processes.Count - 1 do
+      begin
+        One := Processes.ItemIndex(I);
+        Line := '';
+        if not VarIsNull(One.CommandLine) then Line := One.CommandLine;
+        if Helper or (Pos('--pc-lights', Line) = 0) then One.Terminate();
+      end;
+      Sleep(400);
+    end;
+  except
+    Log('StopAmpUp: ' + GetExceptionMessage);
+  end;
+end;
+
 function InitializeSetup(): Boolean;
 var
   ResultCode: Integer;
@@ -69,6 +96,10 @@ begin
   // Ask running instances to close before install/upgrade, then force only
   // as a fallback so config/profile writes get a chance to finish.
   Exec('taskkill', '/im "AmpUp.exe"', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  Sleep(1000);
+  // Its helper for RAM and motherboard lights then gives the lights back and ends by itself
+  StopAmpUp(False);
   Exec('taskkill', '/f /im "AmpUp.exe"', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  StopAmpUp(True);
   Result := True;
 end;

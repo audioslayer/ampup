@@ -19,9 +19,9 @@ internal static class PcLightsSetup
     private const string Task = "Amp Up PC lights";
     private const string Url = "https://github.com/namazso/PawnIO.Setup/releases/download/2.2.0/PawnIO_setup.exe";
     private const string Sha256 = "1F519A22E47187F70A1379A48CA604981C4FCF694F4E65B734AAA74A9FBA3032";
-    private static readonly string Uninstaller = Path.Combine(Path.GetDirectoryName(PcLightsBus.LibraryPath)!, "uninstall.exe");
+    private static readonly string Uninstaller = Path.Combine(Path.GetDirectoryName(PawnIoLine.LibraryPath)!, "uninstall.exe");
 
-    public static bool HasPawnIo => File.Exists(PcLightsBus.LibraryPath);
+    public static bool HasPawnIo => File.Exists(PawnIoLine.LibraryPath);
 
     /// <summary>A task that starts a program as administrator must point to a folder only administrators can change.</summary>
     private static bool InProgramFiles => Environment.ProcessPath is { } exe

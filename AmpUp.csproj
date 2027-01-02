@@ -42,6 +42,7 @@
 
   <ItemGroup>
     <EmbeddedResource Include="Assets\pawnio\SmbusPIIX4.bin" LogicalName="SmbusPIIX4.bin" />
+    <EmbeddedResource Include="Assets\pawnio\SmbusI801.bin" LogicalName="SmbusI801.bin" />
     <Content Include="Assets\pawnio\PawnIO.Modules-LICENSE.txt" Link="licenses\PawnIO.Modules-LICENSE.txt" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 

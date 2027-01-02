@@ -1,93 +1,45 @@
-using System.IO;
 using System.Runtime.InteropServices;
+using System.Text;
 using AmpUp.Core.Engine;
 
 namespace AmpUp.Services;
 
-internal sealed class BusException(string what, int code) : Exception($"{what}: {code:X8}")
-{
-    public int Code { get; } = code;
-    public bool NobodyThere => Code == unchecked((int)0x800701B1);
-    /// <summary>A chip holds the line. Only cutting the power helps.</summary>
-    public bool Stuck => Code == unchecked((int)0x800700AA);
-}
-
 /// <summary>
-/// The slow line on the motherboard that the light chips hang on, through PawnIO. Runs in the helper only. It can write
-/// to the light registers of the two kinds of chips below and nothing else: the memory's own settings sit on the same line.
+/// The light chips on the memory and the motherboard. It can write to their light registers and nothing else: the
+/// memory's own settings sit on the same line. Runs in the helper only.
 /// </summary>
-internal sealed class PcLightsBus : IDisposable
+internal sealed class PcLightsBus(ILightLine line) : IDisposable
 {
-    public static readonly string LibraryPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "PawnIO", "PawnIOLib.dll");
+    private const int SharedRam = 0x77, FirstRam = 0x70, LastRam = 0x76, AsRockChip = 0x6A;
+    private static readonly int[] AsusChips = { 0x40, 0x4E, 0x4F };
 
-    private const int SharedRam = 0x77, FirstRam = 0x70, LastRam = 0x76, BoardChip = 0x6A;
-    private const int RamSlot = 0xE0F8, RamAddress = 0xE0F9, RamDirect = 0xE020, RamApply = 0xE02F, RamColors = 0xE100;
+    /// <summary>Two families of the same maker, with the same way to talk and different registers.</summary>
+    private sealed record Registers(int Slot, int Address, int Direct, int Apply, int Colors);
+    private static readonly Registers Xtreem = new(0xE0F8, 0xE0F9, 0xE020, 0xE02F, 0xE100);
+    private static readonly Registers First = new(0x80F8, 0x80F9, 0x8020, 0x80A0, 0x8000), Second = First with { Colors = 0x8100 };
 
-    [UnmanagedFunctionPointer(CallingConvention.StdCall)] private delegate int OpenFn(out IntPtr handle);
-    [UnmanagedFunctionPointer(CallingConvention.StdCall)] private delegate int LoadFn(IntPtr handle, byte[] blob, nuint size);
-    [UnmanagedFunctionPointer(CallingConvention.StdCall)] private delegate int ExecuteFn(IntPtr handle, [MarshalAs(UnmanagedType.LPStr)] string name, ulong[] input, nuint inputSize, ulong[] output, nuint outputSize, out nuint returned);
-    [UnmanagedFunctionPointer(CallingConvention.StdCall)] private delegate int CloseFn(IntPtr handle);
-
-    private readonly IntPtr _library;
-    private readonly ExecuteFn _execute;
-    private readonly CloseFn _close;
-    private readonly IntPtr _handle;
-    private readonly Mutex _shared = new(false, @"Global\Access_SMBUS.HTP.Method"); // every program that uses this line takes it first
-    private readonly List<int> _sticks = new();
-
-    public int Sticks => _sticks.Count;
-    public bool HasBoard { get; private set; }
-
-    public PcLightsBus()
+    private sealed record Chip(int Half, int Address, Registers Registers, int Lights, PcRamKind Kind)
     {
-        _library = NativeLibrary.Load(LibraryPath);
-        T Get<T>(string name) where T : Delegate => Marshal.GetDelegateForFunctionPointer<T>(NativeLibrary.GetExport(_library, name));
-        _execute = Get<ExecuteFn>("pawnio_execute");
-        _close = Get<CloseFn>("pawnio_close");
-        Check("open", Get<OpenFn>("pawnio_open")(out _handle));
-        using var module = typeof(PcLightsBus).Assembly.GetManifestResourceStream("SmbusPIIX4.bin") ?? throw new FileNotFoundException("SmbusPIIX4.bin");
-        var blob = new byte[module.Length];
-        module.ReadExactly(blob);
-        int loaded = Get<LoadFn>("pawnio_load")(_handle, blob, (nuint)blob.Length);
-        if (loaded != 0)
-        {
-            _close(_handle);
-            throw new BusException("This motherboard isn't supported", loaded);
-        }
+        public int Place(int along) => Kind == PcRamKind.Xtreem ? PcLightRules.PlaceInChip(along) : along;
     }
 
-    public void Dispose()
-    {
-        _close(_handle);
-        _shared.Dispose();
-    }
+    private readonly List<Chip> _sticks = new();
+    private Chip? _asus;
+    private int[] _boardLights = Array.Empty<int>(); // ASRock: version 2 its zones, version 3 its lights
+    private int _version;
+
+    public IReadOnlyList<(PcRamKind Kind, int Lights)> Sticks => _sticks.Select(s => (s.Kind, s.Lights)).ToList();
+    public PcBoardKind Board { get; private set; }
+
+    public void Dispose() => line.Dispose();
 
     private static void Check(string what, int code) { if (code != 0) throw new BusException(what, code); }
 
-    /// <summary>Runs something on one of the two halves of the line, with the line to ourselves.</summary>
-    private void On(int half, Action work)
+    private int Transfer(int address, bool read, int command, LineData kind, ulong[] data, ulong[] answer)
     {
-        try { if (!_shared.WaitOne(2000)) throw new TimeoutException("another program keeps the line"); }
-        catch (AbandonedMutexException) { } // its owner crashed; it's ours now
-        try
-        {
-            var before = new ulong[1];
-            Check("half", _execute(_handle, "ioctl_piix4_port_sel", new[] { (ulong)half }, 1, before, 1, out _));
-            try { work(); }
-            finally { _execute(_handle, "ioctl_piix4_port_sel", new[] { before[0] }, 1, new ulong[1], 1, out _); }
-        }
-        finally { _shared.ReleaseMutex(); }
-    }
-
-    private const int Byte = 1, ByteData = 2, WordData = 3, Block = 5;
-
-    private int Transfer(int address, bool read, int command, int kind, ulong[] data, ulong[] answer)
-    {
-        if (address is not (BoardChip or >= FirstRam and <= SharedRam)) throw new InvalidOperationException($"{address:X2} isn't a light chip");
-        var input = new ulong[4 + data.Length];
-        (input[0], input[1], input[2], input[3]) = ((ulong)address, read ? 1ul : 0ul, (ulong)command, (ulong)kind);
-        data.CopyTo(input, 4);
-        return _execute(_handle, "ioctl_smbus_xfer", input, (nuint)input.Length, answer, (nuint)answer.Length, out _);
+        bool light = address is AsRockChip or >= FirstRam and <= SharedRam || line.BoardMaker == 0x1043 && AsusChips.Contains(address);
+        if (!light) throw new InvalidOperationException($"{address:X2} isn't a light chip");
+        return line.Transfer(address, read, command, kind, data, answer);
     }
 
     private static ulong[] Packed(params byte[] bytes)
@@ -99,7 +51,7 @@ internal sealed class PcLightsBus : IDisposable
     }
 
     /// <returns>The value, or -1 when nobody is there.</returns>
-    private int Read(int address, int register, int kind = ByteData)
+    private int Read(int address, int register, LineData kind = LineData.ByteData)
     {
         var answer = new ulong[1];
         int code = Transfer(address, true, register, kind, Array.Empty<ulong>(), answer);
@@ -108,79 +60,173 @@ internal sealed class PcLightsBus : IDisposable
         return error.NobodyThere ? -1 : throw error;
     }
 
-    // ── Memory: T-Force Xtreem ───────────────────────────────────────
+    private bool Answers(int address) => Read(address, 0, LineData.Byte) >= 0;
+
+    // ── Memory ───────────────────────────────────────────────────────
 
     /// <summary>
-    /// After power-on all sticks share one address, and two different answers at once hang the line. So it's asked only for
-    /// one value that is the same on each of them, and then every stick gets an address of its own.
+    /// After power-on all sticks share one address, and two different answers at once hang the line. So they're only asked
+    /// for values that are the same on each of them, and then every stick gets an address of its own.
     /// </summary>
-    public void FindRam() => On(0, () =>
+    public void FindRam() => line.On(0, () =>
     {
         _sticks.Clear();
         for (int address = FirstRam; address <= LastRam && _sticks.Count < PcLightRules.MaxSticks; address++)
         {
-            if (Read(address, 0, Byte) >= 0 && IsXtreem(address)) _sticks.Add(address);
+            if (Answers(address)) Recognize(address);
             Thread.Sleep(2);
         }
-        for (int slot = 0; slot < 7 && _sticks.Count < PcLightRules.MaxSticks; slot++)
+        for (int slot = 0; slot <= LastRam - FirstRam && _sticks.Count < PcLightRules.MaxSticks; slot++)
         {
             int own = FirstRam + slot;
-            if (_sticks.Contains(own)) continue;
-            if (Read(SharedRam, 0xA0) != 0x20) return; // nobody left there, or another make
-            if (Read(own, 0, Byte) >= 0) continue;      // taken by something else
-            WriteRam(SharedRam, RamSlot, (byte)slot);
-            WriteRam(SharedRam, RamAddress, (byte)(own << 1));
+            if (_sticks.Any(s => s.Address == own)) continue;
+            var registers = Read(SharedRam, 0xA0) switch
+            {
+                0x20 => Xtreem,
+                0x00 when Read(SharedRam, 0xA5) == 0x05 && Read(SharedRam, 0xAF) == 0x0F => First,
+                _ => null, // nobody left there, or another make
+            };
+            if (registers == null) return;
+            if (Answers(own)) continue; // taken by something else
+            Write(SharedRam, registers, registers.Slot, (byte)slot);
+            Write(SharedRam, registers, registers.Address, (byte)(own << 1));
             Thread.Sleep(20);
-            if (Read(own, 0, Byte) >= 0 && IsXtreem(own)) _sticks.Add(own);
+            if (Answers(own)) Recognize(own);
         }
     });
 
-    private bool IsXtreem(int address)
+    private void Recognize(int address)
     {
-        for (int register = 0x90; register <= 0xA0; register++)
-            if (Read(address, register) != register - 0x80) return false;
+        if (Counts(address, 0x90, 0xA0, 0x80)) _sticks.Add(new Chip(0, address, Xtreem, PcLightRules.LightsPerStick, PcRamKind.Xtreem));
+        else if (Counts(address, 0xA0, 0xAF, 0xA0) && Aura(0, address, memory: true) is { } chip) _sticks.Add(chip);
+    }
+
+    /// <summary>These chips can be told by a row of registers that just counts up.</summary>
+    private bool Counts(int address, int from, int to, int minus)
+    {
+        for (int register = from; register <= to; register++)
+            if (Read(address, register) != register - minus) return false;
         return true;
     }
 
-    private void PointRam(int address, int register)
-        => Check($"memory {address:X2}", Transfer(address, false, 0x00, WordData, new[] { (ulong)((register << 8 & 0xFF00) | register >> 8) }, new ulong[1]));
-
-    private void WriteRam(int address, int register, byte value)
+    /// <summary>Which chip of the large family, by the name in it. Unknown ones are left alone.</summary>
+    private Chip? Aura(int half, int address, bool memory)
     {
-        bool allowed = address == SharedRam ? register is RamSlot or RamAddress : register is RamDirect or RamApply && value <= 1; // never "save"
+        string Text(int register, int length)
+        {
+            var name = new StringBuilder();
+            for (int i = 0; i < length; i++) name.Append((char)ReadAt(address, First, register + i));
+            return name.ToString().TrimEnd('\0', ' ', '\uFFFF');
+        }
+        if (memory && Text(0x1030, 6) == "Micron") return null;
+        string model = Text(0x1000, 15);
+        var registers = (memory, model) switch
+        {
+            (true, "DIMM_LED-0102" or "DIMM_LED-0103") or (false, "LED-0116" or "AUMA0-E8K4-0101") => First,
+            (true, "AUDA0-E6K5-0101") or (false, "AUMA0-E6K5-0104" or "AUMA0-E6K5-0105" or "AUMA0-E6K5-0106") => Second,
+            _ => null,
+        };
+        if (registers == null) return null;
+        int lights = Math.Min(ReadAt(address, First, 0x1C02), registers == First ? 5 : PcLightRules.MostLights);
+        return lights > 0 ? new Chip(half, address, registers, lights, PcRamKind.Aura) : null;
+    }
+
+    private void Point(int address, int register)
+        => Check($"chip {address:X2}", Transfer(address, false, 0x00, LineData.WordData, new[] { (ulong)((register << 8 & 0xFF00) | register >> 8) }, new ulong[1]));
+
+    private int ReadAt(int address, Registers _, int register)
+    {
+        if (address == SharedRam) throw new InvalidOperationException("several sticks would answer");
+        Point(address, register);
+        return Read(address, 0x81);
+    }
+
+    private void Write(int address, Registers r, int register, byte value)
+    {
+        bool allowed = address == SharedRam ? register == r.Slot || register == r.Address : (register == r.Direct || register == r.Apply) && value <= 1; // never "save"
         if (!allowed) throw new InvalidOperationException($"{register:X4} isn't a light register");
-        PointRam(address, register);
-        Check($"memory {address:X2}", Transfer(address, false, 0x01, ByteData, new ulong[] { value }, new ulong[1]));
+        Point(address, register);
+        Check($"chip {address:X2}", Transfer(address, false, 0x01, LineData.ByteData, new ulong[] { value }, new ulong[1]));
+    }
+
+    private void Paint(Chip chip, int light, (byte R, byte G, byte B) c)
+    {
+        Point(chip.Address, chip.Registers.Colors + chip.Place(light) * 3);
+        Check("color", Transfer(chip.Address, false, 0x03, LineData.Block, Packed(c.R, c.B, c.G), new ulong[1]));
+    }
+
+    private void Direct(Chip chip, bool on)
+    {
+        Write(chip.Address, chip.Registers, chip.Registers.Direct, (byte)(on ? 1 : 0));
+        Write(chip.Address, chip.Registers, chip.Registers.Apply, 1);
     }
 
     /// <param name="lights">The lights to change, counted along the stick.</param>
-    public void ShowRam(IReadOnlyList<(int Stick, int Along, (byte R, byte G, byte B) Color)> lights, bool takeOver) => On(0, () =>
+    public void ShowRam(IReadOnlyList<(int Stick, int Along, (byte R, byte G, byte B) Color)> lights, bool takeOver) => line.On(0, () =>
     {
-        foreach (var (stick, along, c) in lights)
-        {
-            PointRam(_sticks[stick], RamColors + PcLightRules.PlaceInChip(along) * 3);
-            Check("memory color", Transfer(_sticks[stick], false, 0x03, Block, Packed(c.R, c.B, c.G), new ulong[1]));
-        }
-        if (takeOver) SetDirect(1);
+        foreach (var (stick, along, c) in lights) Paint(_sticks[stick], along, c);
+        if (takeOver) foreach (var stick in _sticks) Direct(stick, true);
     });
 
-    public void FreeRam() => On(0, () => SetDirect(0));
+    public void FreeRam() => line.On(0, () => { foreach (var stick in _sticks) Direct(stick, false); });
 
-    private void SetDirect(byte on)
+    // ── Motherboard ──────────────────────────────────────────────────
+
+    /// <returns>What it shows by itself, for <see cref="FreeBoard"/>. The first byte is its mode.</returns>
+    public byte[] FindBoard()
     {
-        foreach (int address in _sticks)
+        byte[] own = Array.Empty<byte>();
+        Board = PcBoardKind.None;
+        _asus = null;
+        for (int half = line.Halves - 1; half >= 0 && Board == PcBoardKind.None; half--)
         {
-            WriteRam(address, RamDirect, on);
-            WriteRam(address, RamApply, 1);
+            int at = half;
+            line.On(at, () =>
+            {
+                if (line.BoardMaker == 0x1849 && Answers(AsRockChip)) own = FindAsRock(at);
+                else if (line.BoardMaker == 0x1043)
+                    foreach (int address in AsusChips)
+                        if (_asus == null && Answers(address) && Counts(address, 0xA0, 0xAF, 0xA0)) _asus = Aura(at, address, memory: false);
+            });
+            if (_asus != null) Board = PcBoardKind.Asus;
         }
+        return own;
     }
 
-    // ── Motherboard: ASRock Polychrome, version 3 ────────────────────
+    private int _half;
+
+    private byte[] FindAsRock(int half)
+    {
+        if (ReadBoard(0x00) is not [(2 or 3) and var version, _]) return Array.Empty<byte>();
+        if (ReadBoard(0x33) is not { Length: 6 } zones) return Array.Empty<byte>();
+        (_half, _version, Board) = (half, version, PcBoardKind.AsRock);
+        if (version == 3)
+        {
+            _boardLights = Enumerable.Range(0, Math.Min(zones.Take(5).Sum(z => z), 0x19)).ToArray();
+            if (zones[5] > 0) _boardLights = _boardLights.Append(0x19).ToArray(); // the connector for strips
+            byte mode = ReadBoard(0x30)[0];
+            byte speed = mode is >= 0x12 and <= 0x1E ? ReadBoard(mode)[0] : (byte)0;
+            return ReadBoard(0x34) is [var r, var g, var b, ..] ? new[] { mode, speed, r, g, b } : new byte[] { mode, speed, 0, 0, 0 };
+        }
+        // Version 2 has a mode for each zone, and the colors and speed are kept with the mode
+        _boardLights = Enumerable.Range(0, 6).Where(z => zones[z] > 0).ToArray();
+        var own = new List<byte> { 0 };
+        foreach (int zone in _boardLights)
+        {
+            WriteBoard(0x31, (byte)zone);
+            byte mode = ReadBoard(0x30)[0];
+            var look = mode is > 0x10 and <= 0x20 ? ReadBoard(mode).Take(4).ToArray() : Array.Empty<byte>();
+            if (own.Count == 1) own[0] = mode;
+            own.AddRange(new[] { (byte)zone, mode, (byte)look.Length });
+            own.AddRange(look.Concat(new byte[4 - look.Length]));
+        }
+        return own.ToArray();
+    }
 
     private byte[] ReadBoard(int register)
     {
         var answer = new ulong[5];
-        Check("board", Transfer(BoardChip, true, register, Block, Array.Empty<ulong>(), answer));
+        Check("board", Transfer(AsRockChip, true, register, LineData.Block, Array.Empty<ulong>(), answer));
         Thread.Sleep(2);
         var bytes = MemoryMarshal.AsBytes(answer.AsSpan());
         return bytes.Slice(1, Math.Min((int)bytes[0], 32)).ToArray();
@@ -188,51 +234,62 @@ internal sealed class PcLightsBus : IDisposable
 
     private void WriteBoard(int register, params byte[] value)
     {
-        if (register is not (0x30 or 0x31 or 0x34 or >= 0x12 and <= 0x1E)) throw new InvalidOperationException($"{register:X2} isn't a light register");
-        Check("board", Transfer(BoardChip, false, register, Block, Packed(value), new ulong[1]));
+        bool allowed = register is 0x30 or 0x31 || _version == 3 && register is 0x34 or >= 0x12 and <= 0x1E
+            || _version == 2 && (register is >= 0x11 and <= 0x20 || register == 0x32 && value is [0]);
+        if (!allowed) throw new InvalidOperationException($"{register:X2} isn't a light register");
+        Check("board", Transfer(AsRockChip, false, register, LineData.Block, Packed(value), new ulong[1]));
         Thread.Sleep(2);
-    }
-
-    /// <returns>What it shows by itself: mode, speed and color. Null without a board we know.</returns>
-    public byte[]? FindBoard()
-    {
-        byte[]? own = null;
-        On(1, () =>
-        {
-            HasBoard = false;
-            var id = new ulong[3];
-            Check("identity", _execute(_handle, "ioctl_identity", Array.Empty<ulong>(), 0, id, 3, out _));
-            if ((id[2] >> 32 & 0xFFFF) != 0x1849 || Read(BoardChip, 0, Byte) < 0) return; // made by ASRock?
-            if (ReadBoard(0x00) is not [3, _, ..]) return;
-            byte mode = ReadBoard(0x30)[0];
-            byte speed = mode is >= 0x12 and <= 0x1E ? ReadBoard(mode)[0] : (byte)0;
-            var color = ReadBoard(0x34);
-            own = new[] { mode, speed, color[0], color[1], color[2] };
-            HasBoard = true;
-        });
-        return own;
     }
 
     /// <summary>One color everywhere. A light at a time, so the memory isn't kept waiting between the steps.</summary>
     public IEnumerable<bool> ShowBoard((byte R, byte G, byte B) c)
     {
-        On(1, () => WriteBoard(0x30, 0x11));
-        yield return true;
-        foreach (byte light in Enumerable.Range(0, 20).Select(i => (byte)i).Append((byte)0x19)) // 0x19: the connector for strips
+        if (_asus is { } asus)
         {
-            On(1, () => { WriteBoard(0x31, light); WriteBoard(0x34, c.R, c.G, c.B); });
+            for (int i = 0; i < asus.Lights; i++) { int light = i; line.On(asus.Half, () => Paint(asus, light, c)); yield return true; }
+            line.On(asus.Half, () => Direct(asus, true));
+            yield break;
+        }
+        if (_version == 3) { line.On(_half, () => WriteBoard(0x30, 0x11)); yield return true; }
+        foreach (int light in _boardLights)
+        {
+            line.On(_half, () =>
+            {
+                if (_version == 2) WriteBoard(0x32, 0);
+                WriteBoard(0x31, (byte)light);
+                if (_version == 2) WriteBoard(0x30, 0x11);
+                WriteBoard(_version == 2 ? 0x11 : 0x34, c.R, c.G, c.B);
+            });
             yield return true;
         }
     }
 
     public void FreeBoard(byte[] own)
     {
-        if (own is not [>= 0x10 and <= 0x1E, _, _, _, _]) return;
-        if (own[0] is 0x11) { foreach (var _ in ShowBoard((own[2], own[3], own[4]))) { } return; }
-        On(1, () =>
+        if (_asus is { } asus) { line.On(asus.Half, () => Direct(asus, false)); return; }
+        if (Board != PcBoardKind.AsRock) return;
+        if (_version == 3)
         {
-            WriteBoard(0x30, own[0]);
-            if (own[0] != 0x10) WriteBoard(own[0], own[1]);
+            if (own is not [>= 0x10 and <= 0x1E, _, _, _, _]) return;
+            if (own[0] == 0x11) { foreach (var _ in ShowBoard((own[2], own[3], own[4]))) { } return; }
+            line.On(_half, () =>
+            {
+                WriteBoard(0x30, own[0]);
+                if (own[0] != 0x10) WriteBoard(own[0], own[1]);
+            });
+            return;
+        }
+        if (own.Length % 7 != 1) return;
+        line.On(_half, () =>
+        {
+            for (int i = 1; i < own.Length; i += 7)
+            {
+                var (zone, mode, length) = (own[i], own[i + 1], own[i + 2]);
+                if (!_boardLights.Contains(zone) || mode is < 0x10 or > 0x20 || length > 4) continue;
+                WriteBoard(0x31, zone);
+                WriteBoard(0x30, mode);
+                if (length > 0 && mode != 0x10) WriteBoard(mode, own.AsSpan(i + 3, length).ToArray());
+            }
         });
     }
 }

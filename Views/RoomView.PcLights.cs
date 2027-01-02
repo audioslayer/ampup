@@ -55,10 +55,10 @@ public partial class RoomView
             SetOn = on => SetPcLightPower(settings, on),
             Settings = picture => BuildPcLightCard(name, about, help, settings, picture),
         });
-        if (pc.Sticks > 0)
-            Add("T-Force Xtreem RAM", RoomDeviceShape.RamSticks, _config.PcLights.Ram, false, pc.Sticks == 1 ? "1 stick  ·  15 lights" : $"{pc.Sticks} sticks  ·  {pc.Sticks * PcLightRules.LightsPerStick} lights", "");
-        if (pc.HasBoard)
-            Add("ASRock motherboard", RoomDeviceShape.Motherboard, _config.PcLights.Board, true, "1 color",
+        if (pc.Sticks.Count > 0)
+            Add(pc.RamName, RoomDeviceShape.RamSticks, _config.PcLights.Ram, false, pc.RamDetail("  ·  "), "");
+        if (pc.Board != PcBoardKind.None)
+            Add(pc.BoardName, RoomDeviceShape.Motherboard, _config.PcLights.Board, true, "1 color",
                 "It shows one color. The board may store each one for good, so it follows what you pick right away, and a moving effect about once a minute.");
     }
 
@@ -113,7 +113,7 @@ public partial class RoomView
     public void OnPcLightsChanged()
     {
         UpdateTopBarStatus();
-        string now = $"{_config?.PcLights.Enabled} {App.PcLights?.State} {App.PcLights?.Sticks} {App.PcLights?.HasBoard}";
+        string now = $"{_config?.PcLights.Enabled} {App.PcLights?.State} {App.PcLights?.Sticks.Count} {App.PcLights?.Board}";
         if (now == _pcLightsShown) { RefreshStageLights(); return; }
         _pcLightsShown = now;
         RebuildRoomTabContent();

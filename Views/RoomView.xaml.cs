@@ -364,7 +364,7 @@ public partial class RoomView : UserControl
 
         if (HasFiio(_config)) parts.Add(App.Fiio?.State == Services.FiioState.Unreachable ? "FiiO out of reach" : "1 FiiO");
 
-        if (HasPcLights(_config)) parts.Add(App.PcLights is { Sticks: > 0, HasBoard: true } ? "RAM and motherboard" : App.PcLights is { HasBoard: true } ? "Motherboard" : "RAM");
+        if (HasPcLights(_config)) parts.Add(App.PcLights is { Sticks.Count: > 0, Board: not PcBoardKind.None } ? "RAM and motherboard" : App.PcLights is { Board: not PcBoardKind.None } ? "Motherboard" : "RAM");
 
         if (parts.Count > 0)
         {

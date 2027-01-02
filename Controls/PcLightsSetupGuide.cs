@@ -1,6 +1,4 @@
-using System.Windows.Media;
 using AmpUp.Services;
-using Material.Icons;
 
 namespace AmpUp.Controls;
 
@@ -8,11 +6,11 @@ namespace AmpUp.Controls;
 public class PcLightsSetupGuide : IntegrationSetupGuide
 {
     public PcLightsSetupGuide()
-        : base("RAM and motherboard", "The lights inside your PC join the room", MaterialIconKind.Memory, Color.FromRgb(0x8B, 0x7C, 0xFF), "Install and turn on")
+        : base("RAM and motherboard", "The lights inside your PC join the room", "pclights", "Install and turn on")
     {
         var s1 = AddStep("What works",
-            "T-Force Xtreem RGB memory shows your room effects on every light. ASRock Polychrome motherboards with an AMD chipset show one color, and change it now and then.");
-        AddNote(s1, "Other makes aren't supported yet. Amp Up only looks for these and leaves everything else alone.");
+            "RGB memory shows your room effects on every light: T-Force Xtreem and Delta, G.Skill Trident Z RGB and others with the same light chip. Motherboards show one color: ASRock Polychrome, and older ASUS boards with Aura.");
+        AddNote(s1, "Tested with T-Force Xtreem memory and an ASRock B450M Steel Legend. The others follow their documentation but haven't been tried yet. Anything Amp Up doesn't recognize is left alone.");
 
         var s2 = AddStep("Before you play online",
             "These lights need PawnIO, a small driver that lets programs talk to chips on the motherboard. Some anti-cheats block it: FACEIT does, and others may too. If you play games with a strict anti-cheat, think twice, or remove PawnIO before you play.");
@@ -21,7 +19,7 @@ public class PcLightsSetupGuide : IntegrationSetupGuide
 
         var s3 = AddStep("Install PawnIO",
             "Amp Up downloads the original PawnIO, checks it and installs it. Windows asks for your permission once.");
-        AddNote(s3, "Close other programs that set these lights, such as Polychrome or OpenRGB.");
+        AddNote(s3, "Close other programs that set these lights, such as Polychrome, Armoury Crate or OpenRGB.");
 
         Init();
     }

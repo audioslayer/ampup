@@ -67,8 +67,8 @@ internal static class PcLightsHelper
                             PcLightWire.Ram => wish with { Ram = body, FreeRam = false },
                             PcLightWire.Board when body.Length == 3 => wish with { Board = (body[0], body[1], body[2]), FreeBoard = null },
                             PcLightWire.FreeRam => wish with { Ram = null, FreeRam = true },
-                            PcLightWire.FreeBoard when body.Length == 5 => wish with { Board = null, FreeBoard = body },
-                            PcLightWire.Own when body.Length == 5 => wish with { Own = body },
+                            PcLightWire.FreeBoard => wish with { Board = null, FreeBoard = body },
+                            PcLightWire.Own => wish with { Own = body },
                             PcLightWire.Again => wish with { Again = true },
                             _ => wish,
                         };
@@ -80,20 +80,23 @@ internal static class PcLightsHelper
             try { wake.Set(); } catch (ObjectDisposedException) { }
         });
 
-        using var bus = new PcLightsBus();
+        using var bus = new PcLightsBus(new PawnIoLine());
         (byte, byte, byte)?[] shown = Array.Empty<(byte, byte, byte)?>();
         bool ramOurs = false, boardOurs = false;
-        byte[]? own = null;
+        byte[] own = Array.Empty<byte>();
+        var places = new List<(int Stick, int Along)>();
         IEnumerator<bool>? painting = null;
         int trouble = 0;
 
         void Look()
         {
             bus.FindRam();
-            own = bus.FindBoard() is { } now && !boardOurs ? now : own;
-            shown = new (byte, byte, byte)?[bus.Sticks * PcLightRules.LightsPerStick];
+            var now = bus.FindBoard();
+            if (!boardOurs) own = now;
+            places = bus.Sticks.SelectMany((stick, i) => Enumerable.Range(0, stick.Lights).Select(along => (i, along))).ToList();
+            shown = new (byte, byte, byte)?[places.Count];
             ramOurs = false;
-            Say(pipe, PcLightWire.Found, new[] { (byte)bus.Sticks, (byte)(bus.HasBoard ? 1 : 0) }.Concat(own ?? new byte[5]).ToArray());
+            Say(pipe, PcLightWire.Found, PcLightRules.PackFound(bus.Sticks, bus.Board, own));
         }
         Look();
 
@@ -111,21 +114,23 @@ internal static class PcLightsHelper
                 if (todo.Own != null) own = todo.Own;
                 if (todo.Again) Look();
                 if (todo.FreeRam && ramOurs) { bus.FreeRam(); ramOurs = false; Array.Clear(shown); }
-                if (todo.Ram is { } colors && bus.Sticks > 0 && colors.Length == shown.Length * 3)
+                if (todo.Ram is { } colors && places.Count > 0 && colors.Length == shown.Length * 3)
                 {
                     var change = new List<(int, int, (byte, byte, byte))>();
+                    var changed = new List<int>();
                     for (int i = 0; i < shown.Length; i++)
                     {
                         var c = (colors[i * 3], colors[i * 3 + 1], colors[i * 3 + 2]);
                         if (shown[i] is { } old && !PcLightRules.Differs(c, old)) continue;
-                        change.Add((i / PcLightRules.LightsPerStick, i % PcLightRules.LightsPerStick, c));
+                        change.Add((places[i].Stick, places[i].Along, c));
+                        changed.Add(i);
                     }
                     if (change.Count > 0 || !ramOurs) bus.ShowRam(change, !ramOurs);
                     ramOurs = true;
-                    foreach (var (stick, along, c) in change) shown[stick * PcLightRules.LightsPerStick + along] = c;
+                    for (int i = 0; i < changed.Count; i++) shown[changed[i]] = change[i].Item3;
                 }
-                if (bus.HasBoard && todo.Board is { } color) { painting = bus.ShowBoard(color).GetEnumerator(); boardOurs = true; }
-                if (bus.HasBoard && todo.FreeBoard is { } back) { painting = null; bus.FreeBoard(back); boardOurs = false; own = back; }
+                if (bus.Board != PcBoardKind.None && todo.Board is { } color) { painting = bus.ShowBoard(color).GetEnumerator(); boardOurs = true; }
+                if (bus.Board != PcBoardKind.None && todo.FreeBoard is { } back) { painting = null; bus.FreeBoard(back); boardOurs = false; own = back; }
                 if (painting?.MoveNext() == false) painting = null;
                 trouble = 0;
             }
@@ -139,6 +144,6 @@ internal static class PcLightsHelper
             }
         }
         if (ramOurs) bus.FreeRam();
-        if (boardOurs && own != null) bus.FreeBoard(own);
+        if (boardOurs) bus.FreeBoard(own);
     }
 }

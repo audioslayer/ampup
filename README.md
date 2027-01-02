@@ -44,7 +44,7 @@ The original **Turn Up mixer is the primary supported device**. Amp Up can also 
 
 - **Logitech G lights,** without G HUB: your mouse, keyboard, headset, or speakers follow your room effects, music, and games.
 - **FiiO K13 R2R lights** change color with the music and your room.
-- **RAM and motherboard lights:** T-Force Xtreem memory and ASRock Polychrome boards (AMD) join the room too. Optional, needs the PawnIO driver.
+- **RAM and motherboard lights:** RGB memory (T-Force, G.Skill Trident Z and others) and ASRock or older ASUS Aura boards join the room too. Optional, needs the PawnIO driver.
 - **Corsair fans on a knob,** next to iCUE, with a Fans Space for the N3.
 - **Live graphs on N3 keys:** CPU usage and temperature in one picture, press to switch, hold to open a Space.
 - **Spotify playlists on your keys,** each with its real cover.
@@ -244,7 +244,7 @@ To connect, open **Tools → WebSocket Server Settings** in OBS, tick **Enable W
 | **Corsair iCUE** | Room lighting, static and reactive effects, device sync, and fan speed on iCUE LINK hubs and the Commander CORE XT |
 | **Logitech G** | Color lights on mice, keyboards, headsets, and speakers, without G HUB: room effects, Music Reactive, VU Fill, and Screen Sync, with battery level and a rest mode for wireless devices. Tested with the G502 Lightspeed; other models are untested |
 | **FiiO** | The two lights of the K13 R2R change color with the music, room effects, and Screen Sync, over Bluetooth while the sound stays on USB |
-| **RAM and motherboard** | T-Force Xtreem RGB memory with every light on its own, and ASRock Polychrome boards with an AMD chipset in one color. Needs PawnIO, which the setup guide installs; some anti-cheats, such as FACEIT, block it, so it's off by default |
+| **RAM and motherboard** | RGB memory with every light on its own (T-Force Xtreem and Delta, G.Skill Trident Z RGB and others with the same chip), and ASRock Polychrome or older ASUS Aura boards in one color. Tested with T-Force Xtreem and a B450M Steel Legend; others are untested. Needs PawnIO, which the setup guide installs; some anti-cheats, such as FACEIT, block it, so it's off by default |
 | **Home Assistant** | Entity actions and controls from hardware buttons, knobs, and N3 keys, plus Home Assistant lights in the Room page driven by room effects |
 | **OBS Studio** | Source volume knobs with live OBS meters and two-way sync, scene / mute / source / filter / stream / record / replay / virtual camera actions, On Air lighting, and a scene Quick Wheel, on this PC or a second streaming PC. See [OBS Studio](#obs-studio) |
 | **VoiceMeeter** | Strip and bus gain and mute for Basic, Banana, and Potato; automatic detection or a chosen install folder, with automatic reconnect when VoiceMeeter restarts |

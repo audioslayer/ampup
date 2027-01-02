@@ -73,8 +73,8 @@ public partial class SettingsView
             (MaterialIconKind.MonitorShimmer, "Follows your screen", "With Screen Sync and Game Mode"),
             (MaterialIconKind.Bluetooth, "Lights over Bluetooth", "The sound stays on the USB cable"));
         Add(IntegrationId.PcLights, "RAM and motherboard", 0x8B7CFF, MaterialIconKind.Memory, true, PcLightsIntegration, ChkPcLightsEnabled,
-            (MaterialIconKind.Memory, "Effects on your RAM", "T-Force Xtreem, every light on its own"),
-            (MaterialIconKind.DeveloperBoard, "Motherboard in the room's color", "ASRock Polychrome with an AMD chipset"),
+            (MaterialIconKind.Memory, "Effects on your RAM", "Every light on its own"),
+            (MaterialIconKind.DeveloperBoard, "Motherboard in the room's color", "Many ASRock boards, older ASUS Aura boards"),
             (MaterialIconKind.Waveform, "Moves with the music", "VU Fill climbs the memory like a meter"),
             (MaterialIconKind.GamepadVariantOutline, "Easy on games", "Holds still while you play"));
         Add(IntegrationId.SignalRgb, "SignalRGB", 0xB57BFF, MaterialIconKind.PaletteSwatchOutline, true, SignalRgbIntegration, ChkSignalRgbEnabled,

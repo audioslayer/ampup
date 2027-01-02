@@ -662,7 +662,7 @@ public partial class RoomView
             ("Corsair iCUE", "Keyboards, fans and memory", MaterialIconKind.Keyboard, CorsairColor, "corsair"),
             ("Logitech", "Mouse, keyboard and headset", MaterialIconKind.Mouse, LogitechColor, "logitech"),
             ("FiiO", "Lights of the K13 R2R", MaterialIconKind.Amplifier, FiioColor, "fiio"),
-            ("RAM and motherboard", "T-Force Xtreem and ASRock", MaterialIconKind.Memory, PcLightsColor, "pclights"),
+            ("RAM and motherboard", "RGB memory, ASRock and ASUS", MaterialIconKind.Memory, PcLightsColor, "pclights"),
             ("Home Assistant", "Any color light it knows", MaterialIconKind.HomeAssistant, HaLightCardColor, "homeassistant"),
         })
             tiles.Children.Add(CatalogPanel.BuildTile(new CatalogItem("", name, detail, kind, color, ""), false, false, () => OpenIntegrations(key), MaterialIconKind.ChevronRight));

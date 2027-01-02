@@ -1,10 +1,15 @@
 namespace AmpUp.Core.Engine;
 
+/// <summary>The chip on a memory stick: T-Force Xtreem, or the one most other makes use.</summary>
+public enum PcRamKind : byte { Xtreem = 1, Aura = 2 }
+
+public enum PcBoardKind : byte { None, AsRock, Asus }
+
 /// <summary>What the lights on the memory and the motherboard need, without touching them.</summary>
 public static class PcLightRules
 {
     public const int LightsPerStick = 15;
-    public const int MaxSticks = 4;
+    public const int MaxSticks = 4, MostLights = 20; // four times twenty colors fit in one message
 
     /// <summary>The strip in a stick is folded in half: where a light, counted along the stick, sits in the chip.</summary>
     public static int PlaceInChip(int along) => along % 2 == 0 ? along / 2 : LightsPerStick - 1 - along / 2;
@@ -15,6 +20,18 @@ public static class PcLightRules
         if (a == b) return false;
         bool dark = b is { R: 0, G: 0, B: 0 } || a is { R: 0, G: 0, B: 0 };
         return dark || Math.Abs(a.R - b.R) >= 6 || Math.Abs(a.G - b.G) >= 6 || Math.Abs(a.B - b.B) >= 6;
+    }
+
+    /// <summary>What the helper found: a kind and a number of lights for each stick, the board, and what the board shows by itself.</summary>
+    public static byte[] PackFound(IReadOnlyList<(PcRamKind Kind, int Lights)> sticks, PcBoardKind board, byte[] own)
+        => new[] { (byte)sticks.Count }.Concat(sticks.SelectMany(s => new[] { (byte)s.Kind, (byte)s.Lights })).Append((byte)board).Concat(own).ToArray();
+
+    public static (List<(PcRamKind Kind, int Lights)> Sticks, PcBoardKind Board, byte[] Own)? ReadFound(byte[] body)
+    {
+        if (body.Length < 2 || body[0] > MaxSticks || body.Length < 2 + body[0] * 2) return null;
+        var sticks = Enumerable.Range(0, body[0]).Select(i => ((PcRamKind)body[1 + i * 2], (int)body[2 + i * 2])).ToList();
+        int board = 1 + body[0] * 2;
+        return (sticks, (PcBoardKind)body[board], body[(board + 1)..]);
     }
 
     public static (byte R, byte G, byte B) Dim((byte R, byte G, byte B) c, int percent)
