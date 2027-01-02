@@ -1504,6 +1504,7 @@ using (var obsRgb = new RgbController())
     var x3 = new FakeAura(0x77, 3, true, "", 0);
     var tyson = new FakeAsRock(1, 3, new byte[] { 1, 1, 0, 8, 10, 15 });
     tyson.Looks[(0, 0x1E)] = new byte[] { 10 };
+    tyson.Skips = 2; // as on the real one
     var mine = new FakeLine(0x1849, 2, x2, x3, tyson);
     using (var bus = new AmpUp.Services.PcLightsBus(mine))
     {

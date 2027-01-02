@@ -5,6 +5,8 @@ using AmpUp.Services;
 internal abstract class FakeChip(int half, int address)
 {
     public int Half = half, Address = address;
+    /// <summary>Answers it still skips.</summary>
+    public int Skips;
     public abstract byte[]? Read(int command, LineData kind);
     public abstract void Write(int command, byte[] data);
 }
@@ -94,6 +96,7 @@ internal sealed class FakeLine(int maker, int halves, params FakeChip[] chips) :
             foreach (var chip in there) chip.Write(command, sent);
             return 0;
         }
+        if (kind == LineData.Block && there[0].Skips-- > 0) return unchecked((int)0x8007045D);
         var said = there.Select(c => c.Read(command, kind)!).ToList();
         if (said.Any(s => !s.SequenceEqual(said[0]))) { Stuck = true; return unchecked((int)0x8007045D); }
         var into = MemoryMarshal.AsBytes(answer.AsSpan());

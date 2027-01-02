@@ -226,7 +226,14 @@ internal sealed class PcLightsBus(ILightLine line) : IDisposable
     private byte[] ReadBoard(int register)
     {
         var answer = new ulong[5];
-        Check("board", Transfer(AsRockChip, true, register, LineData.Block, Array.Empty<ulong>(), answer));
+        int code = 0;
+        for (int i = 0; i < 4; i++) // the chip skips an answer now and then, mostly the first
+        {
+            if (i > 0) Thread.Sleep(15);
+            code = Transfer(AsRockChip, true, register, LineData.Block, Array.Empty<ulong>(), answer);
+            if (code == 0 || code == unchecked((int)0x800700AA)) break; // right, or hopeless
+        }
+        Check("board", code);
         Thread.Sleep(2);
         var bytes = MemoryMarshal.AsBytes(answer.AsSpan());
         return bytes.Slice(1, Math.Min((int)bytes[0], 32)).ToArray();

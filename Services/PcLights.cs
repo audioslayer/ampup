@@ -27,6 +27,7 @@ internal sealed class PcLights : IDisposable
     private volatile IReadOnlyList<(PcRamKind Kind, int Lights)> _sticks = Array.Empty<(PcRamKind, int)>();
     private volatile PcBoardKind _board;
     private volatile bool _again, _retry;
+    private bool _wanted;
     private long _due, _lookAt = -FrameLifeMs * 10;
     private byte[] _ram = Array.Empty<byte>();
     private (byte R, byte G, byte B)? _boardColor;
@@ -45,9 +46,10 @@ internal sealed class PcLights : IDisposable
 
     public void Sync(PcLightsConfig config)
     {
-        bool woken = config.Enabled != _config.Enabled;
         _config = config;
-        if (woken) { _retry = true; Wake(); }
+        if (config.Enabled == _wanted) return; // not compared with the old config: that is usually the same object
+        _wanted = config.Enabled;
+        Retry();
     }
 
     /// <summary>After an install, or to try once more after a failure.</summary>
