@@ -9,6 +9,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ## [2.2.0] - 2027-01-01
 
 ### Added
+- **Corsair fan control, next to iCUE:** a Turn Up or N3 knob can set the speed of your Corsair fans and the pump of a liquid cooler, on an iCUE LINK hub or a Commander CORE XT. iCUE keeps running and keeps your lights. Fans never go below 20% and the pump never below 50%. If the coolant or the graphics card gets hot, the fans speed up by themselves, and everything goes back to iCUE when Amp Up closes.
+- **Fans Space template** for the N3: knobs for the speeds, keys for Auto (iCUE decides), Quiet, Balanced and Full, and live lines of fan speed and coolant temperature.
+- **Live graph on N3 hardware keys:** the new Graph layout draws the last 45 seconds as a line, with a second reading over it if you like, such as CPU usage and coolant temperature. Press the key to switch between both, only the first and only the second.
+- **Screen keys have Double and Hold too,** like the side buttons. One key can switch its reading on a press and open a Space when you hold it.
+- **New readings for N3 hardware keys:** Corsair coolant temperature, fan speed and pump speed.
 - **Logitech G lights, without G HUB** (Settings > Integrations > Logitech): a Logitech G mouse, keyboard, headset or speakers with color lights joins your room effects, Music Reactive, VU Fill, Screen Sync and Game Mode. On a mouse the bass flashes the logo and the high notes the second light. Each device has its own brightness and on/off switch in Room > Devices, and wireless ones show their battery. They go dark after three minutes without input or when the battery is low, and get their own lighting back when Amp Up closes. Tested with the G502 Lightspeed; other models with color lights should work too, but haven't been tried yet. A keyboard shows one color per lighting zone, not one per key. Close G HUB if you have it, because both would set the lights.
 - **FiiO K13 R2R lights** (Settings > Integrations > FiiO): the ring around the knob changes color on the bass and the top light every few beats, in the colors of your room effect. They follow plain room effects, Screen Sync and Game Mode too, and change on the bass there if React to sound is on. The K13 has seven colors and can't fade, so Amp Up picks the closest one. Choose how often they change in Room > Devices. The lights go over Bluetooth while the sound stays on USB, nothing has to be paired, and the K13 gets its own lights back afterwards. Other FiiO models aren't supported yet.
 - **Play a playlist** (Spotify): set an N3 key, side button, knob press or Turn Up button to one of your Spotify playlists. Choose it by its cover, and the N3 key shows that cover. Press to play, press again to pause. Liked Songs works too, and so does a pasted link to any playlist, album or artist. If nothing is playing yet, it starts on this PC and opens Spotify when needed. Set the key to Dynamic and it lights up while its playlist is on. Spotify needs a Premium account for this.
@@ -20,6 +25,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Thanks to the makers of H6098 Bridge and govee-tv-backlight-sync, whose open source work showed how (see THIRD-PARTY-NOTICES.md).
 
 ### Fixed
+- The Corsair fan choices for knobs did nothing. They work now.
+- Copying an N3 key to another place left some of its settings behind.
 - **Amp Up could freeze after the PC woke from sleep** if Corsair iCUE is installed. The window stopped at the next setting you changed, whatever it was, because iCUE never answered. Amp Up no longer waits for it.
 - With Corsair lights switched off in Amp Up, iCUE keeps control of them, also after sleep.
 

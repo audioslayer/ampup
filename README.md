@@ -44,6 +44,8 @@ The original **Turn Up mixer is the primary supported device**. Amp Up can also 
 
 - **Logitech G lights,** without G HUB: your mouse, keyboard, headset, or speakers follow your room effects, music, and games.
 - **FiiO K13 R2R lights** change color with the music and your room.
+- **Corsair fans on a knob,** next to iCUE, with a Fans Space for the N3.
+- **Live graphs on N3 keys:** CPU usage and temperature in one picture, press to switch, hold to open a Space.
 - **Spotify playlists on your keys,** each with its real cover.
 - **Much finer colors on the Govee DreamView G1S Pro,** and a clearer Vivid mode in Screen Sync.
 - **Fixed:** Amp Up could freeze after sleep on PCs with Corsair iCUE.
@@ -204,7 +206,7 @@ To connect, open **Tools → WebSocket Server Settings** in OBS, tick **Enable W
 - Configure side buttons and encoder presses with tap, double-press, and hold gestures.
 - Use encoder rotation for volume-style targets, page navigation, or Space navigation.
 - Display clocks, Spotify now-playing art, hardware metrics, and **Dynamic** keys that light up while something is on: an open app, a mute, a stream, the active device, profile, or OBS scene.
-- Render CPU, GPU, RAM, VRAM, temperature, usage, and fan gauges with configurable limits and colors.
+- Render CPU, GPU, RAM, VRAM, temperature, usage, and fan values as text, gauges, or live graphs with one or two readings.
 - Use smooth scrolling titles, animated displays, native sleep/wake, and automatic reconnect behavior.
 
 ### Room lighting
@@ -238,7 +240,7 @@ To connect, open **Tools → WebSocket Server Settings** in OBS, tick **Enable W
 | --- | --- |
 | **SignalRGB** | Free localhost bridge for Turn Up LEDs, layouts, effect actions, blackout/restore, and profile sync without surrendering the serial port |
 | **Govee** | LAN and Cloud devices, scenes, brightness, color, temperature, groups, RGBIC segments, room effects, and screen/music sync |
-| **Corsair iCUE** | Room lighting, static and reactive effects, device sync, and supported fan/pump controls |
+| **Corsair iCUE** | Room lighting, static and reactive effects, device sync, and fan and pump speed on iCUE LINK hubs and the Commander CORE XT |
 | **Logitech G** | Color lights on mice, keyboards, headsets, and speakers, without G HUB: room effects, Music Reactive, VU Fill, and Screen Sync, with battery level and a rest mode for wireless devices. Tested with the G502 Lightspeed; other models are untested |
 | **FiiO** | The two lights of the K13 R2R change color with the music, room effects, and Screen Sync, over Bluetooth while the sound stays on USB |
 | **Home Assistant** | Entity actions and controls from hardware buttons, knobs, and N3 keys, plus Home Assistant lights in the Room page driven by room effects |

@@ -337,6 +337,8 @@ internal static class StreamControllerDisplayRenderer
             HardwareMetricLayout = key.HardwareMetricLayout,
             HardwareGaugeMax = key.HardwareGaugeMax,
             HardwareGaugeColorByValue = key.HardwareGaugeColorByValue,
+            HardwareSecondSource = key.HardwareSecondSource,
+            HardwareView = key.HardwareView,
         };
 
         if (key.DisplayType == DisplayKeyType.Solid)
@@ -389,7 +391,13 @@ internal static class StreamControllerDisplayRenderer
 
         if (key.DisplayType == DisplayKeyType.HardwareMonitor)
         {
-            var metric = HardwareMetricProvider?.Invoke(key.HardwareMetricSource, key.HardwareGaugeMax)
+            if (key.HardwareMetricLayout != HardwareMetricLayout.Graph && HardwareViewOf(key) == 1)
+            {
+                clone.HardwareMetricSource = key.HardwareSecondSource; // switched to the other reading
+                clone.HardwareMetricLabel = "";
+                clone.HardwareGaugeMax = 0f;
+            }
+            var metric = HardwareMetricProvider?.Invoke(clone.HardwareMetricSource, clone.HardwareGaugeMax)
                 ?? new HardwareMetricDisplay("Hardware", "--", false);
             clone.Title = "";
             clone.Subtitle = "";
@@ -739,6 +747,10 @@ internal static class StreamControllerDisplayRenderer
         HardwareMetricLabelSize = key.HardwareMetricLabelSize,
         HardwareMetricLabelColor = key.HardwareMetricLabelColor ?? "",
         HardwareMetricLayout = key.HardwareMetricLayout,
+        HardwareGaugeMax = key.HardwareGaugeMax,
+        HardwareGaugeColorByValue = key.HardwareGaugeColorByValue,
+        HardwareSecondSource = key.HardwareSecondSource ?? "",
+        HardwareView = key.HardwareView,
     };
 
     private static DrawingBitmap ComposeSpotifyAlbumArtTileBitmap(
@@ -1336,6 +1348,96 @@ internal static class StreamControllerDisplayRenderer
         }
     }
 
+    /// <summary>How many things the hardware_view action goes through on this key.</summary>
+    internal static int HardwareViews(StreamControllerDisplayKeyConfig key) =>
+        string.IsNullOrWhiteSpace(key.HardwareSecondSource) ? 1 : key.HardwareMetricLayout == HardwareMetricLayout.Graph ? 3 : 2;
+
+    internal static int HardwareViewOf(StreamControllerDisplayKeyConfig key) => Math.Abs(key.HardwareView) % HardwareViews(key);
+
+    /// <summary>Changes when a hardware key has to be drawn again.</summary>
+    internal static string HardwareSignature(StreamControllerDisplayKeyConfig key)
+    {
+        static string Of(HardwareMetricDisplay? m) => $"{m?.Label}|{m?.ValueText}|{m?.IsAvailable}|{(int)(Math.Max(0f, m?.GaugeFraction ?? 0f) * 100)}";
+        var text = $"{key.HardwareMetricSource}|{key.HardwareMetricLabel}|{key.HardwareMetricLabelSize}|{key.HardwareMetricLabelColor}|{key.HardwareMetricLayout}|{key.HardwareGaugeMax}|{key.HardwareGaugeColorByValue}|{key.HardwareSecondSource}|{HardwareViewOf(key)}|{Of(HardwareMetricProvider?.Invoke(key.HardwareMetricSource, key.HardwareGaugeMax))}";
+        if (!string.IsNullOrWhiteSpace(key.HardwareSecondSource)) text += $"|{Of(HardwareMetricProvider?.Invoke(key.HardwareSecondSource, 0f))}";
+        if (key.HardwareMetricLayout == HardwareMetricLayout.Graph)
+            text += $"|{AmpUp.Services.HardwareHistory.Version(key.HardwareMetricSource)}|{AmpUp.Services.HardwareHistory.Version(key.HardwareSecondSource)}";
+        return text;
+    }
+
+    private static readonly DrawingColor SecondLineColor = DrawingColor.FromArgb(0xFF, 0x9F, 0x43);
+
+    /// <summary>The last minute as a line: both readings over each other, or one of them with a large number.</summary>
+    private static void DrawHardwareGraph(DrawingGraphics graphics, StreamControllerDisplayKeyConfig key, string fontName, int width, int height)
+    {
+        float scale = height / 60f;
+        int view = HardwareViewOf(key);
+        bool both = view == 0 && HardwareViews(key) > 1;
+        bool second = view == 2;
+        HardwareMetricDisplay Get(string source, float max) => HardwareMetricProvider?.Invoke(source, max) ?? new HardwareMetricDisplay("Hardware", "--", false);
+
+        var first = second ? default : Get(key.HardwareMetricSource, key.HardwareGaugeMax);
+        var other = both || second ? Get(key.HardwareSecondSource, 0f) : default;
+        var color = ParseColor(key.TextColor, DrawingColor.White);
+        float top = (both ? 20f : 27f) * scale, bottom = height - 13f * scale;
+
+        void Line(string source, float now, DrawingColor lineColor, bool filled)
+        {
+            var levels = AmpUp.Services.HardwareHistory.Of(source);
+            if (levels.Length == 0 && now >= 0f) levels = Enumerable.Repeat(now, AmpUp.Services.HardwareHistory.Length).ToArray(); // nothing kept yet: level
+            if (levels.Length == 0) return;
+            if (levels.Length == 1) levels = new[] { levels[0], levels[0] };
+            float step = width / (float)(AmpUp.Services.HardwareHistory.Length - 1), left = width - step * (levels.Length - 1);
+            var points = levels.Select((l, i) => new System.Drawing.PointF(left + step * i, bottom - (bottom - top) * l)).ToArray();
+            if (filled)
+            {
+                var area = points.Prepend(new System.Drawing.PointF(left, bottom + 1)).Append(new System.Drawing.PointF(width, bottom + 1)).ToArray();
+                using var fill = new System.Drawing.Drawing2D.LinearGradientBrush(new DrawingRectangleF(0, top - 1, width, bottom - top + 3),
+                    DrawingColor.FromArgb(120, lineColor), DrawingColor.FromArgb(12, lineColor), 90f);
+                graphics.FillPolygon(fill, area);
+            }
+            using var pen = new DrawingPen(lineColor, Math.Max(1.5f, 2f * scale)) { LineJoin = System.Drawing.Drawing2D.LineJoin.Round };
+            graphics.DrawLines(pen, points);
+        }
+
+        using (var ground = new DrawingPen(DrawingColor.FromArgb(40, 255, 255, 255), Math.Max(1f, scale)))
+            graphics.DrawLine(ground, 0, bottom + 1, width, bottom + 1);
+        if (!second) Line(key.HardwareMetricSource, first.IsAvailable ? first.GaugeFraction : -1f, color, true);
+        if (both || second) Line(key.HardwareSecondSource, other.IsAvailable ? other.GaugeFraction : -1f, SecondLineColor, second);
+
+        // Typographic: no padding around the text, so its width is what it really takes
+        using var format = new System.Drawing.StringFormat(System.Drawing.StringFormat.GenericTypographic) { LineAlignment = System.Drawing.StringAlignment.Center, Trimming = System.Drawing.StringTrimming.None };
+        format.FormatFlags = System.Drawing.StringFormatFlags.NoWrap | System.Drawing.StringFormatFlags.NoClip;
+        void Text(string text, float size, DrawingColor textColor, DrawingRectangleF box, System.Drawing.StringAlignment align)
+        {
+            format.Alignment = align;
+            size *= scale;
+            var font = CreateSizedFont(fontName, size, System.Drawing.FontStyle.Bold);
+            float wide = graphics.MeasureString(text, font, System.Drawing.PointF.Empty, format).Width;
+            if (wide > box.Width) // "100%" next to another number
+            {
+                font.Dispose();
+                font = CreateSizedFont(fontName, Math.Max(7f * scale, size * box.Width / wide), System.Drawing.FontStyle.Bold);
+            }
+            using (font)
+            using (var brush = new DrawingBrush(textColor))
+                graphics.DrawString(text, font, brush, box, format);
+        }
+
+        if (both)
+        {
+            static string Short(string? value) => (value ?? "--").Replace(" RPM", "");
+            Text(Short(first.ValueText), 14f, color, new DrawingRectangleF(2f * scale, 1f * scale, width * 0.47f, 17f * scale), System.Drawing.StringAlignment.Near);
+            Text(Short(other.ValueText), 14f, SecondLineColor, new DrawingRectangleF(width * 0.54f, 1f * scale, width * 0.46f - 2f * scale, 17f * scale), System.Drawing.StringAlignment.Far);
+        }
+        else Text((second ? other : first).ValueText ?? "--", 20f, second ? SecondLineColor : color, new DrawingRectangleF(2f * scale, 1f * scale, width - 4f * scale, 24f * scale), System.Drawing.StringAlignment.Center);
+
+        string own = key.HardwareMetricLabel?.Trim() ?? "";
+        string name = second ? other.Label : own.Length > 0 ? own : first.Label;
+        Text(name ?? "", Math.Clamp(key.HardwareMetricLabelSize, 7, 11), ParseColor(key.HardwareMetricLabelColor, DrawingColor.White),
+            new DrawingRectangleF(0, height - 12f * scale, width, 11f * scale), System.Drawing.StringAlignment.Center);
+    }
+
     private static void DrawHardwareMetricOverlay(
         DrawingBitmap bitmap,
         StreamControllerDisplayKeyConfig key,
@@ -1355,6 +1457,11 @@ internal static class StreamControllerDisplayRenderer
 
         float scale = height / 60f;
         string fontName = string.IsNullOrWhiteSpace(key.FontFamily) ? "Segoe UI" : key.FontFamily;
+        if (key.HardwareMetricLayout == HardwareMetricLayout.Graph)
+        {
+            DrawHardwareGraph(graphics, key, fontName, width, height);
+            return;
+        }
         using var valueFont = CreateSizedFont(fontName, Math.Clamp(key.TextSize, 6, 32) * scale, System.Drawing.FontStyle.Bold);
         using var labelFont = CreateSizedFont(fontName, Math.Clamp(key.HardwareMetricLabelSize <= 0 ? 10 : key.HardwareMetricLabelSize, 6, 24) * scale, System.Drawing.FontStyle.Bold);
         using var valueBrush = new DrawingBrush(ParseColor(key.TextColor, DrawingColor.White));

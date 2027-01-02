@@ -73,6 +73,10 @@ public class ButtonHandler : IDisposable
 
     /// <summary>Fires when room_light is triggered: every room light on, in white of this temperature (Kelvin).</summary>
     public event Action<int>? OnRoomLight;
+    /// <summary>Fires when fan_mode is triggered: auto, quiet, balanced or full.</summary>
+    public event Action<string>? OnFanMode;
+    /// <summary>Fires with the button index when hardware_view is triggered: its key shows the next reading.</summary>
+    public event Action<int>? OnHardwareView;
     /// <summary>Fires when corsair_toggle action is triggered — toggle Corsair iCUE lights on/off.</summary>
     public event Action? OnCorsairToggle;
     /// <summary>Fires when govee_white_toggle action is triggered — flips the
@@ -390,6 +394,12 @@ public class ButtonHandler : IDisposable
                 case "room_light":
                     // Every room light on in plain white; path = its color temperature in Kelvin
                     OnRoomLight?.Invoke(AmpUp.Services.RoomKeyChoices.KelvinOf(path));
+                    break;
+                case "fan_mode":
+                    OnFanMode?.Invoke(AmpUp.Services.FanKnobs.ModeOf(path));
+                    break;
+                case "hardware_view":
+                    OnHardwareView?.Invoke(btn?.Idx ?? -1);
                     break;
                 case "corsair_toggle":
                     // Toggle Corsair iCUE lights on/off (flips config.Corsair.Enabled)

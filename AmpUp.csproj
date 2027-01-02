@@ -39,6 +39,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="RegressionChecks" />
+  </ItemGroup>
+
+  <ItemGroup>
     <Resource Include="Assets\knob-face.png" />
     <Resource Include="Assets\integrations\*.png" />
     <Resource Include="Assets\devices\*.png" />

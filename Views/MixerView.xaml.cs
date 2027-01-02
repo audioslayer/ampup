@@ -65,6 +65,10 @@ public partial class MixerView : UserControl
         { AmpUp.Services.RoomKnobs.Effect, "Room effect" },
         { AmpUp.Services.RoomKnobs.Speed, "Room effect speed" },
         { AmpUp.Services.RoomKnobs.White, "Room white light" },
+        { "corsair_case_fan", "All fans" },
+        { "corsair_link_fans", "iCUE LINK fans" },
+        { "corsair_commander_fans", "Commander fans" },
+        { "corsair_pump_fan", "Cooler pump" },
     };
 
     /// <summary>Old auto-generated title-case name ("Active Window", "Master") — used to detect
@@ -341,7 +345,7 @@ public partial class MixerView : UserControl
         if (_config?.Knobs.FirstOrDefault(k => k.Idx == idx) is { } knob)
         {
             var baseTarget = knob.Target.Contains(':') ? knob.Target.Split(':')[0] : knob.Target;
-            bool isNonAudio = baseTarget.StartsWith("ha_") || baseTarget == "monitor" || baseTarget == "led_brightness" || AmpUp.Services.RoomKnobs.HasLevel(baseTarget);
+            bool isNonAudio = baseTarget.StartsWith("ha_") || baseTarget == "monitor" || baseTarget == "led_brightness" || AmpUp.Services.RoomKnobs.HasLevel(baseTarget) || AmpUp.Services.FanKnobs.Find(baseTarget) != null;
             // Only update knob arc directly for non-audio targets.
             // Audio targets are driven by LiveTimer_Tick via WASAPI — updating here
             // would fight with the WASAPI-reported volume causing oscillation.
@@ -507,7 +511,7 @@ public partial class MixerView : UserControl
             try
             {
                 var baseTarget = knob.Target.Contains(':') ? knob.Target.Split(':')[0] : knob.Target;
-                bool isNonAudio = baseTarget.StartsWith("ha_") || baseTarget == "monitor" || baseTarget == "led_brightness" || AmpUp.Services.RoomKnobs.HasLevel(baseTarget);
+                bool isNonAudio = baseTarget.StartsWith("ha_") || baseTarget == "monitor" || baseTarget == "led_brightness" || AmpUp.Services.RoomKnobs.HasLevel(baseTarget) || AmpUp.Services.FanKnobs.Find(baseTarget) != null;
 
                 float vol;
                 float peak;
@@ -746,12 +750,13 @@ public partial class MixerView : UserControl
         bool haEnabled = config.HomeAssistant.Enabled;
         bool goveeEnabled = config.Ambience.GoveeEnabled && config.Ambience.GoveeDevices.Count > 0;
         bool vmEnabled = config.VoiceMeeter.Enabled;
-        bool corsairEnabled = config.Corsair.Enabled && config.Corsair.FanEnabled;
+        bool corsairEnabled = config.Corsair.Enabled;
+        var fanChoices = AmpUp.Services.FanKnobs.Offered(config);
         bool obsEnabled = config.Obs.Enabled;
         bool discordEnabled = config.DiscordRpc.Enabled
             && (!string.IsNullOrWhiteSpace(config.DiscordRpc.AccessToken)
                 || config.Knobs.Concat(config.N3.Knobs).Any(k => App.IsDiscordVolumeTarget(k.Target)));
-        bool hasIntegrations = haEnabled || goveeEnabled || vmEnabled || corsairEnabled || obsEnabled || discordEnabled;
+        bool hasIntegrations = haEnabled || goveeEnabled || vmEnabled || corsairEnabled || obsEnabled || discordEnabled || fanChoices.Count > 0;
 
         var clrGrey = Color.FromRgb(0x88, 0x88, 0x88);
         var clrRoom = Color.FromRgb(0x69, 0xF0, 0xAE);
@@ -877,11 +882,7 @@ public partial class MixerView : UserControl
                     "Discord's output volume (0-200%, knob center = 100%) over Discord RPC", keywords: "discord voice output rpc");
             }
 
-            if (corsairEnabled)
-            {
-                picker.AddItem("Corsair pump fan", "corsair_pump_fan", MaterialIconKind.WaterPump, clrCorsair, "Pump fan speed");
-                picker.AddItem("Corsair case fans", "corsair_case_fan", MaterialIconKind.Fan, clrCorsair, "Case fan speed");
-            }
+            foreach (var fans in fanChoices) picker.AddItem(fans.Name, fans.Target, fans.Icon, fans.Color, fans.What, keywords: fans.Keywords);
         }
 
         if (includeN3Nav)
@@ -1596,7 +1597,7 @@ public partial class MixerView : UserControl
         {
             "none", "master", "mic", "system", "any", "active_window",
             "output_device", "input_device", "monitor", "led_brightness",
-            "room_lights", "govee", "corsair_pump_fan", "corsair_case_fan",
+            "room_lights", "govee", "corsair_pump_fan", "corsair_case_fan", "corsair_link_fans", "corsair_commander_fans",
             "sc_space_cycle", "sc_page_cycle", "obs_source"
         };
         if (reserved.Contains(target)) return false;

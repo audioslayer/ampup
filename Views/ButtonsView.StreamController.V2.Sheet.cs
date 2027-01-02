@@ -911,7 +911,7 @@ public partial class ButtonsView
             "multi_action" => b.ActionSequence.Count == 0,
             "toggle_action" => b.ToggleActionA is null or "" or "none" && b.ToggleActionB is null or "" or "none",
             "signalrgb_effect_cycle" or "signalrgb_restore" or "mute_app_group" or "add_active_app_to_group"
-                or "room_vu_fill" or "room_music_reactive" or "room_light" or "room_screen_sound" => false, // work without a choice
+                or "room_vu_fill" or "room_music_reactive" or "room_light" or "room_screen_sound" or "fan_mode" => false, // work without a choice
             "spotify_playlist" => !AmpUp.Core.Services.SpotifyLink.TryParse(path, out _, out _),
             _ => No(path),
         };
@@ -933,6 +933,7 @@ public partial class ButtonsView
         "room_vu_fill" => ("", "", "Change mode"),
         "room_music_reactive" => ("", "", "Change style"),
         "room_light" => ("", "", "Change white"),
+        "fan_mode" => ("", "", "Change mode"),
         "room_screen_sound" => ("", "", "Change sound"),
         "signalrgb_effect_cycle" => ("", "", "Choose effects"),
         "signalrgb_restore" => ("", "", "Backup effect"),
@@ -1263,7 +1264,7 @@ public partial class ButtonsView
         if (button == null) return;
         if (space != null) SetGestureFolderName(button, space);
         if (group != null) SetGesturePath(button, group);
-        if (_v2SelectionKind == V2SelectionKind.LcdKey) ApplyV2AutoLook(button, oldLook);
+        if (_v2SelectionKind == V2SelectionKind.LcdKey && _v2Gesture == V2Gesture.Tap) ApplyV2AutoLook(button, oldLook);
 
         QueueSave();
         LoadStreamControllerConfig();

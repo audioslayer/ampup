@@ -294,6 +294,7 @@ public sealed class OsdCard : Grid
         "ha_media" => "Home Assistant speaker",
         _ when target.StartsWith("govee:") => "Govee",
         _ when AmpUp.Services.RoomKnobs.Find(target) is { } room => room.Name,
+        _ when AmpUp.Services.FanKnobs.Find(target) is { } fans => fans.Name,
         _ => char.ToUpper(target[0]) + target[1..].Replace('_', ' ')
     };
 
@@ -309,6 +310,7 @@ public sealed class OsdCard : Grid
         "system" or "any" or "active_window" => Color.FromRgb(0x42, 0xA5, 0xF5),
         "led_brightness" => Color.FromRgb(0xFF, 0xD5, 0x4F),
         _ when AmpUp.Services.RoomKnobs.Find(target) is { } room => room.Color,
+        _ when AmpUp.Services.FanKnobs.Find(target) is { } fans => fans.Color,
         _ => ThemeManager.Accent
     };
 

@@ -465,6 +465,7 @@ public partial class ButtonsView
                 "room_music_reactive" => "Style",
                 "room_light" => "White",
                 "room_screen_sound" => "Sound",
+                "fan_mode" => "Fan mode",
                 "ha_color" or "ha_color_temp" or "govee_toggle" or "govee_color" => "Light",
                 "mute_mic" => "Microphone",
                 _ => "Device",

@@ -610,8 +610,7 @@ public partial class ButtonsView
             }
             if (visualKey.DisplayType == DisplayKeyType.HardwareMonitor)
             {
-                var metricInfo = StreamControllerDisplayRenderer.HardwareMetricProvider?.Invoke(visualKey.HardwareMetricSource, visualKey.HardwareGaugeMax);
-                hardwareStateHash = $"{visualKey.HardwareMetricSource}|{visualKey.HardwareMetricLabel}|{visualKey.HardwareMetricLabelSize}|{visualKey.HardwareMetricLabelColor}|{visualKey.HardwareMetricLayout}|{visualKey.HardwareGaugeMax}|{visualKey.HardwareGaugeColorByValue}|{metricInfo?.Label}|{metricInfo?.ValueText}|{metricInfo?.IsAvailable}|{(int)((metricInfo?.GaugeFraction ?? 0f) * 100)}";
+                hardwareStateHash = StreamControllerDisplayRenderer.HardwareSignature(visualKey);
             }
 
             string? spaceTarget = GetKeySpaceTarget(button);

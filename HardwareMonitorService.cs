@@ -63,6 +63,9 @@ internal sealed class HardwareMonitorService : IDisposable
         ("vram_used", "VRAM Used"),
         ("vram_load", "VRAM Load"),
         ("fan_speed", "Fan Speed"),
+        (AmpUp.Services.FanKnobs.Coolant, "Corsair Coolant Temp"),
+        (AmpUp.Services.FanKnobs.FanRpm, "Corsair Fan Speed"),
+        (AmpUp.Services.FanKnobs.PumpRpm, "Corsair Pump Speed"),
     };
 
     /// <param name="gaugeMax">User-set gauge full-scale in the metric's native unit; 0 = auto range.</param>
@@ -70,6 +73,12 @@ internal sealed class HardwareMonitorService : IDisposable
     {
         if (string.IsNullOrWhiteSpace(source))
             source = "cpu_temp";
+
+        // These come from the Corsair hubs, not from the sensors in here
+        if (AmpUp.Services.FanKnobs.IsReading(source))
+            return AmpUp.Services.FanKnobs.Read(source, App.Fans, gaugeMax) is { } corsair
+                ? new HardwareMetricReading(source, corsair.Label, corsair.Text, true, "Corsair", "", corsair.Gauge)
+                : new HardwareMetricReading(source, source == AmpUp.Services.FanKnobs.Coolant ? "Coolant" : source == AmpUp.Services.FanKnobs.PumpRpm ? "Pump" : "Fans", "--", false);
 
         lock (_lock)
         {

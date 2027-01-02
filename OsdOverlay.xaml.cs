@@ -205,6 +205,7 @@ public partial class OsdOverlay : Window
         "led_brightness" => MaterialIconKind.Brightness6,
         "room_lights" => MaterialIconKind.HomeLightbulbOutline,
         _ when AmpUp.Services.RoomKnobs.Find(target) is { } room => room.Icon,
+        _ when AmpUp.Services.FanKnobs.Find(target) is { } fans => fans.Icon,
         "none" or "" => null,
         _ => MaterialIconKind.Application
     };

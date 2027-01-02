@@ -843,6 +843,61 @@ foreach (var effect in Enum.GetValues<LightEffect>().Where(e => RoomScenes.Has(e
         Check(AmpUp.Controls.ActionPicker.ActionMeta.ContainsKey(action), $"{action} is in the action list");
 }
 
+// ── Corsair fans ──
+{
+    var both = AmpUp.Services.SpaceTemplates.BuildFans(true, true);
+    Check(both.EncoderContexts.Single().Knobs.Select(k => k.Target).SequenceEqual(new[] { "corsair_link_fans", "corsair_commander_fans", "corsair_pump_fan" }), "Fans Space: with both hubs each has a knob, and the pump");
+    Check(AmpUp.Services.SpaceTemplates.BuildFans(true, false).EncoderContexts.Single().Knobs.Select(k => k.Target).SequenceEqual(new[] { "corsair_case_fan", "corsair_pump_fan" })
+        && AmpUp.Services.SpaceTemplates.BuildFans(false, true).EncoderContexts.Single().Knobs.Select(k => k.Target).SequenceEqual(new[] { "corsair_case_fan" }), "Fans Space: with one hub the first knob has all fans");
+    Check(both.DisplayKeys.Count == 6 && both.DisplayKeys.Take(4).Select(k => k.DynamicStateSource).SequenceEqual(new[] { "fan_mode:auto", "fan_mode:quiet", "fan_mode:balanced", "fan_mode:full" }), "Fans Space: the mode in use glows");
+    Check(both.DisplayKeys.Take(4).All(k => System.IO.File.Exists(System.IO.Path.Combine(AppContext.BaseDirectory, "Icons", k.PresetIconKind + ".jpg"))), "Fans Space: every mode has its picture");
+    Check(!AmpUp.Services.FanKnobs.UsedIn(new AppConfig()), "Without a fan knob or key the hubs are left alone");
+    var used = new AppConfig();
+    used.N3.Folders.Add(both);
+    Check(AmpUp.Services.FanKnobs.UsedIn(used), "The Fans Space uses the hubs");
+    foreach (var action in new[] { "fan_mode", "hardware_view" })
+        Check(AmpUp.Controls.ActionPicker.ActionMeta.ContainsKey(action), $"{action} is in the action list");
+    Check(AmpUp.Core.Services.CorsairFanRules.Allowed(0, false) == 20 && AmpUp.Core.Services.CorsairFanRules.Allowed(0, true) == 50, "A knob can't stop a fan or the pump");
+    Check(AmpUp.Core.Services.CorsairFanRules.Effective(20, 40, false, AmpUp.Core.Services.FanHeat.Hot) == 100, "When it gets hot the fans go to full speed, whatever the knob says");
+    Check(AmpUp.Core.Services.CorsairFanRules.Effective(20, 60, false, AmpUp.Core.Services.FanHeat.Warm) >= 60, "When it gets warm the fans never run slower than iCUE wants");
+}
+
+// ── Hardware keys with two readings ──
+{
+    var key = new StreamControllerDisplayKeyConfig { DisplayType = DisplayKeyType.HardwareMonitor, HardwareMetricSource = "cpu_load", HardwareMetricLabel = "CPU", HardwareMetricLayout = HardwareMetricLayout.Graph, TextColor = "#4DD0E1", HardwareSecondSource = "corsair_coolant" };
+    AmpUp.StreamControllerDisplayRenderer.HardwareMetricProvider = (s, _) => s == "cpu_load" ? new("CPU", "23%", true, 0.23f) : s == "corsair_fan_rpm" ? new("Fans", "1450 RPM", true, 0.6f) : new("Coolant", "36\u00B0", true, 0.4f);
+    Check(AmpUp.StreamControllerDisplayRenderer.HardwareViews(key) == 3, "A graph with two readings has three views");
+    for (int i = 0; i < 60; i++)
+    {
+        AmpUp.Services.HardwareHistory.Add("cpu_load", 0.35f + 0.3f * MathF.Sin(i / 4f) + (i % 7 == 0 ? 0.15f : 0f), 1000L * i);
+        AmpUp.Services.HardwareHistory.Add("corsair_coolant", 0.45f + 0.1f * MathF.Sin(i / 15f), 1000L * i);
+    }
+    Check(AmpUp.Services.HardwareHistory.Of("cpu_load").Length == AmpUp.Services.HardwareHistory.Length, "A line keeps the last readings only");
+    string before = AmpUp.StreamControllerDisplayRenderer.HardwareSignature(key);
+    AmpUp.Services.HardwareHistory.Add("cpu_load", 0.5f, 60_000);
+    Check(AmpUp.StreamControllerDisplayRenderer.HardwareSignature(key) != before, "A new reading redraws the key");
+    AmpUp.Services.HardwareHistory.Add("gone", 0.5f, 0);
+    AmpUp.Services.HardwareHistory.Add("gone", 0.5f, 60_000);
+    Check(AmpUp.Services.HardwareHistory.Of("gone").Length == 1, "After a long break a line starts again");
+    string? folder = Environment.GetEnvironmentVariable("AMPUP_KEY_PICTURES");
+    var pictures = new List<string>();
+    foreach (var (name, view, second) in new[] { ("both", 0, "corsair_coolant"), ("usage", 1, "corsair_coolant"), ("coolant", 2, "corsair_coolant"), ("rpm", 0, "corsair_fan_rpm"), ("one", 0, "") })
+    {
+        (key.HardwareView, key.HardwareSecondSource) = (view, second);
+        var image = (System.Windows.Media.Imaging.BitmapSource)AmpUp.StreamControllerDisplayRenderer.CreateEditorPreview(key, 160)!;
+        var pixels = new byte[image.PixelWidth * image.PixelHeight * 4];
+        new System.Windows.Media.Imaging.FormatConvertedBitmap(image, System.Windows.Media.PixelFormats.Bgra32, null, 0).CopyPixels(pixels, image.PixelWidth * 4, 0);
+        pictures.Add(Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(pixels)));
+        if (folder == null) continue;
+        var png = new System.Windows.Media.Imaging.PngBitmapEncoder();
+        png.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(image));
+        using var file = System.IO.File.Create(System.IO.Path.Combine(folder, $"key-{name}.png"));
+        png.Save(file);
+    }
+    Check(pictures.Take(4).Distinct().Count() == 4 && pictures[4] == pictures[1], "Each view of a hardware key looks different");
+    AmpUp.StreamControllerDisplayRenderer.HardwareMetricProvider = null;
+}
+
 // ── Ready-made light Spaces ──
 foreach (var space in new[] { "Room Effects", "Room Music" })
 {

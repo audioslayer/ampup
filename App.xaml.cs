@@ -82,6 +82,9 @@ public partial class App : Application
     /// <summary>The lights of a FiiO DAC.</summary>
     private FiioLights? _fiio;
     internal static FiioLights? Fiio => (Current as App)?._fiio;
+    /// <summary>Corsair fans and pump, next to iCUE.</summary>
+    private CorsairFans? _corsairFans;
+    internal static CorsairFans? Fans => (Current as App)?._corsairFans;
     internal static GoveeBleController? GoveeBle => (Current as App)?._goveeBle;
     internal RoomView? MainWindowRoomView => _mainWindow?.GetRoomView();
     private RadialWheelOverlay? _radialWheel;
@@ -293,6 +296,8 @@ public partial class App : Application
         _fiio = new FiioLights(NativeMethods.GetIdleMilliseconds);
         _fiio.Changed += () => Dispatcher.BeginInvoke(OnFiioChanged);
         _rgb.OnFrameReady += _ambienceSync.OnFrame;
+        _corsairFans = new CorsairFans(ConfigManager.AppDataDir, GraphicsCardTemperature);
+        _corsairFans.Changed += OnFansChanged;
 
         // Corsair iCUE sync
         _corsairSync = new CorsairSync();
@@ -468,6 +473,8 @@ public partial class App : Application
         _buttons.OnRoomEffectStep += StepRoomEffect;
         _buttons.OnLightingModeToggle += HandleLightingModeToggle;
         _buttons.OnRoomLight += HandleRoomLight;
+        _buttons.OnFanMode += mode => Task.Run(() => _corsairFans?.SetMode(mode));
+        _buttons.OnHardwareView += SwitchHardwareView;
         _buttons.OnGoveeDeviceToggle += HandleGoveeDeviceToggle;
         _buttons.OnGroupToggle += HandleGroupToggle;
         _buttons.OnScPageChange += HandleScPageChange;
@@ -1326,6 +1333,7 @@ public partial class App : Application
         foreach (var timer in _osdFinalTimers)
             timer?.Dispose();
         _streamControllerRefreshTimer?.Stop();
+        _corsairFans?.Dispose(); // iCUE gets its speeds back
         _hardwareMonitor?.Dispose();
         _signalRgbBridge?.Dispose();
         _duckingEngine?.Dispose();
@@ -1573,6 +1581,7 @@ public partial class App : Application
         _goveeBle?.Sync(_config);
         _logitech?.Sync(_config.Logitech);
         _fiio?.Sync(_config.Fiio);
+        SyncFans();
         _dreamSync?.UpdateConfig(_config.Ambience.ScreenSync, _config.Ambience);
         // Clear Turn Up screen sync override when neither screen sync nor room mixer is active
         if ((!_config.Ambience.ScreenSync.Enabled || !_config.Ambience.ScreenSync.SyncToTurnUp)
@@ -1941,30 +1950,11 @@ public partial class App : Application
                     }
                 }
             }
-            else if (knob.Target.Equals("corsair_pump_fan", StringComparison.OrdinalIgnoreCase)
-                  || knob.Target.Equals("corsair_case_fan", StringComparison.OrdinalIgnoreCase))
+            else if (AmpUp.Services.FanKnobs.Find(knob.Target) is { } fans)
             {
-                // Corsair fan speed control — knob position maps directly to 0-100%
-                if (_corsairSync != null && _corsairSync.IsAvailable && _config.Corsair.Enabled
-                    && _config.Corsair.FanEnabled
-                    && Environment.TickCount64 - _startupTick >= 8000)
-                {
-                    int percent = (int)Math.Round(VolumePipeline.ComputeVolume(e.Value, knob) * 100);
-                    bool isPump = knob.Target.Equals("corsair_pump_fan", StringComparison.OrdinalIgnoreCase);
-                    if (isPump)
-                        _config.Corsair.PumpFanSpeed = percent;
-                    else
-                        _config.Corsair.CaseFanSpeed = percent;
-
-                    string typeFilter = isPump ? "pump" : "fan";
-                    foreach (var device in _corsairSync.Devices)
-                    {
-                        bool matches = device.Type.Contains(typeFilter, StringComparison.OrdinalIgnoreCase)
-                            || (isPump && device.Type.Contains("cooler", StringComparison.OrdinalIgnoreCase));
-                        if (matches)
-                            _ = _corsairSync.SetFanSpeedAsync(device.Id, percent);
-                    }
-                }
+                // Not where the knob happens to stand when it connects: iCUE keeps the fans until it's turned
+                if (!e.IsBatch && Environment.TickCount64 - _startupTick >= 8000 && !IsResumeSettling)
+                    _corsairFans?.Set(fans.Group, (int)Math.Round(VolumePipeline.ComputeVolume(e.Value, knob) * 100));
             }
             else
             {
@@ -2163,29 +2153,10 @@ public partial class App : Application
                 }
             }
         }
-        else if (knob.Target.Equals("corsair_pump_fan", StringComparison.OrdinalIgnoreCase)
-              || knob.Target.Equals("corsair_case_fan", StringComparison.OrdinalIgnoreCase))
+        else if (AmpUp.Services.FanKnobs.Find(knob.Target) is { } fans)
         {
-            if (_corsairSync != null && _corsairSync.IsAvailable && _config.Corsair.Enabled
-                && _config.Corsair.FanEnabled
-                && Environment.TickCount64 - _startupTick >= 8000)
-            {
-                int percent = (int)Math.Round(VolumePipeline.ComputeVolume(rawValue, knob) * 100);
-                bool isPump = knob.Target.Equals("corsair_pump_fan", StringComparison.OrdinalIgnoreCase);
-                if (isPump)
-                    _config.Corsair.PumpFanSpeed = percent;
-                else
-                    _config.Corsair.CaseFanSpeed = percent;
-
-                string typeFilter = isPump ? "pump" : "fan";
-                foreach (var device in _corsairSync.Devices)
-                {
-                    bool matches = device.Type.Contains(typeFilter, StringComparison.OrdinalIgnoreCase)
-                        || (isPump && device.Type.Contains("cooler", StringComparison.OrdinalIgnoreCase));
-                    if (matches)
-                        _ = _corsairSync.SetFanSpeedAsync(device.Id, percent);
-                }
-            }
+            if (Environment.TickCount64 - _startupTick >= 8000 && !IsResumeSettling)
+                _corsairFans?.Set(fans.Group, (int)Math.Round(VolumePipeline.ComputeVolume(rawValue, knob) * 100));
         }
         else
         {
@@ -2296,8 +2267,6 @@ public partial class App : Application
             _ when knob.Target.StartsWith("obs:") => knob.Target.Substring(4),
             DiscordInputVolumeTarget => "Discord Input",
             DiscordOutputVolumeTarget => "Discord Output",
-            "corsair_pump_fan" => "Pump Fan",
-            "corsair_case_fan" => "Case Fans",
             _ => knob.Target
         };
         string symbol = knob.Target switch
@@ -2324,6 +2293,8 @@ public partial class App : Application
             (label, symbol) = ($"White light · {AmpUp.Services.RoomKnobs.KelvinAt(vol)} K", "WeatherSunny");
         else if (knob.Target == AmpUp.Services.RoomKnobs.Speed)
             (label, symbol, displayPct) = ("Effect speed", "Speedometer", Math.Max(displayPct, 1));
+        else if (AmpUp.Services.FanKnobs.Find(knob.Target) is { } fans)
+            (label, symbol, displayPct) = (fans.Name, fans.Icon.ToString(), CorsairFanRules.Allowed(displayPct, fans.Group == FanGroup.Pump));
         if (!EnsureOsd()) return;
         _osdOverlay!.ShowVolume(label, displayPct, symbol);
     }
@@ -2506,6 +2477,11 @@ public partial class App : Application
             bool agrees = knob.LastRawValue >= 0 && Math.Abs(VolumePipeline.ComputeVolume(knob.LastRawValue, knob) - roomLevel) <= 0.012f;
             current = agrees ? knob.LastRawValue : VolumePipeline.ComputeRawValue(roomLevel, knob);
         }
+        else if (AmpUp.Services.FanKnobs.LevelOf(knob.Target, _corsairFans) is { } fanLevel)
+        {
+            bool agrees = knob.LastRawValue >= 0 && Math.Abs(VolumePipeline.ComputeVolume(knob.LastRawValue, knob) - fanLevel) <= 0.006f;
+            current = agrees ? knob.LastRawValue : VolumePipeline.ComputeRawValue(fanLevel, knob);
+        }
         else if (CanReadN3TargetVolume(knob.Target) && _mixer.GetVolume(knob) is var liveVolume && liveVolume >= 0f)
         {
             // Continue from the target's real volume. -1 = nothing to read (focused window has
@@ -2571,8 +2547,7 @@ public partial class App : Application
             && normalized != "room_lights"
             && AmpUp.Services.RoomKnobs.Find(normalized) == null
             && normalized != "govee"
-            && normalized != "corsair_pump_fan"
-            && normalized != "corsair_case_fan"
+            && AmpUp.Services.FanKnobs.Find(normalized) == null
             && normalized != "sc_space_cycle"
             && normalized != "sc_page_cycle"
             && !normalized.StartsWith("ha_", StringComparison.Ordinal)
@@ -3047,6 +3022,7 @@ public partial class App : Application
         UpdateVolumeKeys();
         _logitech?.Sync(_config.Logitech); // looks for devices on its own threads
         _fiio?.Sync(_config.Fiio);
+        SyncFans();
 
         // Corsair — SDK init can stall for a few hundred ms if iCUE is
         // sleeping. Run it on a background thread so we don't block.
@@ -3234,6 +3210,7 @@ public partial class App : Application
             // write would visually wake the screens and the whole point
             // of sleep would be defeated. Resume refresh on wake.
             if (_n3AsleepFromIdle) return;
+            KeepHardwareLines();
 
             bool hasDynamic = false;
             bool hasClock = false;
@@ -4082,22 +4059,7 @@ public partial class App : Application
             }
             case DisplayKeyType.HardwareMonitor:
             {
-                sb.Append("|hw:").Append(key.HardwareMetricSource).Append('|')
-                  .Append(key.HardwareMetricLabel).Append('|')
-                  .Append(key.HardwareMetricLabelSize).Append('|')
-                  .Append(key.HardwareMetricLabelColor).Append('|')
-                  .Append(key.HardwareMetricLayout).Append('|')
-                  .Append(key.HardwareGaugeMax).Append('|')
-                  .Append(key.HardwareGaugeColorByValue);
-                try
-                {
-                    var metric = StreamControllerDisplayRenderer.HardwareMetricProvider?.Invoke(key.HardwareMetricSource, key.HardwareGaugeMax);
-                    if (metric.HasValue)
-                        sb.Append('|').Append(metric.Value.Label).Append('|')
-                          .Append(metric.Value.ValueText).Append('|')
-                          .Append(metric.Value.IsAvailable).Append('|')
-                          .Append((int)(Math.Max(0f, metric.Value.GaugeFraction) * 100));
-                }
+                try { sb.Append("|hw:").Append(StreamControllerDisplayRenderer.HardwareSignature(key)); }
                 catch { sb.Append("|hw-err"); }
                 break;
             }
@@ -4235,6 +4197,82 @@ public partial class App : Application
         SetGoveePower(dev, on);
         ConfigManager.Save(_config!);
         RefreshStreamControllerDynamicStateVisuals();
+    }
+
+    // ── Fans and hardware keys ────────────────────────────────────────
+
+    /// <summary>Listens to the Corsair hubs only while something uses them. Without a knob or key left, iCUE gets the fans back.</summary>
+    private void SyncFans()
+    {
+        if (_corsairFans is not { } fans) return;
+        bool used = AmpUp.Services.FanKnobs.UsedIn(_config);
+        if (!used && !fans.Available) return;
+        Task.Run(() =>
+        {
+            try
+            {
+                if (used) fans.Start();
+                else if (fans.Mode != "auto") fans.SetMode("auto");
+            }
+            catch (Exception ex) { Logger.Log($"Fans: {ex.Message}"); }
+        });
+    }
+
+    private double? GraphicsCardTemperature()
+    {
+        var reading = _hardwareMonitor?.GetReading("gpu_temp");
+        return reading is { IsAvailable: true } && double.TryParse(new string(reading.ValueText.TakeWhile(c => char.IsDigit(c)).ToArray()), out double degrees) ? degrees : null;
+    }
+
+    private int _fansChanged;
+
+    /// <summary>The keys of the modes follow; a twist reports many changes, they're drawn once.</summary>
+    private void OnFansChanged()
+    {
+        if (Interlocked.Exchange(ref _fansChanged, 1) == 1) return;
+        Task.Delay(150).ContinueWith(_ =>
+        {
+            Interlocked.Exchange(ref _fansChanged, 0);
+            RefreshStreamControllerDynamicStateVisuals();
+        });
+    }
+
+    /// <summary>"hardware_view": the key goes to its next reading. From a side button or knob, every key on the page does.</summary>
+    private void SwitchHardwareView(int buttonIdx)
+    {
+        Dispatcher.BeginInvoke(() =>
+        {
+            var keys = GetActiveDisplayKeys().Where(k => k.DisplayType == DisplayKeyType.HardwareMonitor && StreamControllerDisplayRenderer.HardwareViews(k) > 1).ToList();
+            if (_n3ButtonOverride.ContainsKey(buttonIdx)) keys.RemoveAll(k => k.Idx != buttonIdx - N3DisplayKeyBase);
+            else keys.RemoveAll(k => k.Idx / 6 != _config.N3.CurrentPage);
+            if (keys.Count == 0) return;
+            foreach (var key in keys) key.HardwareView = (StreamControllerDisplayRenderer.HardwareViewOf(key) + 1) % StreamControllerDisplayRenderer.HardwareViews(key);
+            RefreshStreamControllerDynamicStateVisuals();
+        });
+    }
+
+    private int _keepingLines;
+
+    /// <summary>Notes the readings that keys draw as a line, in every Space, so a line is there when its Space opens.</summary>
+    private void KeepHardwareLines()
+    {
+        var sources = _config.N3.DisplayKeys.Concat(_config.N3.Folders.SelectMany(f => f.DisplayKeys))
+            .Where(k => k.DisplayType == DisplayKeyType.HardwareMonitor && k.HardwareMetricLayout == HardwareMetricLayout.Graph)
+            .SelectMany(k => new (string Source, float Max)[] { (k.HardwareMetricSource, k.HardwareGaugeMax), (k.HardwareSecondSource, 0f) })
+            .Where(s => !string.IsNullOrWhiteSpace(s.Source)).DistinctBy(s => s.Source).ToList();
+        if (sources.Count == 0 || Interlocked.Exchange(ref _keepingLines, 1) == 1) return;
+        long now = Environment.TickCount64;
+        Task.Run(() =>
+        {
+            try
+            {
+                foreach (var (source, max) in sources)
+                    if (_hardwareMonitor?.GetReading(source, max) is { IsAvailable: true } reading)
+                        AmpUp.Services.HardwareHistory.Add(source, reading.GaugeFraction, now);
+            }
+            catch (Exception ex) { Logger.Log($"Hardware lines: {ex.Message}"); }
+            finally { Interlocked.Exchange(ref _keepingLines, 0); }
+        });
     }
 
     /// <summary>"room_light": every room light on, in plain white of this temperature.</summary>
@@ -6433,6 +6471,7 @@ public partial class App : Application
         foreach (var timer in _osdFinalTimers)
             timer?.Dispose();
         _streamControllerRefreshTimer?.Stop();
+        _corsairFans?.Dispose(); // iCUE gets its speeds back
         _hardwareMonitor?.Dispose();
         _duckingEngine?.Dispose();
         _osdOverlay?.Close();

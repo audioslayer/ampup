@@ -30,8 +30,42 @@ static string Petal(double cx, double cy, double angle, double length, double wi
     return $"M{P(length * 0.16, 0)} C{P(length * 0.35, width)} {P(length * 0.85, width)} {P(length, width * 0.28)} L{P(length * 0.90, 0)} L{P(length, -width * 0.28)} C{P(length * 0.85, -width)} {P(length * 0.35, -width)} {P(length * 0.16, 0)} Z ";
 }
 
+// A fan: blades that lean into the turn, and its hub
+static string Blades(double cx, double cy, double radius, int count = 5, double turn = -90)
+{
+    var s = new StringBuilder();
+    for (int i = 0; i < count; i++)
+    {
+        double a = (turn + i * 360.0 / count) * Math.PI / 180;
+        string P(double r, double by) => F($"{cx + radius * r * Math.Cos(a + by):F1},{cy + radius * r * Math.Sin(a + by):F1}");
+        s.Append($"M{P(0.26, 0)} C{P(0.5, -0.42)} {P(0.8, -0.38)} {P(1, -0.12)} C{P(1.03, 0.2)} {P(1.0, 0.48)} {P(0.9, 0.62)} C{P(0.7, 0.5)} {P(0.45, 0.5)} {P(0.26, 0.75)} Z ");
+    }
+    return s.ToString();
+}
+
 var icons = new Dictionary<string, Func<Neon>>
 {
+    // ── Fans ──
+    ["fans"] = () => new Neon(0x0096C8)
+        .Ring(256, 214, 166, 166, B(0x50F0FF, 0x1E8CFF), 13).Fill(Blades(256, 214, 136), B(0x8CF5FF, 0x1EA0FF, 0x5A5AFF), 0.75).Line(Blades(256, 214, 136), B(0xB4FAFF, 0x3CB4FF), 7)
+        .Dot(256, 214, 24, B(0xFFFFFF)),
+    ["fanauto"] = () => new Neon(0x00965A)
+        .Fill(Blades(256, 214, 104), B(0xB4FFD2, 0x1EDC8C), 0.8).Line(Blades(256, 214, 104), B(0xC8FFE1, 0x3CF0A0), 6).Dot(256, 214, 18, B(0xFFFFFF))
+        .Line("M102,262 A162,162 0 0 1 374,103 M410,166 A162,162 0 0 1 138,325", B(0x69F0AE, 0x00DCC8), 14)
+        .Line("M330,100 L378,106 L382,56 M182,328 L134,322 L130,372", B(0x69F0AE, 0x00DCC8), 14),
+    ["fanquiet"] = () => new Neon(0x1E46DC)
+        .Fill(Blades(212, 232, 128), B(0xA0C8FF, 0x3C78FF), 0.7).Line(Blades(212, 232, 128), B(0xC8DCFF, 0x5C9CFF), 7).Dot(212, 232, 22, B(0xFFFFFF))
+        .Fill("M392,54 A62,62 0 1 0 444,142 A50,50 0 0 1 392,54 Z", B(0xFFF5C8, 0xFFD25A), 0.95)
+        .Dot(436, 62, 6, B(0xFFFFFF)).Dot(456, 212, 6, B(0xC8DCFF)).Dot(330, 62, 5, B(0xFFFFFF)),
+    ["fanbalanced"] = () => new Neon(0x0096AA)
+        .Fill(Blades(256, 230, 104), B(0xB4FFFA, 0x28C8DC), 0.8).Line(Blades(256, 230, 104), B(0xC8FFFF, 0x4DD0E1), 6).Dot(256, 230, 18, B(0xFFFFFF))
+        .Line("M130,345 A170,170 0 1 1 382,345", Across(0x3CF0AA, 0x4DD0E1, 0xFFB43C), 15)
+        .Line("M256,60 V92", B(0xFFFFFF), 13),
+    ["fanfull"] = () => new Neon(0xDC2800)
+        .Fill(Blades(290, 214, 142), B(0xFFE650, 0xFF7828, 0xFF2850), 0.85).Line(Blades(290, 214, 142), B(0xFFF0A0, 0xFF6432), 7).Dot(290, 214, 24, B(0xFFFFFF))
+        .Line("M44,126 H132 M70,186 H118 M40,246 H116 M72,306 H140", Across(0xFF3C5A, 0xFFAA32), 13)
+        .Line("M330,56 A164,164 0 0 1 452,234", B(0xFFC83C, 0xFF3C50), 12),
+
     // ── Room scenes ──
     ["aurora"] = () => new Neon(0x00B478)
         .Fill("M60,250 C110,150 150,300 214,206 C270,120 318,262 372,176 C400,132 430,130 456,150 V60 C420,44 396,52 366,92 C318,158 276,44 214,122 C150,204 116,70 60,160 Z", B(0xC83CFF, 0x3C78FF, 0x00FFA0), 0.42)

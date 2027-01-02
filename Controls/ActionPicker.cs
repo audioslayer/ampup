@@ -92,6 +92,8 @@ public class ActionPicker : System.Windows.Controls.Border
         ["room_effect_prev"]        = (MaterialIconKind.SkipPrevious, "Previous room effect", "Back to the favorite before it"),
         ["room_effect_random"]      = (MaterialIconKind.DiceMultiple, "Surprise me", "A random one of your favorite effects"),
         ["group_toggle"]            = (MaterialIconKind.Group, "Device group on / off", "Turn a device group on or off"),
+        ["fan_mode"]                = (MaterialIconKind.Fan, "Fan mode", "Corsair fans quiet, balanced, full, or back to iCUE"),
+        ["hardware_view"]           = (MaterialIconKind.ChartLine, "Switch reading", "The key's next view: graph, usage, temperature"),
         ["corsair_toggle"]          = (MaterialIconKind.LightbulbOn, "iCUE lights on / off", "Toggle Corsair iCUE lighting"),
         ["ha_toggle"]               = (MaterialIconKind.ToggleSwitch, "Toggle entity", "Turn a Home Assistant entity on or off"),
         ["ha_scene"]                = (MaterialIconKind.MovieOpen, "Activate scene", "Run a Home Assistant scene"),

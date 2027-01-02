@@ -583,6 +583,10 @@ public class StreamControllerDisplayKeyConfig
     public float HardwareGaugeMax { get; set; } = 0f;
     /// <summary>Gauge fill color follows fullness: green &lt;50%, yellow 50-80%, red &gt;80%.</summary>
     public bool HardwareGaugeColorByValue { get; set; } = false;
+    /// <summary>A second reading for the same key. Empty = none. The hardware_view action switches between them.</summary>
+    public string HardwareSecondSource { get; set; } = "";
+    /// <summary>What the key shows now: a graph counts both, first, second; other layouts first, second.</summary>
+    public int HardwareView { get; set; }
 }
 
 public enum DisplayKeyType
@@ -624,6 +628,8 @@ public enum HardwareMetricLayout
     LabelOnly,
     SideBySide,
     Gauge,
+    /// <summary>The last minute as a line, with the second reading over it.</summary>
+    Graph,
 }
 
 public enum HardwareMode

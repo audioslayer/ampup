@@ -50,6 +50,8 @@ public partial class ButtonsView
     private WrapPanel? _scDynamicGlowSwatchPanel;
     private StackPanel? _scHardwarePanel;
     private ListPicker? _scHardwareMetricPicker;
+    private FrameworkElement? _scHardwareSecondLabel;
+    private ListPicker? _scHardwareSecondPicker;
     private TextBlock? _scHardwareMetricHeaderLabel;
     private TextBlock? _scHardwareSourceHint;
     private bool _scFanSourcesLoading;
@@ -872,6 +874,21 @@ public partial class ButtonsView
         };
         _scHardwarePanel.Children.Add(_scHardwareSourceHint);
 
+        _scHardwareSecondLabel = MakeEditorLabel("Second reading");
+        _scHardwarePanel.Children.Add(_scHardwareSecondLabel);
+        _scHardwareSecondPicker = new ListPicker { HorizontalAlignment = HorizontalAlignment.Stretch, Margin = new Thickness(0, 0, 0, 10) };
+        _scHardwareSecondPicker.AddItem("None", "");
+        foreach (var (source, label) in HardwareMonitorService.Sources) _scHardwareSecondPicker.AddItem(label, source);
+        _scHardwareSecondPicker.SelectionChanged += (_, _) =>
+        {
+            if (_loading || _config == null || GetSelectedDisplayKeyConfig() is not { } key) return;
+            SetHardwareSecond(key, _scHardwareSecondPicker.SelectedTag as string ?? "");
+            UpdateEditorPreviewOnly();
+            RefreshV2LeftPanel();
+            QueueSave();
+        };
+        _scHardwarePanel.Children.Add(_scHardwareSecondPicker);
+
         _scHardwareCustomLabelLabel = MakeEditorLabel("Display label");
         _scHardwarePanel.Children.Add(_scHardwareCustomLabelLabel);
         _scHardwareLabelBox = MakeEditorTextBox("CPU");
@@ -891,7 +908,7 @@ public partial class ButtonsView
         _scHardwarePanel.Children.Add(_scHardwareLayoutLabel);
         _scHardwareLayoutPicker = new SegmentedControl
         {
-            SizeToText = true, // six options in the narrow editor panel
+            SizeToText = true, // seven options in the narrow editor panel
             HorizontalAlignment = HorizontalAlignment.Left,
             Margin = new Thickness(0, 0, 0, 10),
         };
@@ -901,6 +918,7 @@ public partial class ButtonsView
         _scHardwareLayoutPicker.AddSegment("Label Only", HardwareMetricLayout.LabelOnly);
         _scHardwareLayoutPicker.AddSegment("Side", HardwareMetricLayout.SideBySide);
         _scHardwareLayoutPicker.AddSegment("Gauge", HardwareMetricLayout.Gauge);
+        _scHardwareLayoutPicker.AddSegment("Graph", HardwareMetricLayout.Graph);
 
         // Gauge options — full-scale override + traffic-light coloring (Gauge layout only)
         _scGaugeMaxLabel = MakeEditorLabel("Gauge max (empty = auto)");
@@ -934,7 +952,18 @@ public partial class ButtonsView
             if (_loading || _config == null) return;
             var key = GetSelectedDisplayKeyConfig();
             if (key != null)
+            {
                 key.HardwareMetricLayout = GetSelectedHardwareMetricLayout();
+                // Usage is most useful with its temperature over it
+                if (key.HardwareMetricLayout == HardwareMetricLayout.Graph && string.IsNullOrEmpty(key.HardwareSecondSource))
+                {
+                    string second = key.HardwareMetricSource == "gpu_load" ? "gpu_temp"
+                        : key.HardwareMetricSource != "cpu_load" ? ""
+                        : AmpUp.Core.Services.CorsairFans.Plugged().Link ? AmpUp.Services.FanKnobs.Coolant : "cpu_temp";
+                    if (second.Length > 0) SetHardwareSecond(key, second);
+                    LoadHardwareSecond(key);
+                }
+            }
             UpdateEditorPreviewOnly();
             RefreshV2LeftPanel();
             QueueSave();
@@ -2633,7 +2662,7 @@ public partial class ButtonsView
 
         // Gesture-aware loads for physical buttons (side/encoder) — reads
         // the DoublePress*/Hold* fields when those gestures are selected.
-        // For LCD keys, _v2Gesture is always Tap so these resolve to
+        // On Tap these resolve to
         // .Action/.Path/.MacroKeys just like before.
         string gAction = GetGestureAction(button);
         string gPath = GetGesturePath(button);
@@ -2748,9 +2777,11 @@ public partial class ButtonsView
                     HardwareMetricLayout.LabelOnly => 3,
                     HardwareMetricLayout.SideBySide => 4,
                     HardwareMetricLayout.Gauge => 5,
+                    HardwareMetricLayout.Graph => 6,
                     _ => 0,
                 };
             }
+            LoadHardwareSecond(key);
             if (_scGaugeMaxBox != null)
                 _scGaugeMaxBox.Text = key.HardwareGaugeMax > 0f
                     ? key.HardwareGaugeMax.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) : "";
@@ -3021,8 +3052,7 @@ public partial class ButtonsView
         if (button == null) return;
 
         // Route Action / Path / MacroKeys to the gesture-specific fields
-        // for side buttons + encoder presses. For LCD keys _v2Gesture is
-        // always Tap so these still write to .Action/.Path/.MacroKeys.
+        // for Double and Hold; on Tap these write to .Action/.Path/.MacroKeys.
         //
         // Prefer the V2 picker for action — the legacy _scActionPicker is
         // only synced on Tap, so on Double/Hold it still holds the Tap
@@ -3274,12 +3304,12 @@ public partial class ButtonsView
         if (_scGaugeMaxLabel == null) return;
         string unit = source.StartsWith("fan:", StringComparison.Ordinal) ? "RPM" : source switch
         {
-            "cpu_temp" or "gpu_temp" => "°C",
+            "cpu_temp" or "gpu_temp" or AmpUp.Services.FanKnobs.Coolant => "°C",
             "cpu_load" or "gpu_load" or "memory_load" or "vram_load" => "%",
             "cpu_clock" or "gpu_clock" => "MHZ OR GHZ",
             "cpu_power" or "gpu_power" => "W",
             "memory_used" or "vram_used" => "GB",
-            "fan_speed" => "RPM",
+            "fan_speed" or AmpUp.Services.FanKnobs.FanRpm or AmpUp.Services.FanKnobs.PumpRpm => "RPM",
             _ => "",
         };
         _scGaugeMaxLabel.Text = string.IsNullOrEmpty(unit)
@@ -3296,6 +3326,33 @@ public partial class ButtonsView
         return -1;
     }
 
+    /// <summary>A second reading for the key. A key that does nothing yet gets the action that switches between them.</summary>
+    private void SetHardwareSecond(StreamControllerDisplayKeyConfig key, string source)
+    {
+        key.HardwareSecondSource = source;
+        key.HardwareView = 0;
+        if (_config == null || _v2SelectionKind != V2SelectionKind.LcdKey || _v2Gesture != V2Gesture.Tap) return;
+        var button = GetOrCreateSelectedV2Button();
+        if (button == null) return;
+        bool nothing = string.IsNullOrEmpty(button.Action) || button.Action == "none";
+        if (source.Length > 0 && nothing) button.Action = "hardware_view";
+        else if (source.Length == 0 && button.Action == "hardware_view") button.Action = "none";
+        else return;
+        LoadStreamControllerSelection(); // the save reads the action from its picker
+    }
+
+    private void LoadHardwareSecond(StreamControllerDisplayKeyConfig key)
+    {
+        if (_scHardwareSecondPicker == null) return;
+        bool loading = _loading;
+        _loading = true;
+        int at = 0;
+        for (int i = 0; i < _scHardwareSecondPicker.ItemCount; i++)
+            if (_scHardwareSecondPicker.GetTagAt(i) as string == (key.HardwareSecondSource ?? "")) at = i;
+        _scHardwareSecondPicker.SelectedIndex = at;
+        _loading = loading;
+    }
+
     private HardwareMetricLayout GetSelectedHardwareMetricLayout()
     {
         return _scHardwareLayoutPicker?.SelectedIndex switch
@@ -3305,6 +3362,7 @@ public partial class ButtonsView
             3 => HardwareMetricLayout.LabelOnly,
             4 => HardwareMetricLayout.SideBySide,
             5 => HardwareMetricLayout.Gauge,
+            6 => HardwareMetricLayout.Graph,
             _ => HardwareMetricLayout.ValueAboveLabel,
         };
     }
@@ -3548,6 +3606,7 @@ public partial class ButtonsView
             case "room_vu_fill":
             case "room_music_reactive":
             case "room_light":
+            case "fan_mode":
             case "room_screen_sound":
                 if (Services.RoomKeyChoices.For(btn.Action)!.FirstOrDefault(c => c.Tag == btn.Path) is { Name: { } chosen, Tag.Length: > 0 })
                     return $"{baseLabel} › {chosen}";
@@ -4123,82 +4182,28 @@ public partial class ButtonsView
     {
         if (_config == null) return;
         var srcKey = GetActiveN3DisplayKeys().FirstOrDefault(k => k.Idx == globalIdx);
-        _scClipboardKey = srcKey == null ? null : new StreamControllerDisplayKeyConfig
-        {
-            ImagePath = srcKey.ImagePath, PresetIconKind = srcKey.PresetIconKind,
-            Title = srcKey.Title,
-            BackgroundColor = srcKey.BackgroundColor, AccentColor = srcKey.AccentColor,
-            TextPosition = srcKey.TextPosition, TextSize = srcKey.TextSize, TextColor = srcKey.TextColor,
-            IconColor = srcKey.IconColor, ImageColor = srcKey.ImageColor, FontFamily = srcKey.FontFamily, Brightness = srcKey.Brightness,
-            DisplayType = srcKey.DisplayType, ClockFormat = srcKey.ClockFormat,
-            DynamicStateSource = srcKey.DynamicStateSource,
-            DynamicStateActiveIcon = srcKey.DynamicStateActiveIcon,
-            DynamicStateActiveTitle = srcKey.DynamicStateActiveTitle,
-            DynamicStateInactiveBrightness = srcKey.DynamicStateInactiveBrightness,
-            DynamicStateDimWhenActive = srcKey.DynamicStateDimWhenActive,
-            DynamicStateGlowColor = srcKey.DynamicStateGlowColor,
-            SpotifyAlbumArtLayout = srcKey.SpotifyAlbumArtLayout,
-            HardwareMetricSource = srcKey.HardwareMetricSource,
-            HardwareMetricLabel = srcKey.HardwareMetricLabel,
-            HardwareMetricLabelSize = srcKey.HardwareMetricLabelSize,
-            HardwareMetricLabelColor = srcKey.HardwareMetricLabelColor,
-            HardwareMetricLayout = srcKey.HardwareMetricLayout,
-        };
+        _scClipboardKey = srcKey == null ? null : CopyOf(srcKey);
         var srcBtn = GetActiveN3ButtonList().FirstOrDefault(b => b.Idx == StreamControllerDisplayKeyBase + globalIdx);
-        _scClipboardButton = srcBtn == null ? null : new ButtonConfig
-        {
-            Action = srcBtn.Action, Path = srcBtn.Path, MacroKeys = srcBtn.MacroKeys,
-            DeviceId = srcBtn.DeviceId, ProfileName = srcBtn.ProfileName, LinkedKnobIdx = srcBtn.LinkedKnobIdx,
-            FolderName = srcBtn.FolderName,
-        };
+        _scClipboardButton = srcBtn == null ? null : CopyOf(srcBtn);
     }
+
+    private static T CopyOf<T>(T from) => Newtonsoft.Json.JsonConvert.DeserializeObject<T>(Newtonsoft.Json.JsonConvert.SerializeObject(from))!;
 
     private void PasteDisplayKeyFromClipboard(int globalIdx)
     {
         if (_config == null || _scClipboardKey == null) return;
-        var target = GetActiveN3DisplayKeys().FirstOrDefault(k => k.Idx == globalIdx);
-        if (target != null)
+        var keys = GetActiveN3DisplayKeys();
+        if (keys.FindIndex(k => k.Idx == globalIdx) is var at and >= 0)
         {
-            target.ImagePath = _scClipboardKey.ImagePath;
-            target.PresetIconKind = _scClipboardKey.PresetIconKind;
-            target.Title = _scClipboardKey.Title;
-            target.BackgroundColor = _scClipboardKey.BackgroundColor;
-            target.AccentColor = _scClipboardKey.AccentColor;
-            target.TextPosition = _scClipboardKey.TextPosition;
-            target.TextSize = _scClipboardKey.TextSize;
-            target.TextColor = _scClipboardKey.TextColor;
-            target.IconColor = _scClipboardKey.IconColor;
-            target.ImageColor = _scClipboardKey.ImageColor;
-            target.FontFamily = _scClipboardKey.FontFamily;
-            target.Brightness = _scClipboardKey.Brightness;
-            target.DisplayType = _scClipboardKey.DisplayType;
-            target.ClockFormat = _scClipboardKey.ClockFormat;
-            target.DynamicStateSource = _scClipboardKey.DynamicStateSource;
-            target.DynamicStateActiveIcon = _scClipboardKey.DynamicStateActiveIcon;
-            target.DynamicStateActiveTitle = _scClipboardKey.DynamicStateActiveTitle;
-            target.DynamicStateInactiveBrightness = _scClipboardKey.DynamicStateInactiveBrightness;
-            target.DynamicStateDimWhenActive = _scClipboardKey.DynamicStateDimWhenActive;
-            target.DynamicStateGlowColor = _scClipboardKey.DynamicStateGlowColor;
-            target.SpotifyAlbumArtLayout = _scClipboardKey.SpotifyAlbumArtLayout;
-            target.HardwareMetricSource = _scClipboardKey.HardwareMetricSource;
-            target.HardwareMetricLabel = _scClipboardKey.HardwareMetricLabel;
-            target.HardwareMetricLabelSize = _scClipboardKey.HardwareMetricLabelSize;
-            target.HardwareMetricLabelColor = _scClipboardKey.HardwareMetricLabelColor;
-            target.HardwareMetricLayout = _scClipboardKey.HardwareMetricLayout;
+            keys[at] = CopyOf(_scClipboardKey);
+            keys[at].Idx = globalIdx;
         }
-        if (_scClipboardButton != null)
+        var buttons = GetActiveN3ButtonList();
+        int button = StreamControllerDisplayKeyBase + globalIdx;
+        if (_scClipboardButton != null && buttons.FindIndex(b => b.Idx == button) is var to and >= 0)
         {
-            var btnTarget = GetActiveN3ButtonList().FirstOrDefault(b => b.Idx == StreamControllerDisplayKeyBase + globalIdx);
-            if (btnTarget != null)
-            {
-                btnTarget.Action = _scClipboardButton.Action;
-                btnTarget.Path = _scClipboardButton.Path;
-                btnTarget.MacroKeys = _scClipboardButton.MacroKeys;
-                btnTarget.DeviceId = _scClipboardButton.DeviceId;
-                btnTarget.ProfileName = _scClipboardButton.ProfileName;
-                btnTarget.LinkedKnobIdx = _scClipboardButton.LinkedKnobIdx;
-                btnTarget.FolderName = _scClipboardButton.FolderName;
-            }
+            buttons[to] = CopyOf(_scClipboardButton);
+            buttons[to].Idx = button;
         }
         LoadStreamControllerConfig();
         QueueSave();
@@ -4226,6 +4231,8 @@ public partial class ButtonsView
             key.HardwareMetricLabelSize = 10;
             key.HardwareMetricLabelColor = "#FFFFFF";
             key.HardwareMetricLayout = HardwareMetricLayout.ValueAboveLabel;
+            key.HardwareSecondSource = "";
+            key.HardwareView = 0;
         }
         var btn = GetActiveN3ButtonList().FirstOrDefault(b => b.Idx == StreamControllerDisplayKeyBase + globalIdx);
         if (btn != null)
@@ -4237,6 +4244,8 @@ public partial class ButtonsView
             btn.ProfileName = "";
             btn.FolderName = "";
             btn.LinkedKnobIdx = -1;
+            btn.DoublePressAction = btn.HoldAction = "none";
+            btn.DoublePressPath = btn.HoldPath = btn.DoublePressFolderName = btn.HoldFolderName = btn.DoublePressMacroKeys = btn.HoldMacroKeys = "";
         }
         LoadStreamControllerConfig();
         QueueSave();

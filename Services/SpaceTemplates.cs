@@ -32,6 +32,8 @@ public static class SpaceTemplates
             "#69F0AE", "fx_effects", BuildRoomEffects),
         new Template("Room Music",    "Twelve ways to make the room move to music. The one that plays glows.",
             "#FF3C82", "fx_groove", BuildRoomMusic),
+        new Template("Fans",          "Corsair fans: knobs for their speed, keys for quiet, balanced and full, and live speed and coolant. Needs an iCUE LINK hub or a Commander CORE XT.",
+            "#4DD0E1", "fx_fans", BuildFans),
         new Template("Media",         "Prev / Play-Pause / Next, mute master + mic, screenshot.",
             "#448AFF", "", BuildMedia),
         new Template("Discord Quick", "System mic mute + Discord shortcuts (Mute, Deafen, Quick Switcher).",
@@ -151,6 +153,63 @@ public static class SpaceTemplates
         {
             Page = -1,
             Knobs = RoomKnobSet(),
+        });
+        return folder;
+    }
+
+    private static ButtonFolderConfig BuildFans()
+    {
+        var (link, commander) = AmpUp.Core.Services.CorsairFans.Plugged();
+        return BuildFans(link, commander);
+    }
+
+    /// <summary>Four fan modes, the one in use glows, and two live lines. The knobs set the speeds.</summary>
+    internal static ButtonFolderConfig BuildFans(bool link, bool commander)
+    {
+        (string Title, string Accent, string Mode, string Icon)[] modes =
+        {
+            ("Auto", "#69F0AE", "auto", "fx_fanauto"), ("Quiet", "#5C9CFF", "quiet", "fx_fanquiet"), ("Balanced", "#4DD0E1", "balanced", "fx_fanbalanced"), ("Full", "#FF5A3C", "full", "fx_fanfull"),
+        };
+        var folder = new ButtonFolderConfig { Name = "Fans", PageCount = 1, BackKeyEnabled = false };
+        for (int i = 0; i < 6; i++)
+        {
+            StreamControllerDisplayKeyConfig key;
+            var button = Btn(KeyBase + i, "none", "");
+            if (i < modes.Length)
+            {
+                var (title, accent, mode, icon) = modes[i];
+                button = Btn(KeyBase + i, "fan_mode", mode);
+                key = DisplayKey(i, title, accent, icon);
+                key.DisplayType = DisplayKeyType.DynamicState;
+                key.DynamicStateSource = DynamicKeyStateProvider.DeriveSource(button);
+                key.DynamicStateInactiveBrightness = 100;
+                key.DynamicStateGlowColor = accent;
+            }
+            else
+            {
+                string accent = i == 4 ? "#4DD0E1" : "#FF9F43";
+                key = DisplayKey(i, "", accent, "");
+                key.DisplayType = DisplayKeyType.HardwareMonitor;
+                key.HardwareMetricSource = i == 5 && link ? FanKnobs.Coolant : i == 5 ? "gpu_temp" : FanKnobs.FanRpm;
+                key.HardwareMetricLayout = HardwareMetricLayout.Graph;
+                key.HardwareMetricLabelSize = 9;
+                key.TextColor = accent;
+                if (i == 4 && link)
+                {
+                    key.HardwareSecondSource = FanKnobs.PumpRpm;
+                    key.HardwareView = 1; // fans on their own; a press shows the pump, another one both
+                    button.Action = "hardware_view";
+                }
+            }
+            folder.DisplayKeys.Add(key);
+            folder.Buttons.Add(button);
+        }
+        string[] targets = link && commander ? new[] { "corsair_link_fans", "corsair_commander_fans", "corsair_pump_fan" }
+            : link ? new[] { "corsair_case_fan", "corsair_pump_fan" } : new[] { "corsair_case_fan" };
+        folder.EncoderContexts.Add(new N3EncoderContextConfig
+        {
+            Page = -1,
+            Knobs = targets.Select((t, i) => new KnobConfig { Idx = i, Label = FanKnobs.Find(t)!.Name, Target = t }).ToList(),
         });
         return folder;
     }

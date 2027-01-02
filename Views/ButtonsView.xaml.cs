@@ -54,6 +54,7 @@ public partial class ButtonsView : UserControl
         ("Room: Game Mode", "room_game_mode"),
         ("Group: Toggle", "group_toggle"),
         ("iCUE: Toggle Lights", "corsair_toggle"),
+        ("iCUE: Fan Mode", "fan_mode"),
         ("Govee: Toggle", "govee_toggle"), ("Govee: Color", "govee_color"), ("Room: White Toggle", "govee_white_toggle"),
         ("Spotify: Play/Pause", "spotify_play_pause"), ("Spotify: Next", "spotify_next"), ("Spotify: Prev", "spotify_prev"),
         ("Spotify: Playlist", "spotify_playlist"), ("Spotify: Shuffle", "spotify_shuffle"), ("Spotify: Like Track", "spotify_like"),
@@ -78,7 +79,7 @@ public partial class ButtonsView : UserControl
         ("SignalRGB: Effect", "signalrgb_effect"), ("SignalRGB: Cycle Effects", "signalrgb_effect_cycle"),
         ("SignalRGB: Blackout", "signalrgb_blackout"), ("SignalRGB: Restore", "signalrgb_restore"),
         ("SC: Next Page", "sc_page_next"), ("SC: Prev Page", "sc_page_prev"),
-        ("SC: Home Page", "sc_page_home"), ("SC: Go To Page", "sc_go_to_page"),
+        ("SC: Home Page", "sc_page_home"), ("SC: Go To Page", "sc_go_to_page"), ("SC: Switch Reading", "hardware_view"),
         ("Multi-Action",  "multi_action"),
         ("Open Space",    "open_folder"),
         ("Toggle (A/B)",  "toggle_action"),
@@ -201,6 +202,8 @@ public partial class ButtonsView : UserControl
         { "room_music_reactive", Color.FromRgb(0xFF, 0xB8, 0x00) },
         { "room_game_mode",     Color.FromRgb(0xFF, 0x6B, 0x35) },
         { "group_toggle",      Color.FromRgb(0x69, 0xF0, 0xAE) },
+        { "fan_mode",           Color.FromRgb(0x4D, 0xD0, 0xE1) },
+        { "hardware_view",      Color.FromRgb(0x26, 0xC6, 0xDA) },
         { "corsair_toggle",     Color.FromRgb(0xFF, 0xD5, 0x4F) },
         { "govee_toggle",       Color.FromRgb(0x66, 0xBB, 0x6A) },
         { "govee_color",        Color.FromRgb(0xAB, 0x47, 0xBC) },
@@ -1370,6 +1373,8 @@ public partial class ButtonsView : UserControl
         { "room_music_reactive", "Turn Music Reactive, or one of its styles, on or off: the room effect dances to the beat" },
         { "room_game_mode",     "Turn Game Mode on or off: Screen Sync while a fullscreen game is focused" },
         { "group_toggle",      "Toggle a device group on/off" },
+        { "fan_mode",           "Set the Corsair fans to quiet, balanced or full speed, or give them back to iCUE" },
+        { "hardware_view",      "Show the next view of this hardware key: graph, first reading, second reading" },
         { "corsair_toggle",     "Toggle Corsair iCUE lights on/off (drives LEDs black when off)" },
         { "govee_toggle",       "Toggle a Govee device on/off via LAN" },
         { "govee_color",        "Set a Govee device to a specific color (enter hex in path, e.g. FF0080)" },
@@ -1532,8 +1537,8 @@ public partial class ButtonsView : UserControl
         ("Advanced",        new[] { "multi_action", "toggle_action", "open_folder" }),
         ("Power",           new[] { "power_sleep", "power_lock", "power_off", "power_restart", "power_logoff", "power_hibernate" }),
         ("Room",            new[] { "room_toggle", "room_light", "room_effect", "room_effect_next", "room_effect_prev", "room_effect_random", "room_screen_sync", "room_screen_sound", "room_vu_fill", "room_music_reactive", "room_game_mode" }),
-        ("Integrations",    new[] { "group_toggle", "ha_toggle", "ha_scene", "ha_color", "ha_color_temp", "ha_service", "corsair_toggle", "govee_toggle", "govee_color", "govee_white_toggle", "obs_record", "obs_stream", "obs_scene", "obs_mute", "obs_replay_save", "obs_replay_buffer", "obs_virtualcam", "obs_record_pause", "obs_record_chapter", "obs_studio_transition", "obs_source_toggle", "obs_filter_toggle", "vm_mute_strip", "vm_mute_bus", "spotify_play_pause", "spotify_next", "spotify_prev", "spotify_shuffle", "spotify_like", "pocketcasts_open", "pocketcasts_play_pause", "pocketcasts_skip_back", "pocketcasts_skip_forward", "discord_toggle_mute", "discord_toggle_deafen", "discord_mute_on", "discord_mute_off", "discord_deafen_on", "discord_deafen_off", "discord_join_voice", "discord_leave_voice", "discord_toggle_noise_suppression", "discord_toggle_ptt", "discord_toggle_agc", "discord_toggle_echo_cancellation", "signalrgb_effect", "signalrgb_effect_cycle", "signalrgb_blackout", "signalrgb_restore" }),
-        ("N3", new[] { "sc_page_next", "sc_page_prev", "sc_page_home", "sc_go_to_page" }),
+        ("Integrations",    new[] { "group_toggle", "ha_toggle", "ha_scene", "ha_color", "ha_color_temp", "ha_service", "corsair_toggle", "fan_mode", "govee_toggle", "govee_color", "govee_white_toggle", "obs_record", "obs_stream", "obs_scene", "obs_mute", "obs_replay_save", "obs_replay_buffer", "obs_virtualcam", "obs_record_pause", "obs_record_chapter", "obs_studio_transition", "obs_source_toggle", "obs_filter_toggle", "vm_mute_strip", "vm_mute_bus", "spotify_play_pause", "spotify_next", "spotify_prev", "spotify_shuffle", "spotify_like", "pocketcasts_open", "pocketcasts_play_pause", "pocketcasts_skip_back", "pocketcasts_skip_forward", "discord_toggle_mute", "discord_toggle_deafen", "discord_mute_on", "discord_mute_off", "discord_deafen_on", "discord_deafen_off", "discord_join_voice", "discord_leave_voice", "discord_toggle_noise_suppression", "discord_toggle_ptt", "discord_toggle_agc", "discord_toggle_echo_cancellation", "signalrgb_effect", "signalrgb_effect_cycle", "signalrgb_blackout", "signalrgb_restore" }),
+        ("N3", new[] { "sc_page_next", "sc_page_prev", "sc_page_home", "sc_go_to_page", "hardware_view" }),
     };
 
     private static readonly Dictionary<string, (string Display, string Value)> ActionLookup =
@@ -1564,7 +1569,7 @@ public partial class ButtonsView : UserControl
     }
 
     private static bool IsScPageAction(string? action)
-        => action is "sc_page_next" or "sc_page_prev" or "sc_page_home" or "sc_go_to_page";
+        => action is "sc_page_next" or "sc_page_prev" or "sc_page_home" or "sc_go_to_page" or "hardware_view";
 
     private static bool IsN3CompositeAction(string? action)
         => action is "multi_action" or "toggle_action";

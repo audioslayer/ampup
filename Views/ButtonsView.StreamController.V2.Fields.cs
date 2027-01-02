@@ -205,7 +205,7 @@ public partial class ButtonsView
         {
             RefreshRoomEffectPickerItems(action);
             if (_v2RoomEffectCardLabel != null)
-                _v2RoomEffectCardLabel.Text = action switch { "room_vu_fill" => "Mode", "room_music_reactive" => "Style", "room_light" => "White", "room_screen_sound" => "Sound", _ => "Room effect" };
+                _v2RoomEffectCardLabel.Text = action switch { "room_vu_fill" => "Mode", "room_music_reactive" => "Style", "room_light" => "White", "room_screen_sound" => "Sound", "fan_mode" => "Fan mode", _ => "Room effect" };
         }
         SetCardVisible(_v2SignalRgbEffectCard, action == "signalrgb_effect");
         if (action == "signalrgb_effect") RefreshSignalRgbEffectPickerItems(GetCurrentGesturePath());

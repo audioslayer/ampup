@@ -1140,9 +1140,11 @@ public partial class ButtonsView
                     HardwareMetricLayout.LabelOnly => 3,
                     HardwareMetricLayout.SideBySide => 4,
                     HardwareMetricLayout.Gauge => 5,
+                    HardwareMetricLayout.Graph => 6,
                     _ => 0,
                 };
             }
+            LoadHardwareSecond(key);
             if (_scGaugeMaxBox != null)
                 _scGaugeMaxBox.Text = key.HardwareGaugeMax > 0f
                     ? key.HardwareGaugeMax.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) : "";
@@ -1323,6 +1325,8 @@ public partial class ButtonsView
             AddHardwareEditorElement(_scHardwareMetricHeaderLabel);
             AddHardwareEditorElement(_scHardwareMetricPicker, bottomMargin: 4);
             AddHardwareEditorElement(_scHardwareSourceHint, bottomMargin: 10);
+            AddHardwareEditorElement(_scHardwareSecondLabel);
+            AddHardwareEditorElement(_scHardwareSecondPicker, bottomMargin: 10);
             AddHardwareEditorElement(_scHardwareCustomLabelLabel);
             AddHardwareEditorElement(_scHardwareLabelBox, bottomMargin: 10);
             AddHardwareEditorElement(_scHardwareLayoutLabel);
@@ -1484,16 +1488,10 @@ public partial class ButtonsView
         }
     }
 
-    // ── Gesture support (side buttons + encoder presses) ───────────────
+    // ── Gesture support ────────────────────────────────────────────────
 
-    /// <summary>
-    /// True when the current selection is a physical button (side button
-    /// or encoder press) that supports tap/double/hold gestures. LCD keys
-    /// always edit the tap fields.
-    /// </summary>
-    private bool SelectionSupportsGestures()
-        => _v2SelectionKind == V2SelectionKind.SideButton
-            || _v2SelectionKind == V2SelectionKind.EncoderPress;
+    /// <summary>Screen keys, side buttons and knob presses can all do something on tap, double press and hold.</summary>
+    private bool SelectionSupportsGestures() => _v2SelectionKind is V2SelectionKind.LcdKey or V2SelectionKind.SideButton or V2SelectionKind.EncoderPress;
 
     private void SwitchV2Gesture(V2Gesture gesture)
     {
@@ -1513,9 +1511,7 @@ public partial class ButtonsView
 
     // ── Gesture-aware accessors ────────────────────────────────────────
     // These read/write the right Action/Path fields on a ButtonConfig
-    // based on the currently-selected gesture. LCD keys always resolve
-    // to the tap fields since SelectionSupportsGestures is false for them
-    // and _v2Gesture stays at Tap.
+    // based on the currently-selected gesture.
 
     private string GetGestureAction(ButtonConfig btn) => _v2Gesture switch
     {

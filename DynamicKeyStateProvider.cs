@@ -321,6 +321,8 @@ internal static partial class DynamicKeyStateProvider
                 return string.IsNullOrWhiteSpace(path) ? action : ScreenSoundPrefix + path.Trim();
             case "room_light":
                 return RoomLightPrefix + AmpUp.Services.RoomKeyChoices.KelvinOf(path);
+            case "fan_mode":
+                return FanModePrefix + AmpUp.Services.FanKnobs.ModeOf(path);
             case "room_screen_sync":
             case "room_game_mode":
                 return action;
