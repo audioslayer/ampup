@@ -411,7 +411,7 @@ public partial class App : Application
             // The PC stands to the right of the screen: each stick takes that half of it, from bottom to top
             if (_config.PcLights.Enabled && test == null)
                 _pcLights?.Show((_, along) => { int led = (7 + (int)(along * 7.5f)) * 3; return (frame[led], frame[led + 1], frame[led + 2]); },
-                    () => (frame[33], frame[34], frame[35]));
+                    () => (frame[33], frame[34], frame[35]), "screen");
 
             // Logitech devices lie in front of the screen: the part of it above them
             if (_config.Logitech.Enabled && _logitech is { } logitech)

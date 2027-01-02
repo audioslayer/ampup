@@ -32,17 +32,17 @@ public static class PcLightRules
 }
 
 /// <summary>
-/// The motherboard shows one color and may store each one for good, so it only changes now and then: soon after the
-/// room gets a new color, and at most about once a minute while the room keeps moving.
+/// The motherboard shows one color and may store each one for good, so it follows what the user
+/// picks right away, and what an effect does by itself at most about once a minute.
 /// </summary>
 public sealed class BoardPace
 {
     public const int Spare = 5;
     public const int RefillMs = 60_000;
-    private const int SteadyMs = 1500, PatienceMs = 10_000;
+    private const int SteadyMs = 1500, PatienceMs = 10_000, ChoiceMs = 1200; // a choice: after the fade, and once while dragging a slider
 
     private double _left = Spare;
-    private long _last, _since, _waiting = -1;
+    private long _last, _since, _waiting = -1, _choice = -1;
     private (byte R, byte G, byte B)? _shown;
     private (byte R, byte G, byte B) _near;
 
@@ -52,6 +52,14 @@ public sealed class BoardPace
         if (_last != 0) _left = Math.Min(Spare, _left + (now - _last) / (double)RefillMs);
         _last = now;
         if (Distance(room, _near) > 40) (_near, _since) = (room, now);
+        if (_choice >= 0 || _shown == null)
+        {
+            if (now < _choice) return null;
+            _choice = _waiting = -1;
+            if (_shown == room) return null;
+            _shown = room;
+            return room;
+        }
         if (_shown is { } shown && Distance(room, shown) < 60)
         {
             if (now - _since >= SteadyMs) _waiting = -1; // passing by the old color doesn't count
@@ -59,12 +67,15 @@ public sealed class BoardPace
         }
         if (_waiting < 0) _waiting = now;
         bool settled = now - _since >= SteadyMs || now - _waiting >= PatienceMs;
-        if (_shown != null && !settled || _left < 1) return null;
+        if (!settled || _left < 1) return null;
         _left--;
         _waiting = -1;
         _shown = room;
         return room;
     }
+
+    /// <summary>The user picked something: the color it has in a moment goes out, however often it changed before.</summary>
+    public void Choose(long now) => _choice = now + ChoiceMs;
 
     /// <summary>It shows something else now, so the next color counts as new.</summary>
     public void Forget() => _shown = null;

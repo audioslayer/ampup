@@ -1471,6 +1471,19 @@ using (var obsRgb = new RgbController())
     for (long t = 1120; t < 9000 && took < 0; t += 120) if (quick.Step((0, 255, 0), t) != null) took = t - 1120;
     Check(took is >= 1000 and <= 2500, $"Motherboard: follows a new effect within two seconds ({took} ms)");
 
+    // A moving effect has used everything up, and then the user picks a color; later they drag a slider for three seconds
+    var busy = new BoardPace();
+    long at = 1000;
+    for (; at < 400_000; at += 120) busy.Step(at / 700 % 2 == 0 ? ((byte)255, (byte)0, (byte)0) : ((byte)0, (byte)0, (byte)255), at);
+    busy.Choose(at);
+    long picked = at, reached = -1;
+    for (; at < picked + 5000; at += 120) if (busy.Step((0, 255, 0), at) != null) { reached = at - picked; break; }
+    Check(reached is > 0 and <= 1500, $"Motherboard: a color the user picks shows right away, also after a moving effect ({reached} ms)");
+    int sentWhileDragging = 0;
+    for (int i = 0; i < 25; i++, at += 120) { busy.Choose(at); if (busy.Step(((byte)(i * 10), 0, 255), at) != null) sentWhileDragging++; }
+    for (int i = 0; i < 20; i++, at += 120) if (busy.Step((240, 0, 255), at) != null) sentWhileDragging++;
+    Check(sentWhileDragging == 1, $"Motherboard: dragging a slider sends one color, at the end ({sentWhileDragging})");
+
     using var line = new System.IO.MemoryStream();
     line.Write(PcLightWire.Pack(PcLightWire.Ram, new byte[180]));
     line.Write(PcLightWire.Pack(PcLightWire.Again, default));

@@ -23,7 +23,20 @@ public partial class RoomView
         if (App.PcLights is not { } lights || _roomPatternCorsairOnly || config.Ambience.ScreenSync.Enabled) return;
         // Each stick shows the whole effect from bottom to top, so VU Fill climbs it like a meter
         (byte, byte, byte) At(float x, float y, float along) => scene is { } drawn ? drawn.At(x, y, null) : GoveeBleProtocol.Sample(new[] { along }, frame)[0];
-        lights.Show((stick, along) => At(0.72f + 0.03f * stick, along, along), () => At(0.7f, 0.5f, 0.5f));
+        // The board has one color: the brightest one the effect has right now, since many leave gaps
+        (byte, byte, byte) Brightest()
+        {
+            (byte R, byte G, byte B) best = default;
+            for (int i = 0; i < 9; i++)
+            {
+                (byte R, byte G, byte B) c = At(i / 8f, 0.5f, i / 8f);
+                if (Math.Max(c.R, Math.Max(c.G, c.B)) > Math.Max(best.R, Math.Max(best.G, best.B))) best = c;
+            }
+            return best;
+        }
+        var room = config.Ambience;
+        lights.Show((stick, along) => At(0.72f + 0.03f * stick, along, along), Brightest,
+            $"{_activePattern} {room.RoomEffect} {room.RoomColor1} {room.RoomColor2} {room.RoomColorsAuto} {room.RoomPalette} {room.RoomTemperatureKelvin} {_vuFillActive}");
     }
 
     private void AddPcLights(List<StageLight> lights)
@@ -46,7 +59,7 @@ public partial class RoomView
             Add("T-Force Xtreem RAM", RoomDeviceShape.RamSticks, _config.PcLights.Ram, false, pc.Sticks == 1 ? "1 stick  ·  15 lights" : $"{pc.Sticks} sticks  ·  {pc.Sticks * PcLightRules.LightsPerStick} lights", "");
         if (pc.HasBoard)
             Add("ASRock motherboard", RoomDeviceShape.Motherboard, _config.PcLights.Board, true, "1 color",
-                "It shows one color. The board may store each one for good, so it changes soon after a new effect, and about once a minute while the room keeps moving.");
+                "It shows one color. The board may store each one for good, so it follows what you pick right away, and a moving effect about once a minute.");
     }
 
     private void SetPcLightPower(PcLightConfig settings, bool on)

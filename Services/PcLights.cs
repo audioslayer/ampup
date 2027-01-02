@@ -29,6 +29,7 @@ internal sealed class PcLights : IDisposable
     private long _due, _lookAt = -FrameLifeMs * 10;
     private byte[] _ram = Array.Empty<byte>();
     private (byte R, byte G, byte B)? _boardColor;
+    private string _choice = "";
 
     public event Action? Changed;
     public PcLightsState State => _state;
@@ -54,7 +55,8 @@ internal sealed class PcLights : IDisposable
 
     /// <param name="stick">The color on a stick, 0 and up, at a height from 0 to 1.</param>
     /// <param name="board">The color for the motherboard.</param>
-    public void Show(Func<int, float, (byte R, byte G, byte B)> stick, Func<(byte R, byte G, byte B)> board, bool force = false)
+    /// <param name="choice">What the user picked. Anything new in it reaches the motherboard right away.</param>
+    public void Show(Func<int, float, (byte R, byte G, byte B)> stick, Func<(byte R, byte G, byte B)> board, string choice, bool force = false)
     {
         if (_state != PcLightsState.Ready) return;
         long now = Environment.TickCount64;
@@ -68,7 +70,8 @@ internal sealed class PcLights : IDisposable
         lock (_gate)
         {
             _ram = colors;
-            _boardColor = full ?? _boardColor;
+            _boardColor = full ?? (choice == _choice ? _boardColor : null);
+            _choice = choice;
             _lookAt = now;
         }
     }
@@ -76,7 +79,7 @@ internal sealed class PcLights : IDisposable
     /// <summary>Room light on a white button: stays until something else plays.</summary>
     public void HoldWhite()
     {
-        Show((_, _) => (255, 255, 255), () => (255, 255, 255), force: true);
+        Show((_, _) => (255, 255, 255), () => (255, 255, 255), "white", force: true);
         lock (_gate) _lookAt = long.MaxValue / 2;
     }
 
@@ -155,6 +158,7 @@ internal sealed class PcLights : IDisposable
         var pace = new BoardPace();
         byte[] sent = Array.Empty<byte>();
         (byte, byte, byte)? boardSent = null;
+        string chosen = "";
         bool ramOurs = false, boardOurs = false, still = false;
         long gameCheck = 0;
         byte[] Own() => Convert.FromHexString(_config.OwnBoard ?? "0000000000");
@@ -181,7 +185,8 @@ internal sealed class PcLights : IDisposable
                 byte[] ram;
                 (byte, byte, byte)? board;
                 bool playing;
-                lock (_gate) (ram, board, playing) = (_ram, _boardColor, now - _lookAt < FrameLifeMs);
+                string choice;
+                lock (_gate) (ram, board, playing, choice) = (_ram, _boardColor, now - _lookAt < FrameLifeMs, _choice);
 
                 var config = _config;
                 if (_sticks > 0)
@@ -206,6 +211,10 @@ internal sealed class PcLights : IDisposable
                 if (_board)
                 {
                     (byte, byte, byte)? want = null;
+                    choice += $" {config.Board.Brightness}";
+                    bool picked = choice != chosen;
+                    if (picked) pace.Choose(now);
+                    chosen = choice;
                     if (!config.Board.PoweredOn) want = (0, 0, 0);
                     else if (!config.Board.SyncWithAmpUp || !playing)
                     {
