@@ -65,14 +65,16 @@ Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=
 // Ends Amp Up, without its helper or with it, and waits until the processes are gone so their files can be replaced.
 procedure StopAmpUp(Helper: Boolean);
 var
-  Service, Processes, One: Variant;
+  Locator, Service, Processes, One: Variant;
   I, Round: Integer;
   Line: String;
 begin
-  try
-    Service := CreateOleObject('WbemScripting.SWbemLocator').ConnectServer('.', 'root\cimv2');
-    for Round := 1 to 20 do
-    begin
+  for Round := 1 to 20 do
+  begin
+    // Each round on its own: a process that ends while it's being looked at is an error here, and no reason to stop waiting
+    try
+      Locator := CreateOleObject('WbemScripting.SWbemLocator');
+      Service := Locator.ConnectServer('.', 'root\cimv2');
       Processes := Service.ExecQuery('SELECT * FROM Win32_Process WHERE Name = ''AmpUp.exe''');
       if Processes.Count = 0 then Exit;
       for I := 0 to Processes.Count - 1 do
@@ -82,10 +84,10 @@ begin
         if not VarIsNull(One.CommandLine) then Line := One.CommandLine;
         if Helper or (Pos('--pc-lights', Line) = 0) then One.Terminate();
       end;
-      Sleep(400);
+    except
+      Log('StopAmpUp: ' + GetExceptionMessage);
     end;
-  except
-    Log('StopAmpUp: ' + GetExceptionMessage);
+    Sleep(400);
   end;
 end;
 
