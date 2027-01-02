@@ -230,6 +230,9 @@ public static class ConfigManager
         // when no legacy placement data exists.
         config.Ambience.SpatialSync = true;
         MigrateLegacyN3ControlButtonIds(config);
+        // Pump speed on a knob never worked, and is left to iCUE on purpose
+        foreach (var knob in config.Knobs.Concat(config.N3.Knobs).Concat(config.N3.EncoderContexts.Concat(config.N3.Folders.SelectMany(f => f.EncoderContexts)).SelectMany(c => c.Knobs)))
+            if (knob.Target == "corsair_pump_fan") knob.Target = "none";
         AmpUp.Core.Services.AppGroupSync.Normalize(config);
 
         for (int i = 0; i < 5; i++)

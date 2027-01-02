@@ -9,7 +9,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ## [2.2.0] - 2027-01-01
 
 ### Added
-- **Corsair fan control, next to iCUE:** a Turn Up or N3 knob can set the speed of your Corsair fans and the pump of a liquid cooler, on an iCUE LINK hub or a Commander CORE XT. iCUE keeps running and keeps your lights. Fans never go below 20% and the pump never below 50%. If the coolant or the graphics card gets hot, the fans speed up by themselves, and everything goes back to iCUE when Amp Up closes.
+- **Corsair fan control, next to iCUE:** a Turn Up or N3 knob can set the speed of your Corsair fans, on an iCUE LINK hub or a Commander CORE XT. iCUE keeps running and keeps your lights. The pump of a liquid cooler always stays with iCUE. Fans go as low as they can while the coolant temperature is known, otherwise not below 20%. If the coolant or the graphics card gets hot, the fans speed up by themselves, and everything goes back to iCUE when Amp Up closes.
 - **Fans Space template** for the N3: knobs for the speeds, keys for Auto (iCUE decides), Quiet, Balanced and Full, and live lines of fan speed and coolant temperature.
 - **Live graph on N3 hardware keys:** the new Graph layout draws the last 45 seconds as a line, with a second reading over it if you like, such as CPU usage and coolant temperature. Press the key to switch between both, only the first and only the second.
 - **Screen keys have Double and Hold too,** like the side buttons. One key can switch its reading on a press and open a Space when you hold it.

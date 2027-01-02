@@ -60,7 +60,7 @@ public partial class SettingsView
             (MaterialIconKind.CloudOutline, "Scenes and music mode", "With a Govee API key"));
         Add(IntegrationId.Corsair, "Corsair iCUE", 0xF2C500, MaterialIconKind.Chip, true, CorsairIntegration, ChkCorsairEnabled,
             (MaterialIconKind.SofaOutline, "Part of your room", "Your PC's lights join the effects on the Room page"),
-            (MaterialIconKind.Fan, "Fans on a knob", "Pump and case fan speed"),
+            (MaterialIconKind.Fan, "Fans on a knob", "Speed of your Corsair fans"),
             (MaterialIconKind.GestureTapButton, "Lights on a button", "Turn them on or off"));
         Add(IntegrationId.Logitech, "Logitech", 0x00B8FC, MaterialIconKind.Mouse, true, LogitechIntegration, ChkLogitechEnabled,
             (MaterialIconKind.SofaOutline, "Part of your room", "Your mouse, keyboard or headset joins the effects on the Room page"),

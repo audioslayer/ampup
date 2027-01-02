@@ -3309,7 +3309,8 @@ public partial class ButtonsView
             "cpu_clock" or "gpu_clock" => "MHZ OR GHZ",
             "cpu_power" or "gpu_power" => "W",
             "memory_used" or "vram_used" => "GB",
-            "fan_speed" or AmpUp.Services.FanKnobs.FanRpm or AmpUp.Services.FanKnobs.PumpRpm => "RPM",
+            "fan_speed" => "RPM",
+            _ when AmpUp.Services.FanKnobs.IsSpeed(source) => "RPM",
             _ => "",
         };
         _scGaugeMaxLabel.Text = string.IsNullOrEmpty(unit)

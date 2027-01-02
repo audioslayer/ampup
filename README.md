@@ -240,7 +240,7 @@ To connect, open **Tools → WebSocket Server Settings** in OBS, tick **Enable W
 | --- | --- |
 | **SignalRGB** | Free localhost bridge for Turn Up LEDs, layouts, effect actions, blackout/restore, and profile sync without surrendering the serial port |
 | **Govee** | LAN and Cloud devices, scenes, brightness, color, temperature, groups, RGBIC segments, room effects, and screen/music sync |
-| **Corsair iCUE** | Room lighting, static and reactive effects, device sync, and fan and pump speed on iCUE LINK hubs and the Commander CORE XT |
+| **Corsair iCUE** | Room lighting, static and reactive effects, device sync, and fan speed on iCUE LINK hubs and the Commander CORE XT |
 | **Logitech G** | Color lights on mice, keyboards, headsets, and speakers, without G HUB: room effects, Music Reactive, VU Fill, and Screen Sync, with battery level and a rest mode for wireless devices. Tested with the G502 Lightspeed; other models are untested |
 | **FiiO** | The two lights of the K13 R2R change color with the music, room effects, and Screen Sync, over Bluetooth while the sound stays on USB |
 | **Home Assistant** | Entity actions and controls from hardware buttons, knobs, and N3 keys, plus Home Assistant lights in the Room page driven by room effects |

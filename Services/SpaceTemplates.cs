@@ -190,22 +190,20 @@ public static class SpaceTemplates
                 string accent = i == 4 ? "#4DD0E1" : "#FF9F43";
                 key = DisplayKey(i, "", accent, "");
                 key.DisplayType = DisplayKeyType.HardwareMonitor;
-                key.HardwareMetricSource = i == 5 && link ? FanKnobs.Coolant : i == 5 ? "gpu_temp" : FanKnobs.FanRpm;
+                key.HardwareMetricSource = i == 5 && link ? FanKnobs.Coolant : i == 5 ? "gpu_temp" : link && commander ? FanKnobs.LinkRpm : FanKnobs.FanRpm;
                 key.HardwareMetricLayout = HardwareMetricLayout.Graph;
                 key.HardwareMetricLabelSize = 9;
                 key.TextColor = accent;
-                if (i == 4 && link)
+                if (i == 4 && link && commander)
                 {
-                    key.HardwareSecondSource = FanKnobs.PumpRpm;
-                    key.HardwareView = 1; // fans on their own; a press shows the pump, another one both
+                    key.HardwareSecondSource = FanKnobs.CommanderRpm; // a press shows only one of them
                     button.Action = "hardware_view";
                 }
             }
             folder.DisplayKeys.Add(key);
             folder.Buttons.Add(button);
         }
-        string[] targets = link && commander ? new[] { "corsair_link_fans", "corsair_commander_fans", "corsair_pump_fan" }
-            : link ? new[] { "corsair_case_fan", "corsair_pump_fan" } : new[] { "corsair_case_fan" };
+        string[] targets = link && commander ? new[] { "corsair_link_fans", "corsair_commander_fans", "corsair_case_fan" } : new[] { "corsair_case_fan" };
         folder.EncoderContexts.Add(new N3EncoderContextConfig
         {
             Page = -1,

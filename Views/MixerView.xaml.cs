@@ -67,8 +67,7 @@ public partial class MixerView : UserControl
         { AmpUp.Services.RoomKnobs.White, "Room white light" },
         { "corsair_case_fan", "All fans" },
         { "corsair_link_fans", "iCUE LINK fans" },
-        { "corsair_commander_fans", "Commander fans" },
-        { "corsair_pump_fan", "Cooler pump" },
+        { "corsair_commander_fans", "Commander fans" }
     };
 
     /// <summary>Old auto-generated title-case name ("Active Window", "Master") — used to detect
@@ -1597,7 +1596,7 @@ public partial class MixerView : UserControl
         {
             "none", "master", "mic", "system", "any", "active_window",
             "output_device", "input_device", "monitor", "led_brightness",
-            "room_lights", "govee", "corsair_pump_fan", "corsair_case_fan", "corsair_link_fans", "corsair_commander_fans",
+            "room_lights", "govee", "corsair_case_fan", "corsair_link_fans", "corsair_commander_fans",
             "sc_space_cycle", "sc_page_cycle", "obs_source"
         };
         if (reserved.Contains(target)) return false;

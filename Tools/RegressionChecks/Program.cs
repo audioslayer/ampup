@@ -846,8 +846,8 @@ foreach (var effect in Enum.GetValues<LightEffect>().Where(e => RoomScenes.Has(e
 // ── Corsair fans ──
 {
     var both = AmpUp.Services.SpaceTemplates.BuildFans(true, true);
-    Check(both.EncoderContexts.Single().Knobs.Select(k => k.Target).SequenceEqual(new[] { "corsair_link_fans", "corsair_commander_fans", "corsair_pump_fan" }), "Fans Space: with both hubs each has a knob, and the pump");
-    Check(AmpUp.Services.SpaceTemplates.BuildFans(true, false).EncoderContexts.Single().Knobs.Select(k => k.Target).SequenceEqual(new[] { "corsair_case_fan", "corsair_pump_fan" })
+    Check(both.EncoderContexts.Single().Knobs.Select(k => k.Target).SequenceEqual(new[] { "corsair_link_fans", "corsair_commander_fans", "corsair_case_fan" }), "Fans Space: with both hubs each has a knob, and all fans");
+    Check(AmpUp.Services.SpaceTemplates.BuildFans(true, false).EncoderContexts.Single().Knobs.Select(k => k.Target).SequenceEqual(new[] { "corsair_case_fan" })
         && AmpUp.Services.SpaceTemplates.BuildFans(false, true).EncoderContexts.Single().Knobs.Select(k => k.Target).SequenceEqual(new[] { "corsair_case_fan" }), "Fans Space: with one hub the first knob has all fans");
     Check(both.DisplayKeys.Count == 6 && both.DisplayKeys.Take(4).Select(k => k.DynamicStateSource).SequenceEqual(new[] { "fan_mode:auto", "fan_mode:quiet", "fan_mode:balanced", "fan_mode:full" }), "Fans Space: the mode in use glows");
     Check(both.DisplayKeys.Take(4).All(k => System.IO.File.Exists(System.IO.Path.Combine(AppContext.BaseDirectory, "Icons", k.PresetIconKind + ".jpg"))), "Fans Space: every mode has its picture");
@@ -857,9 +857,14 @@ foreach (var effect in Enum.GetValues<LightEffect>().Where(e => RoomScenes.Has(e
     Check(AmpUp.Services.FanKnobs.UsedIn(used), "The Fans Space uses the hubs");
     foreach (var action in new[] { "fan_mode", "hardware_view" })
         Check(AmpUp.Controls.ActionPicker.ActionMeta.ContainsKey(action), $"{action} is in the action list");
-    Check(AmpUp.Core.Services.CorsairFanRules.Allowed(0, false) == 20 && AmpUp.Core.Services.CorsairFanRules.Allowed(0, true) == 50, "A knob can't stop a fan or the pump");
-    Check(AmpUp.Core.Services.CorsairFanRules.Effective(20, 40, false, AmpUp.Core.Services.FanHeat.Hot) == 100, "When it gets hot the fans go to full speed, whatever the knob says");
-    Check(AmpUp.Core.Services.CorsairFanRules.Effective(20, 60, false, AmpUp.Core.Services.FanHeat.Warm) >= 60, "When it gets warm the fans never run slower than iCUE wants");
+    Check(AmpUp.Core.Services.CorsairFanRules.Lowest(30) == 0 && AmpUp.Core.Services.CorsairFanRules.Lowest(null) == 20, "Fans go all the way down only while the coolant temperature is known");
+    Check(AmpUp.Core.Services.CorsairFanRules.Effective(0, 30, 0, AmpUp.Core.Services.FanHeat.Normal) == 0 && AmpUp.Core.Services.CorsairFanRules.Effective(0, 30, 20, AmpUp.Core.Services.FanHeat.Normal) == 20, "A fan set to 0 speeds up when the coolant temperature is lost");
+    Check(AmpUp.Services.FanKnobs.All.All(c => c.Group != AmpUp.Core.Services.FanGroup.Pump), "No knob sets the pump");
+    var pumpKnob = new AppConfig();
+    pumpKnob.Knobs.Add(new KnobConfig { Idx = 0, Target = "corsair_pump_fan" });
+    Check(AmpUp.Core.ConfigManager.NormalizeAndValidate(pumpKnob).Knobs.All(k => k.Target != "corsair_pump_fan"), "An old pump knob is cleared");
+    Check(AmpUp.Core.Services.CorsairFanRules.Effective(0, 40, 0, AmpUp.Core.Services.FanHeat.Hot) == 100, "When it gets hot the fans go to full speed, whatever the knob says");
+    Check(AmpUp.Core.Services.CorsairFanRules.Effective(0, 70, 0, AmpUp.Core.Services.FanHeat.Warm) == 70, "When it gets warm the fans never run slower than iCUE wants");
 }
 
 // ── Hardware keys with two readings ──

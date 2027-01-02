@@ -27,6 +27,7 @@ internal sealed class CorsairFanHub : IDisposable
     private readonly object _lock = new();
     private readonly SortedDictionary<int, Fan> _fans = new();
     private readonly Func<FanHeat> _heat;
+    private readonly Func<int> _lowest;
     private readonly Dictionary<int, (int Icue, int Ours)> _before;
     private readonly ManualResetEventSlim _released = new();
     private volatile bool _stop, _changed, _releasing;
@@ -42,10 +43,11 @@ internal sealed class CorsairFanHub : IDisposable
     public string Name => Link ? "iCUE LINK hub" : "Commander CORE XT";
     public event Action? Written;
 
-    public CorsairFanHub(HidDevice device, Func<FanHeat> heat, Dictionary<int, (int Icue, int Ours)>? before)
+    public CorsairFanHub(HidDevice device, Func<FanHeat> heat, Func<int> lowest, Dictionary<int, (int Icue, int Ours)>? before)
     {
         _device = device;
         _heat = heat;
+        _lowest = lowest;
         _before = before ?? new();
         Link = device.ProductID == LinkSystemHub;
         _thread = new Thread(Run) { IsBackground = true, Name = "AmpUp " + Name };
@@ -56,11 +58,12 @@ internal sealed class CorsairFanHub : IDisposable
     public bool Alive => _lastRound >= 0 && Environment.TickCount64 - _lastRound < 5000;
     public double? Coolant { get { lock (_lock) return Alive ? _coolant : null; } }
 
+    /// <summary>Pumps are left to iCUE, whatever the group.</summary>
     public void Want(FanGroup group, int percent)
     {
         lock (_lock)
-            foreach (var fan in _fans.Values.Where(f => CorsairFanRules.InGroup(group, Link, f.Pump)))
-                fan.Wanted = CorsairFanRules.Allowed(percent, fan.Pump);
+            foreach (var fan in _fans.Values.Where(f => !f.Pump && CorsairFanRules.InGroup(group, Link, f.Pump)))
+                fan.Wanted = Math.Clamp(percent, _lowest(), 100);
         _changed = true;
     }
 
@@ -227,7 +230,7 @@ internal sealed class CorsairFanHub : IDisposable
                 if (now == fan.Tried) fan.Written = now;
                 else if (now != fan.Written) (fan.Icue, fan.Written) = (now, -1); // iCUE has set it
                 fan.Tried = -1;
-                int goal = fan.Wanted < 0 || _releasing ? fan.Icue : CorsairFanRules.Effective(fan.Wanted, fan.Icue, fan.Pump, _heat());
+                int goal = fan.Wanted < 0 || _releasing ? fan.Icue : CorsairFanRules.Effective(fan.Wanted, fan.Icue, _lowest(), _heat());
                 if (goal != now) send[set[p]] = goal;
                 if (goal != now) fan.Tried = goal; // if it gets lost, the hub still has the last one, and that is ours too
                 else if (goal == fan.Icue) fan.Written = -1;

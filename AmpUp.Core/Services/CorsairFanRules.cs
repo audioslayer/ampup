@@ -1,29 +1,28 @@
 namespace AmpUp.Core.Services;
 
-/// <summary>Which fans a knob turns.</summary>
+/// <summary>Which fans a knob turns. Pumps are only read, never set: iCUE runs them.</summary>
 public enum FanGroup { All, LinkHub, Commander, Pump }
 
 /// <summary>How much the PC needs cooling, whatever the knobs say.</summary>
 public enum FanHeat { Normal, Warm, Hot }
 
-/// <summary>What Amp Up may do to fan and pump speeds. Nothing in here talks to hardware.</summary>
+/// <summary>What Amp Up may do to fan speeds. Nothing in here talks to hardware.</summary>
 public static class CorsairFanRules
 {
-    /// <summary>iCUE's own lowest fan speed. Slower, and some fans stop.</summary>
-    public const int SlowestFan = 20;
-    /// <summary>A liquid cooler with a slow pump can report a failure.</summary>
-    public const int SlowestPump = 50;
+    /// <summary>The lowest speed when nothing tells how warm it gets, because some fans stop below it.</summary>
+    public const int SlowestUnwatched = 20;
 
     private const double WarmCoolant = 45, HotCoolant = 52, WarmGpu = 84, HotGpu = 90, Back = 3;
 
-    public static int Allowed(int percent, bool pump) => Math.Clamp(percent, pump ? SlowestPump : SlowestFan, 100);
+    /// <summary>All the way down is fine as long as the coolant can bring the fans back.</summary>
+    public static int Lowest(double? coolant) => coolant is null ? SlowestUnwatched : 0;
 
     /// <summary>What a fan gets: the knob's speed, unless it's warm and iCUE wants more.</summary>
-    public static int Effective(int wanted, int icue, bool pump, FanHeat heat) => heat switch
+    public static int Effective(int wanted, int icue, int lowest, FanHeat heat) => heat switch
     {
         FanHeat.Hot => 100,
-        FanHeat.Warm => Math.Max(Allowed(wanted, pump), Math.Max(icue, pump ? 80 : 60)),
-        _ => Allowed(wanted, pump),
+        FanHeat.Warm => Math.Max(wanted, Math.Max(icue, 60)),
+        _ => Math.Clamp(wanted, lowest, 100),
     };
 
     /// <summary>Steps down only after it has cooled a little, so fans don't go up and down all the time.</summary>

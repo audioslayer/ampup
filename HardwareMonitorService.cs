@@ -65,6 +65,8 @@ internal sealed class HardwareMonitorService : IDisposable
         ("fan_speed", "Fan Speed"),
         (AmpUp.Services.FanKnobs.Coolant, "Corsair Coolant Temp"),
         (AmpUp.Services.FanKnobs.FanRpm, "Corsair Fan Speed"),
+        (AmpUp.Services.FanKnobs.LinkRpm, "iCUE LINK Fan Speed"),
+        (AmpUp.Services.FanKnobs.CommanderRpm, "Commander Fan Speed"),
         (AmpUp.Services.FanKnobs.PumpRpm, "Corsair Pump Speed"),
     };
 
@@ -78,7 +80,7 @@ internal sealed class HardwareMonitorService : IDisposable
         if (AmpUp.Services.FanKnobs.IsReading(source))
             return AmpUp.Services.FanKnobs.Read(source, App.Fans, gaugeMax) is { } corsair
                 ? new HardwareMetricReading(source, corsair.Label, corsair.Text, true, "Corsair", "", corsair.Gauge)
-                : new HardwareMetricReading(source, source == AmpUp.Services.FanKnobs.Coolant ? "Coolant" : source == AmpUp.Services.FanKnobs.PumpRpm ? "Pump" : "Fans", "--", false);
+                : new HardwareMetricReading(source, AmpUp.Services.FanKnobs.LabelOf(source), "--", false);
 
         lock (_lock)
         {

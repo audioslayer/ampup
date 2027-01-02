@@ -82,7 +82,7 @@ public partial class App : Application
     /// <summary>The lights of a FiiO DAC.</summary>
     private FiioLights? _fiio;
     internal static FiioLights? Fiio => (Current as App)?._fiio;
-    /// <summary>Corsair fans and pump, next to iCUE.</summary>
+    /// <summary>Corsair fans, next to iCUE.</summary>
     private CorsairFans? _corsairFans;
     internal static CorsairFans? Fans => (Current as App)?._corsairFans;
     internal static GoveeBleController? GoveeBle => (Current as App)?._goveeBle;
@@ -2294,7 +2294,7 @@ public partial class App : Application
         else if (knob.Target == AmpUp.Services.RoomKnobs.Speed)
             (label, symbol, displayPct) = ("Effect speed", "Speedometer", Math.Max(displayPct, 1));
         else if (AmpUp.Services.FanKnobs.Find(knob.Target) is { } fans)
-            (label, symbol, displayPct) = (fans.Name, fans.Icon.ToString(), CorsairFanRules.Allowed(displayPct, fans.Group == FanGroup.Pump));
+            (label, symbol, displayPct) = (fans.Name, fans.Icon.ToString(), Math.Max(displayPct, _corsairFans?.Lowest ?? 0));
         if (!EnsureOsd()) return;
         _osdOverlay!.ShowVolume(label, displayPct, symbol);
     }
