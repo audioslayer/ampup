@@ -18,7 +18,7 @@
 </p>
 
 <p align="center">
-  <a href="#new-in-21">New in 2.1</a> ·
+  <a href="#new-in-22">New in 2.2</a> ·
   <a href="#install">Install</a> ·
   <a href="#supported-hardware">Hardware</a> ·
   <a href="#features">Features</a> ·
@@ -37,6 +37,18 @@
 Amp Up replaces the original Turn Up desktop software with a fast, modern Windows app. It maps physical controls to Windows audio, apps, profiles, lighting, macros, devices, and automations while keeping the original mixer responsive and useful as a daily driver.
 
 The original **Turn Up mixer is the primary supported device**. Amp Up can also operate a TreasLin / VSDinside N3 natively, either by itself or alongside the Turn Up.
+
+## New in 2.2
+
+**More of your desk joins the lights,** and your playlists are one key away.
+
+- **Logitech G lights,** without G HUB: your mouse, keyboard, headset, or speakers follow your room effects, music, and games.
+- **FiiO K13 R2R lights** change color with the music and your room.
+- **Spotify playlists on your keys,** each with its real cover.
+- **Much finer colors on the Govee DreamView G1S Pro,** and a clearer Vivid mode in Screen Sync.
+- **Fixed:** Amp Up could freeze after sleep on PCs with Corsair iCUE.
+
+See the [2.2.0 release](https://github.com/audioslayer/ampup/releases/tag/v2.2.0) for everything that changed.
 
 ## New in 2.1
 

@@ -6,7 +6,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ---
 
-## [Unreleased] - 2.1.1
+## [2.2.0] - 2027-01-01
 
 ### Added
 - **Logitech G lights, without G HUB** (Settings > Integrations > Logitech): a Logitech G mouse, keyboard, headset or speakers with color lights joins your room effects, Music Reactive, VU Fill, Screen Sync and Game Mode. On a mouse the bass flashes the logo and the high notes the second light. Each device has its own brightness and on/off switch in Room > Devices, and wireless ones show their battery. They go dark after three minutes without input or when the battery is low, and get their own lighting back when Amp Up closes. Tested with the G502 Lightspeed; other models with color lights should work too, but haven't been tried yet. A keyboard shows one color per lighting zone, not one per key. Close G HUB if you have it, because both would set the lights.
