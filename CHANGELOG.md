@@ -8,6 +8,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased] - 2.2.1
 
+### Fixed
+- **Corsair fan control could leave lights on a Commander CORE XT dark or stuck on an old color.** Amp Up now talks to the hub much less often, and if the hub refuses new colors, Amp Up gets it going again within a few seconds and sends the color once more.
+
 ## [2.2.0] - 2027-01-01
 
 ### Added

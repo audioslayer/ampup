@@ -1108,6 +1108,17 @@ public class CorsairSync : IDisposable
         });
     }
 
+    /// <summary>Sends the still color again. iCUE only passes on what changed, so another shade goes first.</summary>
+    public void RepeatStaticColor()
+    {
+        int rgb = Volatile.Read(ref _lastStaticRgb);
+        if (!IsAvailable || rgb < 0) return; // effects send new colors all the time
+        int shade = rgb ^ 1;
+        SetStaticColorAllAsync((byte)(shade >> 16), (byte)(shade >> 8), (byte)shade).Wait();
+        Thread.Sleep(120);
+        if (Volatile.Read(ref _lastStaticRgb) == shade) SetStaticColorAllAsync((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb).Wait();
+    }
+
     // ── Effects (iCUE SDK doesn't have an effects API — these are no-ops) ───
 
     private int _lastStaticRgb = -1;

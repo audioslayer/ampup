@@ -298,6 +298,7 @@ public partial class App : Application
         _rgb.OnFrameReady += _ambienceSync.OnFrame;
         _corsairFans = new CorsairFans(ConfigManager.AppDataDir, GraphicsCardTemperature);
         _corsairFans.Changed += OnFansChanged;
+        _corsairFans.LightsMended += () => QueueCorsairWork("lights", () => _corsairSync?.RepeatStaticColor());
 
         // Corsair iCUE sync
         _corsairSync = new CorsairSync();

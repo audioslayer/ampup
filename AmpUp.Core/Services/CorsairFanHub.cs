@@ -12,7 +12,7 @@ internal sealed class CorsairFanHub : IDisposable
 {
     public const int Vendor = 0x1b1c, CommanderCoreXt = 0x0c2a, LinkSystemHub = 0x0c3f;
     private const byte Open = 0x0d, Close = 0x05, Read = 0x08, Write = 0x06, WriteMore = 0x07;
-    private const byte FanPorts = 0x1a, SetSpeeds = 0x18, LinkDevices = 0x36;
+    private const byte FanPorts = 0x1a, SetSpeeds = 0x18, LinkDevices = 0x36, Lights = 0x22;
     private const int QuietMs = 40, AnswerMs = 250;
 
     private sealed class Fan
@@ -36,12 +36,17 @@ internal sealed class CorsairFanHub : IDisposable
     private int _rounds, _misses, _nextLook;
     private bool _toldFans, _looked;
     private int _frameParts, _part; // a frame for the lights comes in this many more parts after the first
+    private bool _stuck, _afterWrite;
+    private int _lone, _lastLook, _mended;
+    private long _nextMend;
     private HidStream? _stream;
     private byte[] _in = Array.Empty<byte>();
 
     public bool Link { get; }
     public string Name => Link ? "iCUE LINK hub" : "Commander CORE XT";
     public event Action? Written;
+    /// <summary>The hub takes colors again after it had refused them. iCUE only sends a color that is new, so the last one is missing.</summary>
+    public event Action? LightsMended;
 
     public CorsairFanHub(HidDevice device, Func<FanHeat> heat, Func<int> lowest, Dictionary<int, (int Icue, int Ours)>? before)
     {
@@ -130,6 +135,8 @@ internal sealed class CorsairFanHub : IDisposable
             if (got)
             {
                 byte command = _in[At];
+                if (_afterWrite && command != WriteMore) _lone++; // most likely iCUE changed a fan speed
+                _afterWrite = command == Write;
                 if (command is Write or WriteMore) FramePart(command);
                 else
                 {
@@ -154,18 +161,21 @@ internal sealed class CorsairFanHub : IDisposable
     private void FramePart(byte command)
     {
         if (command == WriteMore) { _part++; return; }
-        _frameParts = _part;
+        if (_in[At + 1] == 3) { _stuck = true; return; }
+        if (_part > 0) _frameParts = _part; // a fan speed is a single part and says nothing about the lights
         _part = 0;
     }
 
     /// <summary>Waits until a frame for the lights has just been sent, or there are none. A command fits in before the next one.</summary>
     private void AfterFrame()
     {
-        while (Next(50))
+        bool inFrame = false;
+        while (Next(inFrame ? 8 : 50))
         {
             if (_in[At] is not (Write or WriteMore)) throw new TimeoutException("iCUE was first");
+            inFrame = true;
             FramePart(_in[At]);
-            if (_part == _frameParts) return;
+            if (_frameParts > 0 && _part == _frameParts) return;
         }
     }
 
@@ -211,9 +221,17 @@ internal sealed class CorsairFanHub : IDisposable
     private void InPause()
     {
         _rounds++;
+        if (_stuck && Environment.TickCount64 >= _nextMend) Mend();
+        int lone = _lone;
+        _lone = 0;
         if (!_looked || _rounds % (_fans.Count == 0 ? 20 : 120) == 0) FindFans();
         if (_fans.Count == 0) return;
-        if (!_changed && !_releasing && _rounds < _nextLook) return;
+        bool ours;
+        lock (_lock) ours = _fans.Values.Any(f => Ours(f) || f.Wanted >= 0);
+        // Many of them are small frames for the lights, not fan speeds
+        bool icueChanged = lone is 1 or 2 && _rounds >= _lastLook + (ours ? 1 : 20);
+        if (!_changed && !_releasing && !icueChanged && _rounds < _nextLook) return;
+        _lastLook = _rounds;
         _changed = false;
 
         var set = Ask(SetSpeeds);
@@ -235,8 +253,8 @@ internal sealed class CorsairFanHub : IDisposable
                 if (goal != now) fan.Tried = goal; // if it gets lost, the hub still has the last one, and that is ours too
                 else if (goal == fan.Icue) fan.Written = -1;
             }
-            // iCUE notes a few warnings in its log for every look, so look rarely while it has the fans
-            _nextLook = _rounds + (_fans.Values.Any(f => Ours(f) || f.Wanted >= 0) ? 8 : 40);
+            // Every look can get in the way of a frame for the lights, so don't look without a reason
+            _nextLook = _rounds + (ours ? 30 : 240);
         }
         if (send.Count > 0)
         {
@@ -246,6 +264,22 @@ internal sealed class CorsairFanHub : IDisposable
             Written?.Invoke();
         }
         else if (_releasing) { _stop = true; _released.Set(); } // seen on the hub: iCUE's speeds are back
+    }
+
+    /// <summary>
+    /// A frame for the lights comes in parts. If one gets lost, the hub refuses every later frame, and iCUE never notices: the lights
+    /// stay as they are until it restarts. Opening them again is all it takes.
+    /// </summary>
+    private void Mend()
+    {
+        _nextMend = Environment.TickCount64 + (_mended < 5 ? 2000 : 15_000);
+        AfterFrame();
+        Tell(new byte[] { Close, 1, 0 });
+        bool open = Tell(new byte[] { Open, 0, Lights })[At + 1] == 0;
+        if (_mended++ % 20 == 0) Logger.Log($"Corsair fans: {Name} refused new colors, its lights are {(open ? "open again" : "still closed")} ({_mended} so far)");
+        if (!open) return;
+        (_stuck, _part) = (false, 0);
+        LightsMended?.Invoke();
     }
 
     private void FindFans()
@@ -336,7 +370,11 @@ internal sealed class CorsairFanHub : IDisposable
         _stream!.Write(packet);
         var clock = Stopwatch.StartNew();
         while (clock.ElapsedMilliseconds < AnswerMs)
-            if (Next(50) && _in[At] == command[0]) return (byte[])_in.Clone();
+        {
+            if (!Next(50)) continue;
+            if (_in[At] == command[0]) return (byte[])_in.Clone();
+            if (_in[At] is Write or WriteMore) FramePart(_in[At]);
+        }
         throw new TimeoutException($"command {command[0]:X2}");
     }
 

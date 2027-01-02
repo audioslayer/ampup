@@ -24,6 +24,9 @@ public sealed class CorsairFans : IDisposable
     /// <summary>The mode changed, or the heat took over.</summary>
     public event Action? Changed;
 
+    /// <summary>A hub takes colors again; the last one has to be sent once more.</summary>
+    public event Action? LightsMended;
+
     /// <param name="folder">Where to note the speeds to put back, in case Amp Up is closed by force.</param>
     /// <param name="gpuTemperature">Only asked while a knob has the fans.</param>
     public CorsairFans(string folder, Func<double?> gpuTemperature)
@@ -62,7 +65,11 @@ public sealed class CorsairFans : IDisposable
                 var before = ReadNote();
                 _hubs = DeviceList.Local.GetHidDevices(CorsairFanHub.Vendor).Where(IsHub)
                     .Select(d => new CorsairFanHub(d, () => _heat, () => _lowest, before.GetValueOrDefault(d.ProductID == CorsairFanHub.LinkSystemHub ? "link" : "commander"))).ToList();
-                foreach (var hub in _hubs) hub.Written += WriteNote;
+                foreach (var hub in _hubs)
+                {
+                    hub.Written += WriteNote;
+                    hub.LightsMended += () => LightsMended?.Invoke();
+                }
             }
             catch (Exception ex) { Logger.Log($"Corsair fans: {ex.Message}"); _hubs = new(); }
             if (_hubs.Count > 0) _timer ??= new Timer(_ => Check(), null, 4000, 4000);
