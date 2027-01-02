@@ -102,6 +102,9 @@ public partial class SettingsView : UserControl
         ChkLogitechEnabled.Unchecked += OnLogitechEnabledChanged;
         ChkFiioEnabled.Checked += OnFiioEnabledChanged;
         ChkFiioEnabled.Unchecked += OnFiioEnabledChanged;
+        ChkPcLightsEnabled.Checked += OnPcLightsEnabledChanged;
+        ChkPcLightsEnabled.Unchecked += OnPcLightsEnabledChanged;
+        BtnRemovePawnIo.Click += OnRemovePawnIo;
         OnSwitch(ChkVmEnabled, RefreshVmStatus);
 
         // SignalRGB
@@ -152,7 +155,7 @@ public partial class SettingsView : UserControl
         PaintStageGlows();
         SldN3IdleSleep.AccentColor = ThemeManager.Accent;
         foreach (var sw in new[] { ChkStartWithWindows, ChkAutoSuggestLayout, ChkHaEnabled, ChkObsEnabled, ChkObsReplayFlash, ChkVmEnabled,
-                     ChkCorsairEnabled, ChkLogitechEnabled, ChkFiioEnabled, ChkSignalRgbEnabled, ChkSignalRgbProfileSync, ChkGoveeEnabled, ChkGoveeCloudEnabled })
+                     ChkCorsairEnabled, ChkLogitechEnabled, ChkFiioEnabled, ChkPcLightsEnabled, ChkSignalRgbEnabled, ChkSignalRgbProfileSync, ChkGoveeEnabled, ChkGoveeCloudEnabled })
             sw.Repaint();
         if (_config == null) return;
         RefreshDevicesPage();
@@ -220,6 +223,7 @@ public partial class SettingsView : UserControl
             RefreshCorsairStatus();
             RefreshLogitechStatus();
             RefreshFiioStatus();
+            RefreshPcLightsStatus();
         }
     }
 
@@ -314,6 +318,8 @@ public partial class SettingsView : UserControl
         RefreshCorsairStatus();
         ChkLogitechEnabled.IsChecked = config.Logitech.Enabled;
         RefreshLogitechStatus();
+        ChkPcLightsEnabled.IsChecked = config.PcLights.Enabled;
+        RefreshPcLightsStatus();
         ChkFiioEnabled.IsChecked = config.Fiio.Enabled;
         RefreshFiioStatus();
 
@@ -420,6 +426,7 @@ public partial class SettingsView : UserControl
         _config.Corsair.Enabled = ChkCorsairEnabled.IsChecked == true;
         _config.Logitech.Enabled = ChkLogitechEnabled.IsChecked == true;
         _config.Fiio.Enabled = ChkFiioEnabled.IsChecked == true;
+        _config.PcLights.Enabled = ChkPcLightsEnabled.IsChecked == true;
 
         // SignalRGB
         _config.SignalRgb.Enabled = ChkSignalRgbEnabled.IsChecked == true;

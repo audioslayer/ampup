@@ -393,6 +393,9 @@ internal static partial class DynamicKeyStateProvider
                 if (cfg.Fiio.Enabled && cfg.Ambience.GoveeDevices.Count == 0 && !SyncedHaLights(cfg).Any()
                     && cfg.Fiio.SyncWithAmpUp && cfg.Fiio.PoweredOn) return true;
 
+                if (cfg.PcLights.Enabled && cfg.Ambience.GoveeDevices.Count == 0 && !SyncedHaLights(cfg).Any()
+                    && (cfg.PcLights.Ram is { SyncWithAmpUp: true, PoweredOn: true } || cfg.PcLights.Board is { SyncWithAmpUp: true, PoweredOn: true })) return true;
+
                 // Enabled Corsair lighting counts as "on" even in static mode
                 // (e.g. forced white). Only explicit "off" should read false.
                 if (cfg.Corsair.Enabled

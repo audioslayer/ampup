@@ -364,12 +364,14 @@ public partial class RoomView : UserControl
 
         if (HasFiio(_config)) parts.Add(App.Fiio?.State == Services.FiioState.Unreachable ? "FiiO out of reach" : "1 FiiO");
 
+        if (HasPcLights(_config)) parts.Add(App.PcLights is { Sticks: > 0, HasBoard: true } ? "RAM and motherboard" : App.PcLights is { HasBoard: true } ? "Motherboard" : "RAM");
+
         if (parts.Count > 0)
         {
             _topStatusDot.Background = Brush("#00E676");
             _topStatusLabel.Text = string.Join("  ·  ", parts);
         }
-        else if (lanEnabled || cloudEnabled || _config.Corsair.Enabled || _config.Logitech.Enabled || _config.Fiio.Enabled)
+        else if (lanEnabled || cloudEnabled || _config.Corsair.Enabled || _config.Logitech.Enabled || _config.Fiio.Enabled || _config.PcLights.Enabled)
         {
             _topStatusDot.Background = Brush("#FFB800");
             _topStatusLabel.Text = "No lights yet, set them up in Settings";
@@ -433,7 +435,7 @@ public partial class RoomView : UserControl
         if (_config == null) return;
 
         bool hasGovee = _config.Ambience.GoveeEnabled || _config.Ambience.GoveeCloudEnabled;
-        bool hasCorsair = _config.Corsair.Enabled || _config.Logitech.Enabled || _config.Fiio.Enabled; // lights of the PC itself
+        bool hasCorsair = _config.Corsair.Enabled || _config.Logitech.Enabled || _config.Fiio.Enabled || _config.PcLights.Enabled; // lights of the PC itself
         bool hasAnyDevices = _config.Ambience.GoveeDevices.Count > 0 || _cloudDevices.Count > 0
             || (_corsairSync?.Devices.Count > 0);
 
@@ -3874,13 +3876,14 @@ public partial class RoomView : UserControl
             || config.Corsair.Enabled
             || config.Logitech.Enabled
             || config.Fiio.Enabled
+            || config.PcLights.Enabled
             || config.HomeAssistant.Enabled
             || config.Ambience.SyncRoomToTurnUp;
     }
 
     private static bool HasActiveRoomEffectTarget(AppConfig config)
     {
-        if (config.Corsair.Enabled || config.Logitech.Enabled || config.Fiio.Enabled || config.HomeAssistant.Enabled || config.Ambience.SyncRoomToTurnUp)
+        if (config.Corsair.Enabled || config.Logitech.Enabled || config.Fiio.Enabled || config.PcLights.Enabled || config.HomeAssistant.Enabled || config.Ambience.SyncRoomToTurnUp)
             return true;
 
         return (config.Ambience.GoveeEnabled || config.Ambience.GoveeCloudEnabled)
@@ -4528,6 +4531,7 @@ public partial class RoomView : UserControl
             ShowOnLogitech(config, linearColors, frameForSync, picture is { } whole ? whole with { Path = PathNow(config) } : null, scene, musicReactive);
 
         if (config.Fiio.Enabled) ShowOnFiio(config, linearColors, picture, musicReactive);
+        if (config.PcLights.Enabled) ShowOnPcLights(config, frameForSync, scene);
 
         if (_stageShown) _roomFrame = (byte[])frameForSync.Clone(); // the stage on the Room page
 

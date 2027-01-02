@@ -82,6 +82,9 @@ public partial class App : Application
     /// <summary>The lights of a FiiO DAC.</summary>
     private FiioLights? _fiio;
     internal static FiioLights? Fiio => (Current as App)?._fiio;
+    /// <summary>The lights on the memory and the motherboard.</summary>
+    private PcLights? _pcLights;
+    internal static PcLights? PcLights => (Current as App)?._pcLights;
     /// <summary>Corsair fans, next to iCUE.</summary>
     private CorsairFans? _corsairFans;
     internal static CorsairFans? Fans => (Current as App)?._corsairFans;
@@ -295,6 +298,8 @@ public partial class App : Application
         _logitech.Changed += () => Dispatcher.BeginInvoke(OnLogitechChanged);
         _fiio = new FiioLights(NativeMethods.GetIdleMilliseconds);
         _fiio.Changed += () => Dispatcher.BeginInvoke(OnFiioChanged);
+        _pcLights = new PcLights();
+        _pcLights.Changed += () => Dispatcher.BeginInvoke(OnPcLightsChanged);
         _rgb.OnFrameReady += _ambienceSync.OnFrame;
         _corsairFans = new CorsairFans(ConfigManager.AppDataDir, GraphicsCardTemperature);
         _corsairFans.Changed += OnFansChanged;
@@ -402,6 +407,11 @@ public partial class App : Application
             if (_config.Fiio.Enabled && test == null)
                 _fiio?.Show(x => { int led = Math.Clamp((int)(x * 15), 0, 14) * 3; return (frame[led], frame[led + 1], frame[led + 2]); },
                     _config.Ambience.ScreenSync.SoundMode != ScreenSoundMode.Off ? _audioAnalyzer?.Beats.Read() : null);
+
+            // The PC stands to the right of the screen: each stick takes that half of it, from bottom to top
+            if (_config.PcLights.Enabled && test == null)
+                _pcLights?.Show((_, along) => { int led = (7 + (int)(along * 7.5f)) * 3; return (frame[led], frame[led + 1], frame[led + 2]); },
+                    () => (frame[33], frame[34], frame[35]));
 
             // Logitech devices lie in front of the screen: the part of it above them
             if (_config.Logitech.Enabled && _logitech is { } logitech)
@@ -1069,6 +1079,7 @@ public partial class App : Application
                 Logger.Log($"Power resume audio refresh error: {ex.Message}");
             }
 
+            _pcLights?.LookAgain();
             TryRecoverN3AfterResume();
             TryReconnectTurnUpAfterResume();
         }
@@ -1582,6 +1593,7 @@ public partial class App : Application
         _goveeBle?.Sync(_config);
         _logitech?.Sync(_config.Logitech);
         _fiio?.Sync(_config.Fiio);
+        _pcLights?.Sync(_config.PcLights);
         SyncFans();
         _dreamSync?.UpdateConfig(_config.Ambience.ScreenSync, _config.Ambience);
         // Clear Turn Up screen sync override when neither screen sync nor room mixer is active
@@ -2944,6 +2956,7 @@ public partial class App : Application
         var corsair = _config.Corsair;
         var logitech = _config.Logitech;
         var fiio = _config.Fiio;
+        var pcLights = _config.PcLights;
         var tabs = _config.TabSelection;
 
         _config = profile;
@@ -2965,6 +2978,7 @@ public partial class App : Application
         _config.Corsair = corsair;
         _config.Logitech = logitech;
         _config.Fiio = fiio;
+        _config.PcLights = pcLights;
         _config.TabSelection = tabs;
         ConfigManager.Save(_config);
         ApplyRgbConfig();
@@ -3023,6 +3037,7 @@ public partial class App : Application
         UpdateVolumeKeys();
         _logitech?.Sync(_config.Logitech); // looks for devices on its own threads
         _fiio?.Sync(_config.Fiio);
+        _pcLights?.Sync(_config.PcLights);
         SyncFans();
 
         // Corsair — SDK init can stall for a few hundred ms if iCUE is
@@ -4335,10 +4350,19 @@ public partial class App : Application
         _mainWindow?.OnFiioChanged();
     }
 
-    /// <summary>The lights on the desk: Logitech and FiiO.</summary>
+    /// <summary>The helper came, went, or found lights. What the motherboard showed before has to be kept too.</summary>
+    private void OnPcLightsChanged()
+    {
+        ConfigManager.Save(_config);
+        _mainWindow?.OnPcLightsChanged();
+    }
+
+    /// <summary>The lights on the desk and in the PC: Logitech, FiiO, memory and motherboard.</summary>
     private void SetDeskLightsPower(bool on)
     {
         if (_config.Fiio.SyncWithAmpUp) _config.Fiio.PoweredOn = on;
+        foreach (var light in new[] { _config.PcLights.Ram, _config.PcLights.Board })
+            if (light.SyncWithAmpUp) light.PoweredOn = on;
         foreach (var device in _config.Logitech.Devices)
             if (device.SyncWithAmpUp) device.PoweredOn = on;
     }
@@ -4864,6 +4888,9 @@ public partial class App : Application
         if (pctRoom > 0)
             foreach (var device in _config.Logitech.Devices)
                 if (device.SyncWithAmpUp) device.Brightness = pctRoom;
+        if (pctRoom > 0)
+            foreach (var light in new[] { _config.PcLights.Ram, _config.PcLights.Board })
+                if (light.SyncWithAmpUp) light.Brightness = pctRoom;
 
         if (pctRoom == 0)
         {
@@ -5122,6 +5149,7 @@ public partial class App : Application
         SetDeskLightsPower(true);
         _logitech?.Hold(W, W, W);
         _fiio?.HoldWhite();
+        _pcLights?.HoldWhite();
 
         // Corsair: park it on static white.
         if (_corsairSync is { } corsairW)
@@ -6491,6 +6519,7 @@ public partial class App : Application
         _obs?.Dispose();
         _goveeBle?.Dispose();
         _logitech?.Dispose();
+        _pcLights?.Dispose(); // memory and motherboard get their own lights back
         if (_config.Fiio.OwnLights != null)
         {
             _fiio?.Dispose(); // gives the DAC its own lights back

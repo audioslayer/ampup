@@ -87,6 +87,15 @@ public partial class RoomView
                     UiKit.LinkRow(MaterialIconKind.CogOutline, "Open FiiO settings", true, () => OpenIntegrations("fiio"))));
         }
 
+        if (_config.PcLights.Enabled)
+        {
+            var pc = _stageLights.Where(l => l.Group == LightGroup.PcLights).ToList();
+            bool looking = App.PcLights?.State == Services.PcLightsState.Starting;
+            Section("RAM and motherboard", Count(pc.Count, "device"), null, pc.Count > 0 ? Cards(pc)
+                : UiKit.EmptyState(MaterialIconKind.Memory, looking ? "Looking for lights" : "No lights here right now", looking ? "This takes a few seconds." : "See in Settings what's missing.",
+                    UiKit.LinkRow(MaterialIconKind.CogOutline, "Open the settings", true, () => OpenIntegrations("pclights"))));
+        }
+
         // The slot below the header also says when Home Assistant isn't connected
         var haNote = new StackPanel();
         var add = ButtonsView.BuildV2BarButton(MaterialIconKind.Plus, "Add lights", filled: false, () => OpenHaLightPicker(haNote), out _);
@@ -653,6 +662,7 @@ public partial class RoomView
             ("Corsair iCUE", "Keyboards, fans and memory", MaterialIconKind.Keyboard, CorsairColor, "corsair"),
             ("Logitech", "Mouse, keyboard and headset", MaterialIconKind.Mouse, LogitechColor, "logitech"),
             ("FiiO", "Lights of the K13 R2R", MaterialIconKind.Amplifier, FiioColor, "fiio"),
+            ("RAM and motherboard", "T-Force Xtreem and ASRock", MaterialIconKind.Memory, PcLightsColor, "pclights"),
             ("Home Assistant", "Any color light it knows", MaterialIconKind.HomeAssistant, HaLightCardColor, "homeassistant"),
         })
             tiles.Children.Add(CatalogPanel.BuildTile(new CatalogItem("", name, detail, kind, color, ""), false, false, () => OpenIntegrations(key), MaterialIconKind.ChevronRight));

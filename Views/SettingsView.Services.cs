@@ -267,6 +267,68 @@ public partial class SettingsView
         TxtFiioDevices.Visibility = on && known ? Visibility.Collapsed : Visibility.Visible;
     }
 
+    // ── Memory and motherboard settings ────────────────────────────────
+
+    private void OnPcLightsEnabledChanged(object sender, RoutedEventArgs e)
+    {
+        if (_loading) return;
+        if (ChkPcLightsEnabled.IsChecked == true && !PcLightsSetup.IsReady)
+        {
+            // Off until PawnIO is there; the guide switches it on
+            _loading = true;
+            ChkPcLightsEnabled.IsChecked = false;
+            _loading = false;
+            Dispatcher.BeginInvoke(() => OnPcLightsSetupGuide());
+            return;
+        }
+        CollectAndSave(); // starts the helper
+        RefreshPcLightsStatus();
+        RefreshIntegrationBody();
+    }
+
+    public void RefreshPcLightsStatus()
+    {
+        bool on = ChkPcLightsEnabled.IsChecked == true, installed = PcLightsSetup.HasPawnIo;
+        var lights = App.PcLights;
+        var state = lights?.State ?? PcLightsState.Off;
+        bool ready = on && state == PcLightsState.Ready;
+        if (!on) SetStatus(IntegrationId.PcLights, IntegrationState.Off, "Off");
+        else if (!installed || state == PcLightsState.NotInstalled) SetStatus(IntegrationId.PcLights, IntegrationState.Problem, "Open the setup guide to finish");
+        else if (ready) SetStatus(IntegrationId.PcLights, IntegrationState.Connected, "Connected");
+        else if (state == PcLightsState.Nothing) SetStatus(IntegrationId.PcLights, IntegrationState.Problem, "No supported lights found");
+        else if (state == PcLightsState.Stuck) SetStatus(IntegrationId.PcLights, IntegrationState.Problem, "The lights don't answer");
+        else if (state == PcLightsState.Failed) SetStatus(IntegrationId.PcLights, IntegrationState.Problem, "Couldn't reach the lights");
+        else SetStatus(IntegrationId.PcLights, IntegrationState.Waiting, "Looking for lights\u2026");
+
+        PcLightsDeviceList.Children.Clear();
+        var color = Integration(IntegrationId.PcLights).Color;
+        if (ready && lights!.Sticks > 0)
+            PcLightsDeviceList.Children.Add(BuildDeviceRow(MaterialIconKind.Memory, color, "T-Force Xtreem RAM", lights.Sticks == 1 ? "1 stick, 15 lights" : $"{lights.Sticks} sticks, {lights.Sticks * 15} lights", null));
+        if (ready && lights!.HasBoard)
+            PcLightsDeviceList.Children.Add(BuildDeviceRow(MaterialIconKind.DeveloperBoard, color, "ASRock motherboard", "One color, changes now and then", null));
+        TxtPcLightsDevices.Text = !on ? "Turn it on to see what your PC has."
+            : !installed || state == PcLightsState.NotInstalled ? "The setup guide installs what these lights need."
+            : state == PcLightsState.Stuck ? "Shut down the PC, switch off its power supply for 30 seconds, and start it again."
+            : state == PcLightsState.Nothing ? "Made for T-Force Xtreem memory and ASRock Polychrome boards with an AMD chipset."
+            : state == PcLightsState.Failed ? "Close other programs that set these lights, then turn this off and on again."
+            : "This takes a few seconds.";
+        TxtPcLightsDevices.Visibility = ready ? Visibility.Collapsed : Visibility.Visible;
+        PcLightsDriverCard.Visibility = installed ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private async void OnRemovePawnIo(object sender, RoutedEventArgs e)
+    {
+        if (!GlassDialog.Confirm("The RAM and motherboard lights stop working in Amp Up. Other programs that use PawnIO, such as FanControl, need it too.", "Remove PawnIO",
+                dangerYes: true, owner: Window.GetWindow(this))) return;
+        ChkPcLightsEnabled.IsChecked = false; // saves, and the lights get their own look back
+        BtnRemovePawnIo.IsEnabled = false;
+        await Task.Delay(2500); // the helper lets go of it first
+        bool gone = await PcLightsSetup.RemoveAsync();
+        BtnRemovePawnIo.IsEnabled = true;
+        RefreshPcLightsStatus();
+        if (!gone) GlassDialog.ShowInfo("PawnIO couldn't be removed. You can also uninstall it in Windows Settings > Apps.", "Remove PawnIO", Window.GetWindow(this));
+    }
+
     private static bool IsGHubRunning()
     {
         try

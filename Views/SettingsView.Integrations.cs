@@ -16,7 +16,7 @@ namespace AmpUp.Views;
 // Settings for each service are in SettingsView.Services.cs.
 public partial class SettingsView
 {
-    private enum IntegrationId { Govee, Corsair, SignalRgb, HomeAssistant, Obs, VoiceMeeter, Discord, Spotify, Logitech, Fiio }
+    private enum IntegrationId { Govee, Corsair, SignalRgb, HomeAssistant, Obs, VoiceMeeter, Discord, Spotify, Logitech, Fiio, PcLights }
 
     private enum IntegrationState { Off, NotSetUp, Waiting, Connected, Problem }
 
@@ -72,6 +72,11 @@ public partial class SettingsView
             (MaterialIconKind.SofaOutline, "Part of your room", "The closest of its seven colors to the room effect"),
             (MaterialIconKind.MonitorShimmer, "Follows your screen", "With Screen Sync and Game Mode"),
             (MaterialIconKind.Bluetooth, "Lights over Bluetooth", "The sound stays on the USB cable"));
+        Add(IntegrationId.PcLights, "RAM and motherboard", 0x8B7CFF, MaterialIconKind.Memory, true, PcLightsIntegration, ChkPcLightsEnabled,
+            (MaterialIconKind.Memory, "Effects on your RAM", "T-Force Xtreem, every light on its own"),
+            (MaterialIconKind.DeveloperBoard, "Motherboard in the room's color", "ASRock Polychrome with an AMD chipset"),
+            (MaterialIconKind.Waveform, "Moves with the music", "VU Fill climbs the memory like a meter"),
+            (MaterialIconKind.GamepadVariantOutline, "Easy on games", "Holds still while you play"));
         Add(IntegrationId.SignalRgb, "SignalRGB", 0xB57BFF, MaterialIconKind.PaletteSwatchOutline, true, SignalRgbIntegration, ChkSignalRgbEnabled,
             (MaterialIconKind.Knob, "Turn Up lights", "SignalRGB effects run on your knobs"),
             (MaterialIconKind.GestureTapButton, "Effects on a button", "Pick one, go through a list, or black out"),
@@ -105,6 +110,7 @@ public partial class SettingsView
         AutoColumns(CorsairDeviceList, 200, 4);
         AutoColumns(LogitechDeviceList, 200, 4);
         AutoColumns(FiioDeviceList, 240, 3);
+        AutoColumns(PcLightsDeviceList, 240, 3);
         InitServices();
 
         BtnIntegrationSetupGuide.Click += OnIntegrationSetupGuide;
@@ -208,13 +214,14 @@ public partial class SettingsView
         if (id == IntegrationId.Corsair) RefreshCorsairStatus();
         if (id == IntegrationId.Logitech) RefreshLogitechStatus();
         if (id == IntegrationId.Fiio) RefreshFiioStatus();
+        if (id == IntegrationId.PcLights) RefreshPcLightsStatus();
         RefreshIntegrationNav();
         RefreshIntegrationBody();
     }
 
     /// <summary>
     /// Deep-link entry point: open Settings → Integrations on a service
-    /// ("govee", "corsair", "logitech", "fiio", "signalrgb", "homeassistant", "obs", "voicemeeter", "discord", "spotify").
+    /// ("govee", "corsair", "logitech", "fiio", "pclights", "signalrgb", "homeassistant", "obs", "voicemeeter", "discord", "spotify").
     /// Unknown keys just open the tab on the last selected service.
     /// </summary>
     public void ShowIntegration(string key)
@@ -304,6 +311,7 @@ public partial class SettingsView
             case IntegrationId.Corsair: OnCorsairSetupGuide(sender, e); break;
             case IntegrationId.Logitech: OnLogitechSetupGuide(); break;
             case IntegrationId.Fiio: OnFiioSetupGuide(); break;
+            case IntegrationId.PcLights: OnPcLightsSetupGuide(); break;
             case IntegrationId.SignalRgb: OnSignalRgbSetupGuide(sender, e); break;
         }
     }
@@ -352,6 +360,15 @@ public partial class SettingsView
         var guide = new AmpUp.Controls.FiioSetupGuide { Owner = Window.GetWindow(this) };
         if (guide.ShowDialog() != true || !guide.WasSuccessful) return;
         ChkFiioEnabled.IsChecked = true; // OnFiioEnabledChanged saves
+    }
+
+    private bool OnPcLightsSetupGuide()
+    {
+        var guide = new AmpUp.Controls.PcLightsSetupGuide { Owner = Window.GetWindow(this) };
+        if (guide.ShowDialog() != true || !guide.WasSuccessful) return false;
+        if (ChkPcLightsEnabled.IsChecked == true) App.PcLights?.Retry();
+        else ChkPcLightsEnabled.IsChecked = true; // OnPcLightsEnabledChanged saves
+        return true;
     }
 
     private void OnLogitechSetupGuide()

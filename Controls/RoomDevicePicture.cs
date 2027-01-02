@@ -3,7 +3,7 @@ using System.Windows.Media;
 
 namespace AmpUp.Controls;
 
-public enum RoomDeviceShape { Strip, Bars, WallBars, Panels, Backlight, Bulb, Lamp, Keyboard, Mouse, Headset, Memory, Fan, TurnUp, Rope, GamingBacklight, FanController, LinkHub, GamingMouse, Dac }
+public enum RoomDeviceShape { Strip, Bars, WallBars, Panels, Backlight, Bulb, Lamp, Keyboard, Mouse, Headset, Memory, Fan, TurnUp, Rope, GamingBacklight, FanController, LinkHub, GamingMouse, Dac, RamSticks, Motherboard }
 
 /// <summary>
 /// A room light as it looks on the wall or desk, glowing in the colors it's showing. Drawn in a
@@ -307,6 +307,28 @@ public sealed class RoomDevicePicture : FrameworkElement
                     dc.DrawRoundedRectangle(Body, Edge, new Rect(24 + stick * 20, 18, 12, 58), 2, 2);
                     dc.DrawRoundedRectangle(Fill(stick / 3.0), null, new Rect(24 + stick * 20, 14, 12, 12), 3, 3);
                 }
+                break;
+            case RoomDeviceShape.RamSticks:
+                // Two sticks side by side, standing in their slots, with the light bar along the whole top edge
+                foreach (double left in new[] { 27.0, 65.0 })
+                {
+                    dc.DrawRoundedRectangle(Dark, null, new Rect(left - 3, 4, 34, 82), 3, 3);
+                    dc.DrawRoundedRectangle(Body, Edge, new Rect(left + 9, 7, 19, 76), 2, 2);
+                    for (int fin = 0; fin < 4; fin++) dc.DrawRoundedRectangle(Dark, null, new Rect(left + 14, 13 + fin * 17.5, 9, 11), 1.5, 1.5);
+                    for (int led = 0; led < 15; led++) dc.DrawRectangle(Fill(led / 14.0), null, new Rect(left, 78 - led * 5.07, 8, 5.2));
+                }
+                break;
+            case RoomDeviceShape.Motherboard:
+                // Socket, memory slots, cooled chipset and the light along the right edge
+                dc.DrawRoundedRectangle(Body, Edge, new Rect(24, 4, 72, 82), 3, 3);
+                dc.DrawRoundedRectangle(Metal, null, new Rect(28, 8, 8, 30), 2, 2);
+                dc.DrawRoundedRectangle(Plastic, Edge, new Rect(42, 13, 22, 22), 2, 2);
+                dc.DrawRectangle(Dark, null, new Rect(46, 17, 14, 14));
+                for (int slot = 0; slot < 4; slot++) dc.DrawRoundedRectangle(Dark, null, new Rect(69 + slot * 4.6, 9, 3, 32), 1, 1);
+                for (int slot = 0; slot < 3; slot++) dc.DrawRoundedRectangle(Dark, null, new Rect(30, 48 + slot * 12, 38, 4), 1.5, 1.5);
+                dc.DrawRoundedRectangle(Metal, Edge, new Rect(73, 52, 17, 17), 3, 3);
+                dc.DrawRoundedRectangle(Fill(0), null, new Rect(93, 44, 3.4, 38), 1.7, 1.7);
+                dc.DrawRoundedRectangle(Fill(0), null, new Rect(73, 72, 17, 2.6), 1.3, 1.3);
                 break;
             case RoomDeviceShape.Fan:
                 Fan(dc, new Rect(23, 8, 74, 74));

@@ -570,6 +570,7 @@
                                     <local:SettingsSwitch x:Name="ChkCorsairEnabled" Margin="14,0,0,0" VerticalAlignment="Center" ToolTip="Turn Corsair iCUE on or off" />
                                     <local:SettingsSwitch x:Name="ChkLogitechEnabled" Margin="14,0,0,0" VerticalAlignment="Center" ToolTip="Turn Logitech on or off" />
                                     <local:SettingsSwitch x:Name="ChkFiioEnabled" Margin="14,0,0,0" VerticalAlignment="Center" ToolTip="Turn FiiO on or off" />
+                                    <local:SettingsSwitch x:Name="ChkPcLightsEnabled" Margin="14,0,0,0" VerticalAlignment="Center" ToolTip="Turn RAM and motherboard lights on or off" />
                                     <local:SettingsSwitch x:Name="ChkSignalRgbEnabled" Margin="14,0,0,0" VerticalAlignment="Center" ToolTip="Turn SignalRGB on or off" />
                                     <local:SettingsSwitch x:Name="ChkHaEnabled" Margin="14,0,0,0" VerticalAlignment="Center" ToolTip="Turn Home Assistant on or off" />
                                     <local:SettingsSwitch x:Name="ChkObsEnabled" Margin="14,0,0,0" VerticalAlignment="Center" ToolTip="Turn OBS Studio on or off" />
@@ -665,6 +666,28 @@
                                         <TextBlock x:Name="TxtFiioDevices" Style="{StaticResource SSub}" />
                                     </StackPanel>
                                 </Border>
+
+                                <StackPanel x:Name="PcLightsIntegration">
+                                    <Border Style="{StaticResource SCard}">
+                                        <StackPanel>
+                                            <StackPanel Style="{StaticResource SHead}">
+                                                <TextBlock Text="Lights in your PC" Style="{StaticResource STitle}" />
+                                            </StackPanel>
+                                            <UniformGrid x:Name="PcLightsDeviceList" Margin="-3,0" />
+                                            <TextBlock x:Name="TxtPcLightsDevices" Style="{StaticResource SSub}" />
+                                        </StackPanel>
+                                    </Border>
+                                    <Border x:Name="PcLightsDriverCard" Style="{StaticResource SCard}">
+                                        <DockPanel>
+                                            <ui:Button x:Name="BtnRemovePawnIo" DockPanel.Dock="Right" Content="Remove PawnIO" Tag="DeleteOutline" Style="{StaticResource SButton}"
+                                                       Margin="12,0,0,0" VerticalAlignment="Center" ToolTip="Takes the driver off this PC" />
+                                            <StackPanel VerticalAlignment="Center">
+                                                <TextBlock Text="PawnIO is installed" Style="{StaticResource STitle}" />
+                                                <TextBlock Text="Some anti-cheats block it, FACEIT for one. Remove it before you play those games." Style="{StaticResource SSub}" TextWrapping="Wrap" />
+                                            </StackPanel>
+                                        </DockPanel>
+                                    </Border>
+                                </StackPanel>
 
                                 <StackPanel x:Name="SignalRgbIntegration">
                                     <Border Style="{StaticResource SCard}">

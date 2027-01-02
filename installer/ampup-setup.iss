@@ -58,6 +58,7 @@ Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall add rule name=""A
 Filename: "{app}\{#MyAppExeName}"; Description: "Launch {#MyAppName}"; Flags: nowait postinstall skipifsilent
 
 [UninstallRun]
+Filename: "{sys}\schtasks.exe"; Parameters: "/delete /tn ""Amp Up PC lights"" /f"; Flags: runhidden; RunOnceId: "PcLightsTask"
 Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""Amp Up (Govee lights)"""; Flags: runhidden; RunOnceId: "FirewallRule"
 
 [Code]

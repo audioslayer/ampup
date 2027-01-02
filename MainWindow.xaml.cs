@@ -334,7 +334,7 @@ public partial class MainWindow : FluentWindow
             ApplyHardwareSurfaceFromState();
 
             // Update Ambience tab visibility when integrations are toggled
-            bool showAmbience = cfg.Ambience.GoveeEnabled || cfg.Ambience.GoveeCloudEnabled || cfg.Corsair.Enabled || cfg.Logitech.Enabled || cfg.Fiio.Enabled;
+            bool showAmbience = cfg.Ambience.GoveeEnabled || cfg.Ambience.GoveeCloudEnabled || cfg.Corsair.Enabled || cfg.Logitech.Enabled || cfg.Fiio.Enabled || cfg.PcLights.Enabled;
             NavAmbience.Visibility = showAmbience ? Visibility.Visible : Visibility.Collapsed;
         };
 
@@ -362,7 +362,7 @@ public partial class MainWindow : FluentWindow
         _groupsView.LoadConfig(_config, saveHandler);
 
         // Show/hide Ambience nav based on Govee or Corsair enabled state
-        bool ambienceEnabled = _config.Ambience.GoveeEnabled || _config.Ambience.GoveeCloudEnabled || _config.Corsair.Enabled || _config.Logitech.Enabled || _config.Fiio.Enabled;
+        bool ambienceEnabled = _config.Ambience.GoveeEnabled || _config.Ambience.GoveeCloudEnabled || _config.Corsair.Enabled || _config.Logitech.Enabled || _config.Fiio.Enabled || _config.PcLights.Enabled;
         NavAmbience.Visibility = ambienceEnabled ? Visibility.Visible : Visibility.Collapsed;
 
         // Sync knob labels into the hardware preview strip
@@ -1840,6 +1840,7 @@ public partial class MainWindow : FluentWindow
         loaded.Corsair = _config.Corsair;
         loaded.Logitech = _config.Logitech;
         loaded.Fiio = _config.Fiio;
+        loaded.PcLights = _config.PcLights;
         loaded.SignalRgb = _config.SignalRgb;
         loaded.DiscordRpc = _config.DiscordRpc;
         loaded.Spotify = _config.Spotify;
@@ -1881,6 +1882,12 @@ public partial class MainWindow : FluentWindow
     }
 
     public RoomView? GetRoomView() => _ambienceView;
+
+    public void OnPcLightsChanged()
+    {
+        _ambienceView.OnPcLightsChanged();
+        _settingsView.RefreshPcLightsStatus();
+    }
 
     public void OnFiioChanged()
     {

@@ -1449,6 +1449,40 @@ using (var obsRgb = new RgbController())
     Check(new AppConfig().Logitech.Enabled == false, "Logitech stays off until it's switched on");
 }
 
+// ── Memory and motherboard lights ──
+{
+    Check(Enumerable.Range(0, 15).Select(PcLightRules.PlaceInChip).SequenceEqual(new[] { 0, 14, 1, 13, 2, 12, 3, 11, 4, 10, 5, 9, 6, 8, 7 }), "Memory lights: the folded strip, in order along the stick");
+    Check(!PcLightRules.Differs((100, 50, 0), (103, 50, 0)) && PcLightRules.Differs((100, 50, 0), (106, 50, 0)) && PcLightRules.Differs((3, 0, 0), (0, 0, 0)), "Memory lights: tiny steps are left out, going dark isn't");
+    Check(PcLightRules.Full((100, 50, 0)) == ((byte)255, (byte)127, (byte)0) && PcLightRules.Full((20, 5, 0)) == null, "Motherboard: full strength, and too dark to tell");
+
+    int Changes(Func<long, (byte, byte, byte)> room, int seconds)
+    {
+        var pace = new BoardPace();
+        int n = 0;
+        for (long t = 1000; t < 1000 + seconds * 1000L; t += 120) if (pace.Step(room(t), t) != null) n++;
+        return n;
+    }
+    Check(Changes(_ => (0, 0, 255), 600) == 1, "Motherboard: a still room is sent once");
+    int moving = Changes(t => t / 700 % 2 == 0 ? ((byte)255, (byte)0, (byte)0) : ((byte)0, (byte)0, (byte)255), 3600);
+    Check(moving is > 10 and <= 66, $"Motherboard: at most about once a minute in a moving room ({moving} in an hour)");
+    var quick = new BoardPace();
+    quick.Step((255, 0, 0), 1000);
+    long took = -1;
+    for (long t = 1120; t < 9000 && took < 0; t += 120) if (quick.Step((0, 255, 0), t) != null) took = t - 1120;
+    Check(took is >= 1000 and <= 2500, $"Motherboard: follows a new effect within two seconds ({took} ms)");
+
+    using var line = new System.IO.MemoryStream();
+    line.Write(PcLightWire.Pack(PcLightWire.Ram, new byte[180]));
+    line.Write(PcLightWire.Pack(PcLightWire.Again, default));
+    line.Write(new byte[] { PcLightWire.Board, 3, 1 }); // cut off
+    line.Position = 0;
+    var one = PcLightWire.ReadAsync(line, default).Result;
+    var two = PcLightWire.ReadAsync(line, default).Result;
+    Check(one is { Kind: PcLightWire.Ram, Body.Length: 180 } && two is { Kind: PcLightWire.Again, Body.Length: 0 } && PcLightWire.ReadAsync(line, default).Result == null, "PC lights: messages arrive whole, half a one is the end");
+    Check(new AppConfig().PcLights is { Enabled: false, StillInGames: true, OwnBoard: null }, "PC lights stay off until they're switched on");
+    Check(typeof(AmpUp.Services.PcLightsBus).Assembly.GetManifestResourceStream("SmbusPIIX4.bin") is { Length: 42404 }, "PC lights: the PawnIO module is in the program");
+}
+
 // ── FiiO lights ──
 {
     Check(AmpUp.Services.FiioProtocol.Set(3, 3, 7).SequenceEqual(new byte[] { 0xF1, 0x10, 0, 9, 0x15, 3, 3, 7, 0xFF }) && AmpUp.Services.FiioProtocol.Get(1, 2).SequenceEqual(new byte[] { 0xF1, 0x10, 0, 8, 5, 1, 2, 0xFF }), "FiiO: the packets Wolf EQ tested");

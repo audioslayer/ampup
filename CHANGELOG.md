@@ -6,7 +6,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ---
 
-## [Unreleased] - 2.2.1
+## [Unreleased] - 2.3.0
+
+### Added
+- **RAM and motherboard lights** (Settings > Integrations > RAM and motherboard): T-Force Xtreem RGB memory joins your room effects, Music Reactive, VU Fill and Screen Sync with every light on each stick, and VU Fill climbs the sticks like a meter. ASRock Polychrome motherboards with an AMD chipset show one color that fits the room and change it now and then. Both have a brightness and an on/off switch in Room > Devices, and get their own lighting back when Amp Up closes. The memory holds still while a full-screen game runs. Tested with one PC: a B450M Steel Legend with two T-Force Xtreem DDR4 sticks. Other makes aren't supported yet.
+- These lights are off until you turn them on, because they need **PawnIO**, a driver that some anti-cheats block (FACEIT does). The setup guide explains it, downloads the original, checks it and installs it. Remove it again in the same place at any time.
 
 ### Fixed
 - **Corsair fan control could leave lights on a Commander CORE XT dark or stuck on an old color.** Amp Up now talks to the hub much less often, and if the hub refuses new colors, Amp Up gets it going again within a few seconds and sends the color once more.

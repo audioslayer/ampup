@@ -52,6 +52,7 @@ public class AppConfig
     public CorsairConfig Corsair { get; set; } = new();
     public LogitechConfig Logitech { get; set; } = new();
     public FiioConfig Fiio { get; set; } = new();
+    public PcLightsConfig PcLights { get; set; } = new();
     public SpotifyConfig Spotify { get; set; } = new();
     public List<DeviceGroup> Groups { get; set; } = new();
     /// <summary>Named app groups shared by any knob / encoder whose Target is "apps".</summary>
@@ -121,6 +122,26 @@ public class FiioConfig
     public FiioPace Pace { get; set; } = FiioPace.Beat;
     /// <summary>What its lights showed before Amp Up took them. Null once it has them back.</summary>
     public string? OwnLights { get; set; }
+}
+
+/// <summary>The lights on the memory and the motherboard, through PawnIO.</summary>
+public class PcLightsConfig
+{
+    public bool Enabled { get; set; } = false;
+    public PcLightConfig Ram { get; set; } = new();
+    public PcLightConfig Board { get; set; } = new();
+    /// <summary>Keeps the memory's colors while a game is in front, to save processor time.</summary>
+    public bool StillInGames { get; set; } = true;
+    /// <summary>What the motherboard showed before Amp Up: mode, speed and color.</summary>
+    public string? OwnBoard { get; set; }
+}
+
+public class PcLightConfig
+{
+    public bool PoweredOn { get; set; } = true;
+    /// <summary>When false, it keeps its own lighting.</summary>
+    public bool SyncWithAmpUp { get; set; } = true;
+    public int Brightness { get; set; } = 100;
 }
 
 /// <summary>Logitech mice, keyboards, headsets and speakers, without G HUB.</summary>

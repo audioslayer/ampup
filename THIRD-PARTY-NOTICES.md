@@ -37,3 +37,11 @@ trademarks of Logitech; Amp Up is not affiliated with them.
 The commands for the FiiO K13 R2R lights match the documentation in
 [fiio-k13-control](https://github.com/SmookeyDev/fiio-k13-control). No code of it is included. FiiO is a trademark
 of its owner; Amp Up is not affiliated with it.
+
+The RAM and motherboard lights are our own code. Which commands the chips understand is documented by the work of
+[OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB). No code of it is included. T-Force is a trademark of Team Group and
+Polychrome of ASRock; Amp Up is not affiliated with them.
+
+They use [PawnIO](https://pawnio.eu), which is not part of Amp Up: the setup guide downloads it from its maker. Amp Up does
+include one unchanged module, `SmbusPIIX4.bin` from [PawnIO.Modules 0.2.12](https://github.com/namazso/PawnIO.Modules/releases/tag/0.2.12),
+under the GNU Lesser General Public License 2.1 (see `licenses/PawnIO.Modules-LICENSE.txt`). Its source is at the link.

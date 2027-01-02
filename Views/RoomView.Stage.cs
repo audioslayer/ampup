@@ -23,7 +23,7 @@ public partial class RoomView
 
     private static readonly Color MusicColor = Color.FromRgb(0xFF, 0xB8, 0x00), VuColor = Color.FromRgb(0xFF, 0x40, 0x81);
 
-    private enum LightGroup { Govee, Corsair, HomeAssistant, TurnUp, Logitech, Fiio }
+    private enum LightGroup { Govee, Corsair, HomeAssistant, TurnUp, Logitech, Fiio, PcLights }
 
     /// <summary>A light on the stage, or on a card of the Devices tab.</summary>
     private sealed class StageLight
@@ -214,6 +214,7 @@ public partial class RoomView
                 });
         AddLogitechLights(lights);
         AddFiioLight(lights);
+        AddPcLights(lights);
         foreach (var light in ambience.HomeAssistantLights ?? new List<HALightConfig>())
             lights.Add(new StageLight
             {
@@ -363,6 +364,8 @@ public partial class RoomView
             }
             foreach (var device in _config.Logitech.Devices)
                 if (device.SyncWithAmpUp) device.Brightness = value;
+            foreach (var light in new[] { _config.PcLights.Ram, _config.PcLights.Board })
+                if (light.SyncWithAmpUp) light.Brightness = value;
             RememberBrightness(value);
             RefreshStageLights();
             QueueSave();
